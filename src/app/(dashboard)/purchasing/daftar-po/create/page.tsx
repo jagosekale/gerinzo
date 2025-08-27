@@ -917,12 +917,12 @@ export default function CreatePurchaseOrderPage() {
                     })}
                     <tr className="border-t border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-800">
                       <td
-                        className="border border-gray-200 dark:border-gray-600 px-2 py-2 font-bold text-xl"
+                        className="border border-gray-200 dark:border-gray-600 px-2 py-2 font-bold text-xl dark:text-gray-100"
                         colSpan={5}
                       >
                         Subtotal:
                       </td>
-                      <td className="font-bold border border-gray-200 dark:border-gray-600 px-2 py-2 text-m text-right">
+                      <td className="font-bold border border-gray-200 dark:border-gray-600 dark:text-gray-100 px-2 py-2 text-m text-right">
                         {formatRupiah(formData.totalAmount)}
                       </td>
                       <td></td>

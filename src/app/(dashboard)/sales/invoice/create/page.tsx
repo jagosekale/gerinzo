@@ -274,8 +274,10 @@ export default function CreateInvoicePage() {
       };
       fetchPurchaseOrderDetails();
     } else {
-      // Clear selected customer when PO is cleared
-      setSelectedCustomer(null);
+      // Don't clear selected customer if it was manually selected
+      if (!formData.customerId) {
+        setSelectedCustomer(null);
+      }
     }
   }, [formData.purchaseOrderId]);
 
@@ -403,6 +405,12 @@ export default function CreateInvoicePage() {
 
   const handleInputChange = (field: keyof InvoiceFormData, value: any) => {
     setFormData({ ...formData, [field]: value });
+
+    // Update selected customer when customer is manually selected
+    if (field === "customerId" && value && !formData.purchaseOrderId) {
+      const customer = availableCustomers.find(c => c.id === value);
+      setSelectedCustomer(customer || null);
+    }
 
     if (formErrors[field as keyof InvoiceFormErrors]) {
       setFormErrors(prevErrors => ({ ...prevErrors, [field]: undefined }));
@@ -673,6 +681,41 @@ export default function CreateInvoicePage() {
             />
           </FormField>
 
+          {/* Show Customer Info when customer is selected (either from PO or manual selection) */}
+          {(selectedCustomer || formData.customerId) && (
+            <div className="md:col-span-2">
+              <CustomerInfo
+                customerId={selectedCustomer?.id || formData.customerId || ""}
+                orderNumber={formData.purchaseOrderId}
+              />
+            </div>
+          )}
+
+          {/* Created By - Hidden input using session */}
+          <input type="hidden" name="createdBy" value={formData.createdBy} />
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {/* Biaya Pengiriman */}
+          <FormField label="Biaya Pengiriman">
+            <div className="relative">
+              <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500">
+                Rp
+              </span>
+              <Input
+                type="text"
+                name="shippingCost"
+                value={formatInputRupiah(formData.shippingCost)}
+                onChange={e => {
+                  const value = parseInputRupiah(e.target.value);
+                  handleInputChange("shippingCost", value);
+                }}
+                placeholder="0"
+                className="pl-10"
+              />
+            </div>
+          </FormField>
+
           {/* Use Delivery Note */}
           <FormField label="Gunakan Surat Jalan">
             <div className="flex items-center space-x-2">
@@ -693,39 +736,7 @@ export default function CreateInvoicePage() {
               </label>
             </div>
           </FormField>
-
-          {/* Show Customer Info when PO is selected */}
-          {selectedCustomer && (
-            <div className="md:col-span-2">
-              <CustomerInfo
-                customerId={selectedCustomer.id}
-                orderNumber={formData.purchaseOrderId}
-              />
-            </div>
-          )}
-
-          {/* Created By - Hidden input using session */}
-          <input type="hidden" name="createdBy" value={formData.createdBy} />
         </div>
-        {/* Biaya Pengiriman */}
-        <FormField label="Biaya Pengiriman">
-          <div className="relative">
-            <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500">
-              Rp
-            </span>
-            <Input
-              type="text"
-              name="shippingCost"
-              value={formatInputRupiah(formData.shippingCost)}
-              onChange={e => {
-                const value = parseInputRupiah(e.target.value);
-                handleInputChange("shippingCost", value);
-              }}
-              placeholder="0"
-              className="pl-10"
-            />
-          </div>
-        </FormField>
 
         {/* Notes */}
         <div className="mt-6">
@@ -1055,12 +1066,12 @@ export default function CreateInvoicePage() {
 
                     <tr className="border-t border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-800">
                       <td
-                        className="border border-gray-200 dark:border-gray-600 px-2 py-2 font-bold text-xl"
+                        className="border border-gray-200 dark:border-gray-600 px-2 py-2 font-bold text-xl dark:text-gray-100"
                         colSpan={5}
                       >
                         Subtotal:
                       </td>
-                      <td className="font-bold border border-gray-200 dark:border-gray-600 px-2 py-2 text-m text-right">
+                      <td className="font-bold border border-gray-200 dark:border-gray-600 px-2 py-2 text-m text-right dark:text-gray-100">
                         {formatRupiah(formData.subtotal)}
                       </td>
                       <td></td>

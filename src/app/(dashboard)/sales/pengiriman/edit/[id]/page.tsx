@@ -359,7 +359,7 @@ Alasan: ${returnReason}`,
         </FormField>
 
         {/* Invoice Information */}
-        <div className="mt-6 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg">
+        <div className="mt-6 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg dark:text-gray-300">
           <h3 className="font-medium mb-2 text-gray-700 dark:text-gray-300">
             Informasi Invoice
           </h3>

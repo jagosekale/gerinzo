@@ -16,6 +16,7 @@ import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { updateOrder, getOrderById } from "@/lib/actions/orders";
 import { getProducts } from "@/lib/actions/products";
 import Loading from "@/components/ui/common/Loading";
+import { formatRupiah } from "@/utils/formatRupiah";
 
 interface Store {
   id: string;
@@ -141,19 +142,19 @@ export default function EditOrderPage({
     loadProducts();
   }, [resolvedParams.id]);
 
-  // Update crates when products are loaded and items exist
+  // Update quantity (pieces) when products are loaded and items exist
   useEffect(() => {
     if (
       products.length > 0 &&
       items.length > 0 &&
-      items.some(item => item.crates === 0 || item.crates === undefined)
+      items.some(item => (item.crates || 0) > 0 && item.quantity <= 1)
     ) {
       const updatedItems = items.map(item => ({
         ...item,
-        crates:
-          item.crates === 0 || item.crates === undefined
-            ? calculateCrates(item.quantity, item.productName)
-            : item.crates,
+        quantity:
+          (item.crates || 0) > 0
+            ? (item.crates || 0) * getBottlesPerCrate(item.productName)
+            : item.quantity,
       }));
       setItems(updatedItems);
     }
@@ -187,7 +188,7 @@ export default function EditOrderPage({
         // Populate discount and payment fields with existing data
         setOrderDiscountUnit(orderData.discountUnit || "AMOUNT");
         // Use totalDiscount first, fallback to discount field
-        setOrderDiscount(orderData.totalDiscount || orderData.discount || 0);
+        setOrderDiscount(orderData.discount || 0);
         setShippingCost(orderData.shippingCost || 0);
         setPaymentType(orderData.paymentType || "IMMEDIATE");
 
@@ -195,11 +196,11 @@ export default function EditOrderPage({
         const formItems: OrderItem[] = orderData.orderItems.map(item => ({
           productId: item.productId,
           productName: item.products.name,
-          quantity: item.quantity,
+          quantity: 1, // Quantity pieces akan dihitung dari crates
           price: item.price,
           discount: item.discount || 0, // Use existing discount from database
           discountType: item.discountType || "AMOUNT", // Load discountType from database
-          crates: 0, // Will be calculated after products are loaded
+          crates: item.quantity, // Quantity dari database adalah krat
         }));
 
         console.log(
@@ -329,7 +330,8 @@ export default function EditOrderPage({
   // Calculate subtotal before any discounts
   const calculateSubtotal = () => {
     return items.reduce((sum, item) => {
-      return sum + item.quantity * item.price;
+      // Krat langsung dikali harga, bukan quantity dikali harga
+      return sum + (item.crates || 0) * item.price;
     }, 0);
   };
 
@@ -338,16 +340,21 @@ export default function EditOrderPage({
     return items.reduce((totalDiscount, item) => {
       if (!item.discount || item.discount <= 0) return totalDiscount;
 
-      const itemSubtotal = item.quantity * item.price;
-      let itemDiscount = 0;
+      // Diskon item mengurangi harga terlebih dahulu kemudian dikali crates
+      let priceAfterDiscount = item.price;
 
       if (item.discountType === "PERCENTAGE") {
-        itemDiscount = (itemSubtotal * item.discount) / 100;
+        priceAfterDiscount = item.price - (item.price * item.discount) / 100;
       } else {
-        itemDiscount = item.discount;
+        priceAfterDiscount = item.price - item.discount;
       }
 
-      return totalDiscount + itemDiscount;
+      // Hitung selisih dengan harga asli dikali crates
+      const originalTotal = (item.crates || 0) * item.price;
+      const discountedTotal =
+        (item.crates || 0) * Math.max(0, priceAfterDiscount);
+
+      return totalDiscount + (originalTotal - discountedTotal);
     }, 0);
   };
 
@@ -373,7 +380,7 @@ export default function EditOrderPage({
     const orderDiscountAmount = calculateOrderDiscount();
     const totalDiscounts = itemDiscounts + orderDiscountAmount;
 
-    return subtotal - totalDiscounts + shippingCost;
+    return Math.round(subtotal - totalDiscounts + shippingCost);
   };
 
   const handleSubmitOrder = async () => {
@@ -436,6 +443,7 @@ export default function EditOrderPage({
               productId: item.productId,
               productName: item.productName,
               quantity: item.quantity,
+              crates: item.crates,
               price: item.price,
               discount: item.discount,
               discountType: item.discountType,
@@ -451,6 +459,7 @@ export default function EditOrderPage({
             items: items.map(item => ({
               productId: item.productId,
               quantity: item.quantity,
+              crates: item.crates || 0,
               price: item.price,
               discount: item.discount || 0,
               discountType: item.discountType || "AMOUNT",
@@ -740,15 +749,19 @@ export default function EditOrderPage({
                         </label>
                         <div className="relative">
                           <input
-                            type="number"
-                            value={shippingCost}
-                            onChange={e =>
-                              setShippingCost(Number(e.target.value))
+                            type="text"
+                            value={
+                              shippingCost > 0 ? formatRupiah(shippingCost) : ""
                             }
-                            placeholder="0"
-                            min="0"
-                            step="1000"
-                            className="block w-full pl-12 pr-4 py-4 text-sm sm:text-base border-0 bg-white/80 dark:bg-gray-700/80 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent rounded-xl shadow-lg transition-all duration-200 hover:shadow-xl"
+                            onChange={e => {
+                              const value = e.target.value.replace(
+                                /[^0-9]/g,
+                                ""
+                              );
+                              setShippingCost(Number(value) || 0);
+                            }}
+                            placeholder="Rp 0"
+                            className="block w-full px-4 py-4 text-sm sm:text-base border-0 bg-white/80 dark:bg-gray-700/80 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent rounded-xl shadow-lg transition-all duration-200 hover:shadow-xl"
                           />
                           <div className="absolute inset-y-0 left-0 flex items-center pl-4">
                             <span className="text-gray-500 dark:text-gray-400 text-sm">
@@ -825,24 +838,48 @@ export default function EditOrderPage({
                       <div className="flex gap-2">
                         <div className="relative flex-1">
                           <input
-                            type="number"
-                            value={orderDiscount}
-                            onChange={e =>
-                              setOrderDiscount(Number(e.target.value))
+                            type={
+                              orderDiscountUnit === "PERCENTAGE"
+                                ? "number"
+                                : "text"
                             }
+                            value={
+                              orderDiscountUnit === "PERCENTAGE"
+                                ? orderDiscount
+                                : orderDiscount > 0
+                                ? formatRupiah(orderDiscount)
+                                : ""
+                            }
+                            onChange={e => {
+                              if (orderDiscountUnit === "PERCENTAGE") {
+                                setOrderDiscount(Number(e.target.value));
+                              } else {
+                                const value = e.target.value.replace(
+                                  /[^0-9]/g,
+                                  ""
+                                );
+                                setOrderDiscount(Number(value) || 0);
+                              }
+                            }}
                             placeholder={`Masukkan diskon order ${
                               orderDiscountUnit === "PERCENTAGE"
                                 ? "(%)"
                                 : "(Rp)"
                             }`}
-                            min="0"
+                            min={
+                              orderDiscountUnit === "PERCENTAGE"
+                                ? "0"
+                                : undefined
+                            }
                             max={
                               orderDiscountUnit === "PERCENTAGE"
                                 ? "100"
                                 : undefined
                             }
                             step={
-                              orderDiscountUnit === "PERCENTAGE" ? "1" : "1000"
+                              orderDiscountUnit === "PERCENTAGE"
+                                ? "1"
+                                : undefined
                             }
                             className="block w-full pl-12 pr-4 py-4 text-sm sm:text-base border-0 bg-white/80 dark:bg-gray-700/80 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent rounded-xl shadow-lg transition-all duration-200 hover:shadow-xl"
                           />
@@ -864,14 +901,14 @@ export default function EditOrderPage({
                         </select>
                       </div>
 
-                      <div className="mt-4 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
+                      {/* <div className="mt-4 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
                         <p className="text-sm text-blue-700 dark:text-blue-300">
                           <strong>Diskon Order:</strong> Diskon ini akan
                           diterapkan pada total order setelah diskon item
                           dihitung. Anda juga dapat mengatur diskon per item di
                           bagian item order.
                         </p>
-                      </div>
+                      </div> */}
                     </div>
                   </div>
                 </div>
@@ -936,7 +973,13 @@ export default function EditOrderPage({
                                   .filter(
                                     product =>
                                       product.isActive &&
-                                      product.currentStock > 0
+                                      product.currentStock > 0 &&
+                                      // Exclude products already selected in other items
+                                      !items.some(
+                                        (otherItem, otherIndex) =>
+                                          otherIndex !== index &&
+                                          otherItem.productName === product.name
+                                      )
                                   )
                                   .map(product => (
                                     <option
@@ -1030,26 +1073,65 @@ export default function EditOrderPage({
                               <div className="flex gap-1">
                                 <div className="relative flex-1">
                                   <input
-                                    type="number"
-                                    value={item.discount || ""}
+                                    type={
+                                      (item.discountType || "AMOUNT") ===
+                                      "PERCENTAGE"
+                                        ? "number"
+                                        : "text"
+                                    }
+                                    value={
+                                      (item.discountType || "AMOUNT") ===
+                                      "PERCENTAGE"
+                                        ? item.discount || 0
+                                        : item.discount && item.discount > 0
+                                        ? formatRupiah(item.discount)
+                                        : ""
+                                    }
                                     onChange={e => {
-                                      updateItem(
-                                        index,
-                                        "discount",
-                                        e.target.value
-                                      );
+                                      if (
+                                        (item.discountType || "AMOUNT") ===
+                                        "PERCENTAGE"
+                                      ) {
+                                        updateItem(
+                                          index,
+                                          "discount",
+                                          e.target.value
+                                        );
+                                      } else {
+                                        const value = e.target.value.replace(
+                                          /[^0-9]/g,
+                                          ""
+                                        );
+                                        updateItem(
+                                          index,
+                                          "discount",
+                                          Number(value) || 0
+                                        );
+                                      }
                                     }}
-                                    placeholder="0"
-                                    min="0"
+                                    placeholder={
+                                      (item.discountType || "AMOUNT") ===
+                                      "PERCENTAGE"
+                                        ? "0"
+                                        : "Rp 0"
+                                    }
+                                    min={
+                                      (item.discountType || "AMOUNT") ===
+                                      "PERCENTAGE"
+                                        ? "0"
+                                        : undefined
+                                    }
                                     max={
-                                      item.discountType === "PERCENTAGE"
+                                      (item.discountType || "AMOUNT") ===
+                                      "PERCENTAGE"
                                         ? "100"
                                         : undefined
                                     }
                                     step={
-                                      item.discountType === "PERCENTAGE"
+                                      (item.discountType || "AMOUNT") ===
+                                      "PERCENTAGE"
                                         ? "1"
-                                        : "1000"
+                                        : undefined
                                     }
                                     className="block w-full px-2 py-2 text-xs border-0 bg-white/90 dark:bg-gray-600/90 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent rounded-lg shadow-sm transition-all duration-200 hover:shadow-md"
                                   />
@@ -1078,22 +1160,31 @@ export default function EditOrderPage({
                               <div className="px-3 py-3 text-sm bg-gray-50 dark:bg-gray-600 text-gray-700 dark:text-gray-300 rounded-lg text-right font-medium">
                                 Rp{" "}
                                 {(() => {
-                                  const subtotal = item.quantity * item.price;
-                                  let discountAmount = 0;
+                                  // Krat dikali harga terlebih dahulu
+                                  const subtotal =
+                                    (item.crates || 0) * item.price;
+                                  let priceAfterDiscount = item.price;
 
                                   // Calculate item-level discount
                                   if (item.discount && item.discount > 0) {
                                     if (item.discountType === "PERCENTAGE") {
-                                      discountAmount =
-                                        subtotal * ((item.discount || 0) / 100);
+                                      priceAfterDiscount =
+                                        item.price -
+                                        (item.price * item.discount) / 100;
                                     } else {
                                       // For amount discount per unit
-                                      discountAmount = item.discount || 0;
+                                      priceAfterDiscount =
+                                        item.price - item.discount;
                                     }
                                   }
 
-                                  const total = subtotal - discountAmount;
-                                  return total.toLocaleString("id-ID");
+                                  // Total = crates * harga setelah diskon
+                                  const total =
+                                    (item.crates || 0) *
+                                    Math.max(0, priceAfterDiscount);
+                                  return Math.round(total).toLocaleString(
+                                    "id-ID"
+                                  );
                                 })()}
                               </div>
                             </div>
@@ -1126,117 +1217,63 @@ export default function EditOrderPage({
                         Ringkasan Total
                       </h5>
                       <div className="space-y-3">
-                        <div className="flex justify-between items-center">
-                          <span className="text-gray-600 dark:text-gray-400">
-                            Subtotal Item:
+                        <div className="flex justify-between items-center text-sm">
+                          <span className="text-gray-600 dark:text-gray-300 font-medium">
+                            Subtotal:
                           </span>
-                          <span className="font-medium text-gray-900 dark:text-white">
+                          <span className="font-bold text-gray-900 dark:text-white">
                             Rp {calculateSubtotal().toLocaleString("id-ID")}
                           </span>
                         </div>
-
-                        {/* Item Level Discounts */}
                         {calculateItemDiscounts() > 0 && (
-                          <div className="space-y-2">
-                            <div className="flex justify-between items-center">
-                              <span className="text-gray-600 dark:text-gray-400">
-                                Detail Diskon Item:
-                              </span>
-                            </div>
-                            {items
-                              .filter(item => (item.discount || 0) > 0)
-                              .map((item, index) => {
-                                const subtotal = item.quantity * item.price;
-                                let discountAmount = 0;
-                                if (item.discountType === "PERCENTAGE") {
-                                  discountAmount =
-                                    subtotal * ((item.discount || 0) / 100);
-                                } else {
-                                  discountAmount = item.discount || 0;
-                                }
-                                return (
-                                  <div
-                                    key={index}
-                                    className="flex justify-between items-center text-sm pl-4"
-                                  >
-                                    <span className="text-gray-500 dark:text-gray-400">
-                                      {item.productName}:{" "}
-                                      {item.discountType === "PERCENTAGE"
-                                        ? `${item.discount}%`
-                                        : `Rp ${(
-                                            item.discount || 0
-                                          ).toLocaleString("id-ID")}`}
-                                    </span>
-                                    <span className="font-medium text-red-500 dark:text-red-400">
-                                      -Rp{" "}
-                                      {discountAmount.toLocaleString("id-ID")}
-                                    </span>
-                                  </div>
-                                );
-                              })}
-                            <div className="flex justify-between items-center">
-                              <span className="text-gray-600 dark:text-gray-400">
-                                Total Diskon Item:
-                              </span>
-                              <span className="font-medium text-red-600 dark:text-red-400">
-                                -Rp{" "}
-                                {calculateItemDiscounts().toLocaleString(
-                                  "id-ID"
-                                )}
-                              </span>
-                            </div>
+                          <div className="flex justify-between items-center text-sm">
+                            <span className="text-gray-600 dark:text-gray-300 font-medium">
+                              Diskon Item:
+                            </span>
+                            <span className="font-bold text-red-600">
+                              -Rp{" "}
+                              {calculateItemDiscounts().toLocaleString("id-ID")}
+                            </span>
                           </div>
                         )}
-
-                        {/* Subtotal after item discounts */}
-                        <div className="flex justify-between items-center">
-                          <span className="text-gray-600 dark:text-gray-400">
-                            Subtotal Setelah Diskon Item:
-                          </span>
-                          <span className="font-medium text-gray-900 dark:text-white">
-                            Rp{" "}
-                            {(
-                              calculateSubtotal() - calculateItemDiscounts()
-                            ).toLocaleString("id-ID")}
-                          </span>
-                        </div>
-
-                        {/* Order Level Discount */}
-                        {orderDiscount > 0 && (
-                          <div className="flex justify-between items-center">
-                            <span className="text-gray-600 dark:text-gray-400">
+                        {calculateOrderDiscount() > 0 && (
+                          <div className="flex justify-between items-center text-sm">
+                            <span className="text-gray-600 dark:text-gray-300 font-medium">
                               Diskon Order{" "}
                               {orderDiscountUnit === "PERCENTAGE"
                                 ? `(${orderDiscount}%)`
                                 : ""}
                               :
                             </span>
-                            <span className="font-medium text-red-600 dark:text-red-400">
+                            <span className="font-bold text-red-600">
                               -Rp{" "}
                               {calculateOrderDiscount().toLocaleString("id-ID")}
                             </span>
                           </div>
                         )}
-
                         {shippingCost > 0 && (
-                          <div className="flex justify-between items-center">
-                            <span className="text-gray-600 dark:text-gray-400">
+                          <div className="flex justify-between items-center text-sm">
+                            <span className="text-gray-600 dark:text-gray-300 font-medium">
                               Biaya Pengiriman:
                             </span>
-                            <span className="font-medium text-gray-900 dark:text-white">
+                            <span className="font-bold text-gray-900 dark:text-white">
                               Rp {shippingCost.toLocaleString("id-ID")}
                             </span>
                           </div>
                         )}
-
-                        <div className="border-t pt-3">
+                        <div className="border-t border-gray-200 dark:border-gray-600 pt-3">
                           <div className="flex justify-between items-center">
-                            <span className="text-xl font-bold text-gray-900 dark:text-white">
+                            <span className="text-lg font-bold text-gray-900 dark:text-white">
                               Total Akhir:
                             </span>
-                            <span className="text-2xl font-bold bg-gradient-to-r from-emerald-600 to-green-600 dark:from-emerald-400 dark:to-green-400 bg-clip-text text-transparent">
-                              Rp {calculateTotal().toLocaleString("id-ID")}
-                            </span>
+                            <div className="text-right">
+                              <div className="text-2xl font-bold bg-gradient-to-r from-emerald-600 to-green-600 bg-clip-text text-transparent">
+                                Rp {calculateTotal().toLocaleString("id-ID")}
+                              </div>
+                              <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                                Termasuk semua biaya
+                              </div>
+                            </div>
                           </div>
                         </div>
                       </div>
