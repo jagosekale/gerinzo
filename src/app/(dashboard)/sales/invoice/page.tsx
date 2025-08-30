@@ -6,6 +6,7 @@ import { useSharedData } from "@/contexts/StaticData";
 import React from "react"; // Essential for JSX
 import { formatDate } from "@/utils/formatDate";
 import { formatRupiah } from "@/utils/formatRupiah";
+import { INVOICE_STATUS_MAPPING } from "@/lib/constants/statusMappings";
 
 const columns = [
   { header: "Kode", accessor: "code" },
@@ -37,9 +38,12 @@ const columns = [
       const statusColors = {
         DRAFT: "text-gray-500 bg-gray-50 dark:bg-gray-900/20",
         SENT: "text-blue-500 bg-blue-50 dark:bg-blue-900/20",
+        DELIVERED: "text-purple-500 bg-purple-50 dark:bg-purple-900/20",
         PAID: "text-green-500 bg-green-50 dark:bg-green-900/20",
+        COMPLETED: "text-green-600 bg-green-100 dark:bg-green-900/30",
         OVERDUE: "text-red-500 bg-red-50 dark:bg-red-900/20",
         CANCELLED: "text-red-500 bg-red-50 dark:bg-red-900/20",
+        RETURNED: "text-orange-500 bg-orange-50 dark:bg-orange-900/20",
       };
       return (
         <span
@@ -52,12 +56,18 @@ const columns = [
             ? "Draft"
             : value === "SENT"
             ? "Terkirim"
+            : value === "DELIVERED"
+            ? "Dikirim"
             : value === "PAID"
             ? "Dibayar"
+            : value === "COMPLETED"
+            ? "Selesai"
             : value === "OVERDUE"
             ? "Jatuh Tempo"
             : value === "CANCELLED"
             ? "Dibatalkan"
+            : value === "RETURNED"
+            ? "Dikembalikan"
             : value}
         </span>
       );
@@ -65,7 +75,7 @@ const columns = [
   },
 ];
 
-const excludedAccessors = ["invoiceDate", "dueDate", "status", "notes"];
+const excludedAccessors = ["invoiceDate", "dueDate", "notes", "totalAmount"];
 
 export default function InvoicePage() {
   const data = useSharedData();
@@ -95,6 +105,7 @@ export default function InvoicePage() {
         dateAccessor="invoiceDate"
         emptyMessage="Belum ada data invoice"
         linkPath={`/${data.module}/${data.subModule}`}
+        statusMapping={INVOICE_STATUS_MAPPING}
       />
     </div>
   );

@@ -49,7 +49,7 @@ const columns = [
       const value = info.getValue();
       return (
         <span className={value ? "text-green-500" : "text-red-500"}>
-          {value ? "Active" : "Inactive"}
+          {value ? "Aktif" : "Tidak Aktif"}
         </span>
       );
     },
@@ -74,7 +74,7 @@ export default function ProductPage() {
         columns={columns}
         excludedAccessors={excludedAccessors}
         dateAccessor="createdAt"
-        emptyMessage="No products found"
+        emptyMessage="Tidak ada produk ditemukan"
         linkPath={`/${data.module}/${data.subModule}`}
       />
     </div>

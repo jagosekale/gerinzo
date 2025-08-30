@@ -24,7 +24,6 @@ import { toast } from "sonner";
 import { ConfirmationModal } from "@/components/ui/common/ConfirmationModal";
 import { formatRupiah } from "@/utils/formatRupiah";
 import { formatInputRupiah, parseInputRupiah } from "@/utils/formatInput";
-import { PaidStatus } from "@prisma/client";
 
 interface PaymentFormData {
   paymentCode: string;
@@ -33,7 +32,6 @@ interface PaymentFormData {
   method: string;
   notes: string;
   proofUrl: string;
-  status: PaidStatus;
   invoiceId: string;
   userId: string;
 }
@@ -45,7 +43,6 @@ interface PaymentFormErrors {
   method?: string;
   notes?: string;
   proofUrl?: string;
-  status?: string;
   invoiceId?: string;
   userId?: string;
 }
@@ -95,7 +92,6 @@ export default function EditPaymentPage() {
     method: "",
     notes: "",
     proofUrl: "",
-    status: PaidStatus.PENDING,
     invoiceId: "",
     userId: "",
   });
@@ -129,7 +125,7 @@ export default function EditPaymentPage() {
           customer: payment.invoice.customer,
         };
 
-        const allInvoices = invoices.some((inv) => inv.id === currentInvoice.id)
+        const allInvoices = invoices.some(inv => inv.id === currentInvoice.id)
           ? invoices
           : [currentInvoice, ...invoices];
 
@@ -144,7 +140,6 @@ export default function EditPaymentPage() {
           method: payment.method,
           notes: payment.notes || "",
           proofUrl: payment.proofUrl || "",
-          status: payment.status,
           invoiceId: payment.invoiceId,
           userId: payment.userId,
         });
@@ -163,13 +158,13 @@ export default function EditPaymentPage() {
     field: keyof PaymentFormData,
     value: string | number
   ) => {
-    setFormData((prev) => ({
+    setFormData(prev => ({
       ...prev,
       [field]: value,
     }));
 
     if (formErrors[field]) {
-      setFormErrors((prev) => ({
+      setFormErrors(prev => ({
         ...prev,
         [field]: undefined,
       }));
@@ -177,17 +172,17 @@ export default function EditPaymentPage() {
   };
 
   const handleInvoiceChange = (invoiceId: string) => {
-    const invoice = availableInvoices.find((inv) => inv.id === invoiceId);
+    const invoice = availableInvoices.find(inv => inv.id === invoiceId);
     setSelectedInvoice(invoice || null);
 
     // Don't auto-fill amount when changing invoice in edit mode
-    setFormData((prev) => ({
+    setFormData(prev => ({
       ...prev,
       invoiceId,
     }));
 
     if (formErrors.invoiceId) {
-      setFormErrors((prev) => ({
+      setFormErrors(prev => ({
         ...prev,
         invoiceId: undefined,
       }));
@@ -227,7 +222,7 @@ export default function EditPaymentPage() {
 
   const handleFileUpload = async (files: FileList | null) => {
     if (!files || files.length === 0) {
-      setFormData((prev) => ({ ...prev, proofUrl: "" }));
+      setFormData(prev => ({ ...prev, proofUrl: "" }));
       return;
     }
 
@@ -248,7 +243,7 @@ export default function EditPaymentPage() {
       const result = await response.json();
 
       if (result.success && result.files.length > 0) {
-        setFormData((prev) => ({
+        setFormData(prev => ({
           ...prev,
           proofUrl: result.files[0],
         }));
@@ -282,7 +277,6 @@ export default function EditPaymentPage() {
         method: formData.method,
         notes: formData.notes || undefined,
         proofUrl: formData.proofUrl || undefined,
-        status: formData.status,
         invoiceId: formData.invoiceId,
         userId: formData.userId,
       });
@@ -374,7 +368,7 @@ export default function EditPaymentPage() {
               value={
                 formData.paymentDate ? new Date(formData.paymentDate) : null
               }
-              onChange={(date) => {
+              onChange={date => {
                 const dateString = date ? date.toISOString().split("T")[0] : "";
                 handleInputChange("paymentDate", dateString);
               }}
@@ -392,7 +386,7 @@ export default function EditPaymentPage() {
             <Select
               value={formData.invoiceId || ""}
               onChange={handleInvoiceChange}
-              options={availableInvoices.map((invoice) => ({
+              options={availableInvoices.map(invoice => ({
                 value: invoice.id,
                 label: `${invoice.code} - ${
                   invoice.customer?.name || "No Customer"
@@ -413,7 +407,7 @@ export default function EditPaymentPage() {
           >
             <select
               value={formData.userId}
-              onChange={(e) => handleInputChange("userId", e.target.value)}
+              onChange={e => handleInputChange("userId", e.target.value)}
               className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-800 dark:text-white ${
                 formErrors.userId
                   ? "border-red-500 dark:border-red-500 bg-red-50 dark:bg-red-900/10"
@@ -421,7 +415,7 @@ export default function EditPaymentPage() {
               }`}
             >
               <option value="">Pilih User</option>
-              {availableUsers.map((user) => (
+              {availableUsers.map(user => (
                 <option key={user.id} value={user.id}>
                   {user.name} ({user.role})
                 </option>
@@ -472,18 +466,27 @@ export default function EditPaymentPage() {
             errorMessage={formErrors.amount}
             required
           >
-            <Input
-              type="number"
-              name="amount"
-              min="0"
-              step="0.01"
-              value={formData.amount.toString()}
-              onChange={(e) =>
-                handleInputChange("amount", parseFloat(e.target.value) || 0)
-              }
-              errorMessage={formErrors.amount}
-              placeholder="0"
-            />
+            <div className="relative">
+              <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500">
+                Rp
+              </span>
+              <Input
+                type="text"
+                name="amount"
+                value={formatInputRupiah(formData.amount)}
+                onChange={e => {
+                  const value = parseInputRupiah(e.target.value);
+                  handleInputChange("amount", value);
+                }}
+                placeholder="0"
+                className="pl-10"
+              />
+            </div>
+            {selectedInvoice && (
+              <p className="text-xs text-gray-500 mt-1">
+                Maksimal: {formatRupiah(selectedInvoice.remainingAmount)}
+              </p>
+            )}
           </FormField>
 
           {/* Metode Pembayaran */}
@@ -494,7 +497,7 @@ export default function EditPaymentPage() {
           >
             <select
               value={formData.method}
-              onChange={(e) => handleInputChange("method", e.target.value)}
+              onChange={e => handleInputChange("method", e.target.value)}
               className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-800 dark:text-white ${
                 formErrors.method
                   ? "border-red-500 dark:border-red-500 bg-red-50 dark:bg-red-900/10"
@@ -508,23 +511,6 @@ export default function EditPaymentPage() {
               <option value="DEBIT_CARD">Kartu Debit</option>
               <option value="CHECK">Cek</option>
               <option value="OTHER">Lainnya</option>
-            </select>
-          </FormField>
-
-          {/* Status */}
-          <FormField label="Status" errorMessage={formErrors.status} required>
-            <select
-              value={formData.status}
-              onChange={(e) => handleInputChange("status", e.target.value)}
-              className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-800 dark:text-white ${
-                formErrors.status
-                  ? "border-red-500 dark:border-red-500 bg-red-50 dark:bg-red-900/10"
-                  : "border-gray-300 dark:border-gray-600"
-              }`}
-            >
-              <option value={PaidStatus.PENDING}>Pending</option>
-              <option value={PaidStatus.CLEARED}>Cleared</option>
-              <option value={PaidStatus.CANCELED}>Canceled</option>
             </select>
           </FormField>
         </div>
@@ -559,7 +545,7 @@ export default function EditPaymentPage() {
             name="notes"
             placeholder="Catatan pembayaran (opsional)"
             value={formData.notes}
-            onChange={(e) => handleInputChange("notes", e.target.value)}
+            onChange={e => handleInputChange("notes", e.target.value)}
             errorMessage={formErrors.notes}
             rows={3}
           />

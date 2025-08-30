@@ -35,7 +35,7 @@ export default function TaxPage() {
         columns={columns}
         excludedAccessors={excludedAccessors}
         dateAccessor="createdAt"
-        emptyMessage="No taxes found"
+        emptyMessage="Tidak ada data pajak ditemukan"
         linkPath={`/${data.module}/${data.subModule}`}
       />
     </div>

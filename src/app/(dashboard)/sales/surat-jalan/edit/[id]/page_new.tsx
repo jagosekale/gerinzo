@@ -12,7 +12,6 @@ import { useRouter, useParams } from "next/navigation";
 import { useSharedData } from "@/contexts/StaticData";
 import { toast } from "sonner";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
-import { DeliveryStatus } from "@prisma/client";
 import { ConfirmationModal } from "@/components/ui/common/ConfirmationModal";
 import { formatRupiah } from "@/utils/formatRupiah";
 
@@ -59,12 +58,12 @@ export default function EditDeliveryNotePage() {
 
         const id = Array.isArray(params.id) ? params.id[0] : params.id;
         if (!id) {
-          throw new Error("ID not found");
+          throw new Error("ID tidak ditemukan");
         }
 
         const data = await getDeliveryNoteById(id);
         if (!data) {
-          throw new Error("Delivery note not found");
+          throw new Error("Surat jalan tidak ditemukan");
         }
 
         setDeliveryNote(data);
@@ -75,7 +74,7 @@ export default function EditDeliveryNotePage() {
           notes: data.notes || "",
         });
       } catch (error) {
-        console.error("Error fetching delivery note:", error);
+        console.error("Kesalahan mengambil surat jalan:", error);
         setErrorLoadingData("Gagal memuat data surat jalan.");
         toast.error("Gagal memuat data surat jalan");
       } finally {
@@ -176,36 +175,6 @@ export default function EditDeliveryNotePage() {
     }
   };
 
-  const getStatusLabel = (status: DeliveryStatus): string => {
-    switch (status) {
-      case DeliveryStatus.PENDING:
-        return "Menunggu";
-      case DeliveryStatus.IN_TRANSIT:
-        return "Dalam Perjalanan";
-      case DeliveryStatus.DELIVERED:
-        return "Terkirim";
-      case DeliveryStatus.CANCELLED:
-        return "Dibatalkan";
-      default:
-        return status;
-    }
-  };
-
-  const getStatusColor = (status: DeliveryStatus): string => {
-    switch (status) {
-      case DeliveryStatus.PENDING:
-        return "bg-yellow-100 text-yellow-800";
-      case DeliveryStatus.IN_TRANSIT:
-        return "bg-blue-100 text-blue-800";
-      case DeliveryStatus.DELIVERED:
-        return "bg-green-100 text-green-800";
-      case DeliveryStatus.CANCELLED:
-        return "bg-red-100 text-red-800";
-      default:
-        return "bg-gray-100 text-gray-800";
-    }
-  };
-
   if (isLoadingData) {
     return (
       <div className="bg-white dark:bg-gray-950 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700">
@@ -286,7 +255,6 @@ export default function EditDeliveryNotePage() {
                     value.toISOString().split("T")[0]
                   )
                 }
-                disabled={deliveryNote.status !== DeliveryStatus.PENDING}
               />
             </FormField>
           </div>
@@ -339,20 +307,6 @@ export default function EditDeliveryNotePage() {
                   <strong>Total:</strong>{" "}
                   {formatRupiah(deliveryNote.invoices.totalAmount)}
                 </p>
-              </div>
-            </div>
-            <div>
-              <h3 className="font-medium mb-2 text-gray-700 dark:text-gray-300">
-                Status
-              </h3>
-              <div className="flex items-center gap-2">
-                <span
-                  className={`px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(
-                    deliveryNote.status
-                  )}`}
-                >
-                  {getStatusLabel(deliveryNote.status)}
-                </span>
               </div>
             </div>
           </div>
@@ -453,7 +407,6 @@ export default function EditDeliveryNotePage() {
               value={formData.driverName}
               onChange={e => handleInputChange("driverName", e.target.value)}
               placeholder="Masukkan nama driver"
-              disabled={deliveryNote.status === DeliveryStatus.DELIVERED}
             />
           </FormField>
 
@@ -468,7 +421,6 @@ export default function EditDeliveryNotePage() {
               value={formData.vehicleNumber}
               onChange={e => handleInputChange("vehicleNumber", e.target.value)}
               placeholder="Masukkan nomor kendaraan"
-              disabled={deliveryNote.status === DeliveryStatus.DELIVERED}
             />
           </FormField>
         </div>

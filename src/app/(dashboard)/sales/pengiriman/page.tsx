@@ -5,6 +5,7 @@ import { useSharedData } from "@/contexts/StaticData";
 import React from "react"; // Essential for JSX
 import { formatDate } from "@/utils/formatDate";
 import { Badge } from "@/components/ui/common";
+import { DELIVERY_STATUS_MAPPING } from "@/lib/constants/statusMappings";
 
 const columns = [
   { header: "Kode Pengiriman", accessor: "code" },
@@ -35,6 +36,23 @@ const columns = [
     header: "Helper",
     accessor: "helper.name",
   },
+
+  {
+    header: "Catatan",
+    accessor: "notes",
+    render: (value: string) => {
+      return value ? (
+        <span
+          className="text-sm text-gray-600 dark:text-gray-400 truncate max-w-xs"
+          title={value}
+        >
+          {value.length > 50 ? `${value.substring(0, 50)}...` : value}
+        </span>
+      ) : (
+        <span className="text-gray-400 italic">-</span>
+      );
+    },
+  },
   {
     header: "Status",
     accessor: "status",
@@ -42,7 +60,7 @@ const columns = [
       const statusLabels = {
         PENDING: "Menunggu",
         IN_TRANSIT: "Dalam Perjalanan",
-        DELIVERED: "Berhasil Dikirim",
+        DELIVERED: "Terkirim",
         RETURNED: "Dikembalikan",
         CANCELLED: "Dibatalkan",
       };
@@ -66,25 +84,14 @@ const columns = [
       );
     },
   },
-  {
-    header: "Catatan",
-    accessor: "notes",
-    render: (value: string) => {
-      return value ? (
-        <span
-          className="text-sm text-gray-600 dark:text-gray-400 truncate max-w-xs"
-          title={value}
-        >
-          {value.length > 50 ? `${value.substring(0, 50)}...` : value}
-        </span>
-      ) : (
-        <span className="text-gray-400 italic">-</span>
-      );
-    },
-  },
 ];
 
-const excludedAccessors = ["deliveryDate", "status", "notes"];
+const excludedAccessors = [
+  "deliveryDate",
+  "notes",
+  "invoice.totalAmount",
+  "helper.name",
+];
 
 export default function PengirimanPage() {
   const data = useSharedData();
@@ -103,6 +110,7 @@ export default function PengirimanPage() {
         dateAccessor="deliveryDate"
         emptyMessage="Belum ada data pengiriman"
         linkPath={`/${data.module}/${data.subModule}`}
+        statusMapping={DELIVERY_STATUS_MAPPING}
       />
     </div>
   );

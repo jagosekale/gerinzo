@@ -47,9 +47,9 @@ export type TransactionHistoryItem = {
   deliveryNotes?: Array<{
     id: string;
     code: string;
-    status: string;
     deliveryDate: Date;
     driverName: string;
+    vehicleNumber: string;
   }>;
 
   // Payment Data
@@ -97,9 +97,9 @@ export async function getTransactionHistory(): Promise<
                   select: {
                     id: true,
                     code: true,
-                    status: true,
                     deliveryDate: true,
                     driverName: true,
+                    vehicleNumber: true,
                   },
                 },
                 deliveries: {
@@ -178,9 +178,9 @@ export async function getTransactionHistory(): Promise<
                 {
                   id: invoice.delivery_notes.id,
                   code: invoice.delivery_notes.code,
-                  status: invoice.delivery_notes.status,
                   deliveryDate: invoice.delivery_notes.deliveryDate,
                   driverName: invoice.delivery_notes.driverName,
+                  vehicleNumber: invoice.delivery_notes.vehicleNumber,
                 },
               ]
             : undefined,

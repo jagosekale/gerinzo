@@ -363,7 +363,7 @@ export async function createPurchaseOrder(
           shippingCost: data.shippingCost,
           totalPayment: data.totalPayment,
           paymentDeadline: data.paymentDeadline,
-          status: "PROCESSING",
+          status: "PENDING",
         },
       });
 
@@ -500,6 +500,38 @@ export async function deletePurchaseOrder(
 ): Promise<{ success: boolean; error?: string }> {
   try {
     await db.$transaction(async tx => {
+      // Check if there's an existing invoice for this purchase order (double-check)
+      const [existingInvoice, poWithInvoice] = await Promise.all([
+        tx.invoices.findFirst({
+          where: {
+            AND: [{ purchaseOrderId: id }, { purchaseOrderId: { not: null } }],
+          },
+          select: { id: true, code: true, purchaseOrderId: true },
+        }),
+        tx.purchaseOrders.findUnique({
+          where: { id },
+          include: { invoices: true },
+        }),
+      ]);
+
+      console.log(`[DELETE PO] Checking PO ${id} for existing invoice:`);
+      console.log(`[DELETE PO] Direct query:`, existingInvoice);
+      console.log(`[DELETE PO] Relation query:`, poWithInvoice?.invoices);
+
+      const hasInvoice = existingInvoice || poWithInvoice?.invoices;
+
+      if (hasInvoice) {
+        const invoiceCode =
+          existingInvoice?.code || poWithInvoice?.invoices?.code || "Unknown";
+        const errorMessage = `Tidak dapat menghapus Purchase Order karena sudah dibuatkan Invoice ${invoiceCode}. Hapus Invoice terlebih dahulu jika diperlukan.`;
+        console.log(`[DELETE PO] Blocking deletion:`, errorMessage);
+        throw new Error(errorMessage);
+      }
+
+      console.log(
+        `[DELETE PO] No invoice found, proceeding with deletion of PO ${id}`
+      );
+
       // Delete items first (cascade should handle this, but being explicit)
       await tx.purchaseOrderItems.deleteMany({
         where: { purchaseOrderId: id },
@@ -509,6 +541,8 @@ export async function deletePurchaseOrder(
       await tx.purchaseOrders.delete({
         where: { id },
       });
+
+      console.log(`[DELETE PO] Successfully deleted PO ${id}`);
     });
 
     revalidatePath("/purchasing/daftar-po");
@@ -517,8 +551,113 @@ export async function deletePurchaseOrder(
     console.error("Error deleting purchase order:", error);
     return {
       success: false,
-      error: "Gagal menghapus purchase order. Silakan coba lagi.",
+      error:
+        error instanceof Error
+          ? error.message
+          : "Gagal menghapus purchase order. Silakan coba lagi.",
     };
+  }
+}
+
+// Check if a Purchase Order can be deleted (no associated invoice)
+export async function canDeletePurchaseOrder(
+  id: string
+): Promise<{ canDelete: boolean; reason?: string }> {
+  try {
+    // Check both the direct relationship and the foreign key
+    const [existingInvoice, poWithInvoice] = await Promise.all([
+      db.invoices.findFirst({
+        where: {
+          AND: [{ purchaseOrderId: id }, { purchaseOrderId: { not: null } }],
+        },
+        select: { id: true, code: true, purchaseOrderId: true },
+      }),
+      db.purchaseOrders.findUnique({
+        where: { id },
+        include: { invoices: true },
+      }),
+    ]);
+
+    console.log(`[CAN DELETE PO] Checking PO ${id}:`);
+    console.log(`[CAN DELETE PO] Direct query result:`, existingInvoice);
+    console.log(
+      `[CAN DELETE PO] Relation query result:`,
+      poWithInvoice?.invoices
+    );
+
+    const hasInvoice = existingInvoice || poWithInvoice?.invoices;
+
+    if (hasInvoice) {
+      const invoiceCode =
+        existingInvoice?.code || poWithInvoice?.invoices?.code || "Unknown";
+      const reason = `Purchase Order sudah dibuatkan Invoice ${invoiceCode}`;
+      console.log(`[CAN DELETE PO] Cannot delete:`, reason);
+      return {
+        canDelete: false,
+        reason,
+      };
+    }
+
+    console.log(`[CAN DELETE PO] PO ${id} can be deleted`);
+    return { canDelete: true };
+  } catch (error) {
+    console.error("Error checking if purchase order can be deleted:", error);
+    return {
+      canDelete: false,
+      reason: "Terjadi kesalahan saat memeriksa status Purchase Order",
+    };
+  }
+}
+
+// Debug function to test the relationship and data
+export async function debugPurchaseOrderInvoiceRelation(id: string) {
+  try {
+    console.log(`[DEBUG] Testing PO-Invoice relationship for PO: ${id}`);
+
+    // First, let's see if the PO exists
+    const po = await db.purchaseOrders.findUnique({
+      where: { id },
+      select: { id: true, code: true, status: true },
+    });
+    console.log(`[DEBUG] Purchase Order found:`, po);
+
+    // Then check for invoices with this purchaseOrderId
+    const invoicesByPOId = await db.invoices.findMany({
+      where: { purchaseOrderId: id },
+      select: { id: true, code: true, purchaseOrderId: true },
+    });
+    console.log(`[DEBUG] Invoices found by purchaseOrderId:`, invoicesByPOId);
+
+    // Also check the PO with its invoice relationship
+    const poWithInvoice = await db.purchaseOrders.findUnique({
+      where: { id },
+      include: { invoices: true },
+    });
+    console.log(`[DEBUG] PO with invoice relation:`, poWithInvoice?.invoices);
+
+    // Also check how many invoices total have purchaseOrderId
+    const allInvoicesWithPO = await db.invoices.findMany({
+      where: {
+        purchaseOrderId: { not: null },
+      },
+      select: { id: true, code: true, purchaseOrderId: true },
+    });
+    console.log(
+      `[DEBUG] All invoices with purchaseOrderId:`,
+      allInvoicesWithPO
+    );
+
+    // Return summary
+    return {
+      purchaseOrder: po,
+      invoices: invoicesByPOId,
+      allInvoicesWithPO: allInvoicesWithPO,
+      hasInvoice: invoicesByPOId.length > 0,
+      canDelete: invoicesByPOId.length === 0,
+    };
+  } catch (error) {
+    console.error("[DEBUG] Error in debug function:", error);
+    return null;
   }
 }
 

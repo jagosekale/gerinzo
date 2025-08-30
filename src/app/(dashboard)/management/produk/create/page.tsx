@@ -97,11 +97,14 @@ export default function CreateProductPage() {
           code: newCode,
         }));
       } catch (error: any) {
-        console.error("Error loading initial data:", error);
+        console.error("Kesalahan memuat data awal:", error);
         setErrorLoadingData(
-          error.message || "Gagal memuat data initial. Harap muat ulang halaman."
+          error.message ||
+            "Gagal memuat data initial. Harap muat ulang halaman."
         );
-        toast.error("Gagal memuat data kategori atau menghasilkan kode produk.");
+        toast.error(
+          "Gagal memuat data kategori atau menghasilkan kode produk."
+        );
       } finally {
         setIsLoadingData(false);
       }
@@ -152,7 +155,8 @@ export default function CreateProductPage() {
     }
 
     if (formData.bottlesPerCrate !== null && formData.bottlesPerCrate <= 0) {
-      errors.bottlesPerCrate = "Jumlah botol per krat harus lebih dari 0 jika diisi";
+      errors.bottlesPerCrate =
+        "Jumlah botol per krat harus lebih dari 0 jika diisi";
     }
 
     setFormErrors(errors);
@@ -345,7 +349,10 @@ export default function CreateProductPage() {
               placeholder="Jumlah botol per krat (opsional)"
               value={formData.bottlesPerCrate?.toString() || ""}
               onChange={e =>
-                handleInputChange("bottlesPerCrate", parseInt(e.target.value) || null)
+                handleInputChange(
+                  "bottlesPerCrate",
+                  parseInt(e.target.value) || null
+                )
               }
               min="1"
             />

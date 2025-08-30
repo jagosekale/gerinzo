@@ -39,6 +39,7 @@ interface TableProps {
   enableFiltering?: boolean;
   onSort?: (column: string, direction: "asc" | "desc" | null) => void;
   onFilter?: (column: string, value: string) => void;
+  statusMapping?: Record<string, string>; // Mapping untuk search status bahasa Indonesia ke Inggris
 }
 
 interface PaginationProps {
@@ -419,6 +420,7 @@ const DataTable: React.FC<TableProps> = ({
   onSort,
   onFilter,
   linkPath, // Menerima link dari luar
+  statusMapping, // Mapping untuk search status
 }) => {
   // Local state for sorting and filtering
   const [sortState, setSortState] = useState<SortState>({
@@ -455,12 +457,25 @@ const DataTable: React.FC<TableProps> = ({
     }
   };
 
-  // Handle filtering
+  // Handle filtering with enhanced search for status mapping
   const handleFilter = (column: string, value: string) => {
     setFilterState({ column, value });
 
+    // If statusMapping is provided and this might be a status search, try mapping
+    let mappedValue = value;
+    if (statusMapping && value) {
+      const lowerValue = value.toLowerCase();
+      // Check if the search term matches any Indonesian status
+      for (const [indonesian, english] of Object.entries(statusMapping)) {
+        if (indonesian.toLowerCase().includes(lowerValue)) {
+          mappedValue = english;
+          break;
+        }
+      }
+    }
+
     if (onFilter) {
-      onFilter(column, value);
+      onFilter(column, mappedValue);
     }
   };
 
@@ -471,10 +486,36 @@ const DataTable: React.FC<TableProps> = ({
     // Apply filtering
     if (!onFilter && filterState.value) {
       result = result.filter(row => {
-        const cellValue = row[filterState.column];
-        return String(cellValue)
-          .toLowerCase()
-          .includes(filterState.value.toLowerCase());
+        const cellValue = getNestedValue(row, filterState.column);
+        const searchValue = filterState.value.toLowerCase();
+        const cellString = String(cellValue).toLowerCase();
+
+        // Direct search
+        if (cellString.includes(searchValue)) {
+          return true;
+        }
+
+        // Status mapping search
+        if (statusMapping) {
+          for (const [indonesian, english] of Object.entries(statusMapping)) {
+            // If user searches Indonesian and cell contains English
+            if (
+              indonesian.toLowerCase().includes(searchValue) &&
+              cellString.includes(english.toLowerCase())
+            ) {
+              return true;
+            }
+            // If user searches English and cell contains English
+            if (
+              english.toLowerCase().includes(searchValue) &&
+              cellString.includes(english.toLowerCase())
+            ) {
+              return true;
+            }
+          }
+        }
+
+        return false;
       });
     }
 
@@ -575,7 +616,7 @@ const DataTable: React.FC<TableProps> = ({
                       <td className="w-[50px] px-3 py-3 text-sm text-gray-900 dark:text-gray-100 text-center">
                         {(currentPage - 1) * pageSize + rowIndex + 1}
                       </td>
-                      
+
                       {columns.map((column, colIndex) => {
                         const value = getNestedValue(row, column.accessor);
                         const cellContent = column.render

@@ -19,6 +19,11 @@ import { useSharedData } from "@/contexts/StaticData";
 import { toast } from "sonner";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { formatRupiah } from "@/utils/formatRupiah";
+import {
+  generateDeliveryNotePdf,
+  type DeliveryNoteData,
+  type DeliveryNoteItem,
+} from "@/utils/generateDeliveryNotePdf";
 
 interface DeliveryNoteFormData {
   code: string;
@@ -80,7 +85,7 @@ export default function CreateDeliveryNotePage() {
           code: newDeliveryNumber,
         }));
       } catch (error) {
-        console.error("Error fetching data:", error);
+        console.error("Kesalahan mengambil data:", error);
         setErrorLoadingData("Gagal memuat data. Silakan coba lagi.");
         toast.error("Gagal memuat data");
       } finally {
@@ -173,8 +178,117 @@ export default function CreateDeliveryNotePage() {
         toast.error(result.error || "Gagal membuat surat jalan");
       }
     } catch (error) {
-      console.error("Error creating delivery note:", error);
+      console.error("Kesalahan membuat surat jalan:", error);
       toast.error("Terjadi kesalahan saat membuat surat jalan");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  /**
+   * CREATE PAGE PRINT LOGIC:
+   * Since data doesn't exist in database yet, we need to:
+   * 1. Validate form data
+   * 2. Save data to database first (createDeliveryNote)
+   * 3. Generate PDF from the saved data
+   * 4. Redirect to list page
+   */
+  // Create Page: Save data first, then generate PDF
+  const handlePrintPdf = async () => {
+    if (!selectedInvoice) {
+      toast.error("Pilih invoice terlebih dahulu");
+      return;
+    }
+
+    if (!validateForm()) {
+      toast.error("Harap lengkapi semua field yang wajib diisi");
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      // STEP 1: Save the delivery note data to database first
+      const submitData = {
+        code: formData.code,
+        deliveryDate: new Date(formData.deliveryDate),
+        driverName: formData.driverName,
+        vehicleNumber: formData.vehicleNumber,
+        notes: formData.notes || undefined,
+        invoiceId: formData.invoiceId,
+        warehouseUserId: formData.warehouseUserId,
+      };
+
+      const result = await createDeliveryNote(submitData);
+
+      if (result.success) {
+        // STEP 2: After successful save, generate PDF from saved data
+        const items: DeliveryNoteItem[] =
+          selectedInvoice.invoiceItems?.map(item => ({
+            productName: item.products.name,
+            quantity: item.quantity,
+            price: item.price,
+            discount: item.discount,
+            discountType: item.discountType as "FIXED" | "PERCENTAGE",
+            totalPrice: item.totalPrice,
+          })) || [];
+
+        const pdfData: DeliveryNoteData = {
+          // Company Information
+          companyName: "CV HM JAYA BERKAH",
+          companyAddress:
+            "Jl. Raya Dumajah Timur, Kec. Tanah Merah, Kab. Bangkalan, Jawa Timur",
+          companyPhone: "087753833139",
+
+          // Delivery Note Information
+          deliveryNoteNo: formData.code,
+          deliveryDate: new Date(formData.deliveryDate).toLocaleDateString(
+            "id-ID"
+          ),
+          invoiceNo: selectedInvoice.code,
+          invoiceDate: new Date(selectedInvoice.invoiceDate).toLocaleDateString(
+            "id-ID"
+          ),
+
+          // Customer Information
+          customerName: selectedInvoice.customer.name,
+          customerAddress: selectedInvoice.customer.address || "",
+
+          // Delivery Information
+          driverName: formData.driverName,
+          vehicleNumber: formData.vehicleNumber,
+          notes: formData.notes,
+
+          // Items
+          items: items,
+
+          // Totals
+          subtotal: selectedInvoice.subtotal,
+          discount: selectedInvoice.discount,
+          tax: selectedInvoice.tax,
+          taxPercentage: selectedInvoice.taxPercentage,
+          totalAmount: selectedInvoice.totalAmount,
+
+          // Additional Info
+          warehouseStaff: user?.name || "",
+          createdBy: user?.name || "",
+        };
+
+        generateDeliveryNotePdf(pdfData);
+        toast.success(
+          "Surat jalan berhasil disimpan ke database dan PDF berhasil di-generate"
+        );
+        router.push(`/sales/surat-jalan`);
+      } else {
+        toast.error(result.error || "Gagal menyimpan surat jalan ke database");
+      }
+    } catch (error) {
+      console.error(
+        "Kesalahan menyimpan surat jalan dan menghasilkan PDF:",
+        error
+      );
+      toast.error(
+        "Terjadi kesalahan saat menyimpan surat jalan dan generate PDF"
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -230,6 +344,8 @@ export default function CreateDeliveryNotePage() {
         moduleName="sales"
         isSubmitting={isSubmitting}
         handleFormSubmit={handleSubmit}
+        handlePrint={handlePrintPdf}
+        hidePrintButton={!selectedInvoice} // CREATE PAGE: Show print button only when invoice is selected
       >
         {/* Informasi Form Section */}
         <div className="mb-6 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg">

@@ -6,6 +6,11 @@ import { useSharedData } from "@/contexts/StaticData";
 import React from "react"; // Essential for JSX
 import { formatDate } from "@/utils/formatDate";
 import { formatRupiah } from "@/utils/formatRupiah";
+import {
+  formatPurchaseOrderStatus,
+  getPurchaseOrderStatusColors,
+} from "@/utils/formatPurchaseOrderStatus";
+import { PURCHASE_ORDER_STATUS_MAPPING } from "@/lib/constants/statusMappings";
 
 const columns = [
   { header: "Kode", accessor: "code" },
@@ -34,39 +39,20 @@ const columns = [
     accessor: "status",
     cell: (info: { getValue: () => string }) => {
       const value = info.getValue();
-      const statusColors = {
-        PENDING: "text-yellow-500 bg-yellow-50 dark:bg-yellow-900/20",
-        PROCESSING: "text-blue-500 bg-blue-50 dark:bg-blue-900/20",
-        READY_FOR_DELIVERY:
-          "text-purple-500 bg-purple-50 dark:bg-purple-900/20",
-        COMPLETED: "text-green-500 bg-green-50 dark:bg-green-900/20",
-        CANCELLED: "text-red-500 bg-red-50 dark:bg-red-900/20",
-      };
       return (
         <span
-          className={`px-2 py-1 rounded-full text-xs font-medium ${
-            statusColors[value as keyof typeof statusColors] ||
-            "text-gray-500 bg-gray-50"
-          }`}
+          className={`px-2 py-1 rounded-full text-xs font-medium ${getPurchaseOrderStatusColors(
+            value
+          )}`}
         >
-          {value === "PENDING"
-            ? "Menunggu"
-            : value === "PROCESSING"
-            ? "Diproses"
-            : value === "READY_FOR_DELIVERY"
-            ? "Siap Kirim"
-            : value === "COMPLETED"
-            ? "Selesai"
-            : value === "CANCELLED"
-            ? "Dibatalkan"
-            : value}
+          {formatPurchaseOrderStatus(value)}
         </span>
       );
     },
   },
 ];
 
-const excludedAccessors = ["poDate", "dateline", "notes"];
+const excludedAccessors = ["poDate", "dateline", "notes", "totalPayment"];
 
 export default function DaftarPOPage() {
   const data = useSharedData();
@@ -83,8 +69,9 @@ export default function DaftarPOPage() {
         columns={columns}
         excludedAccessors={excludedAccessors}
         dateAccessor="poDate"
-        emptyMessage="Belum ada data purchase orders"
+        emptyMessage="Belum ada data purchase order"
         linkPath={`/${data.module}/${data.subModule}`}
+        statusMapping={PURCHASE_ORDER_STATUS_MAPPING}
       />
     </div>
   );

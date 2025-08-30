@@ -104,14 +104,17 @@ export default function CreateProductionLogPage() {
         ]);
 
         setAvailableProducts(products);
-        setFormData((prevData) => ({
+        setFormData(prevData => ({
           ...prevData,
           code: newCode, // Set kode yang digenerate
           producedById: user?.id || prevData.producedById,
         }));
       } catch (error: any) {
         // Tangkap error dengan tipe 'any' untuk mengakses 'message'
-        console.error("Error fetching initial data or generating code:", error);
+        console.error(
+          "Kesalahan mengambil data awal atau menghasilkan kode:",
+          error
+        );
         setErrorLoadingData(
           error.message || "Gagal memuat data awal atau menghasilkan kode."
         );
@@ -201,7 +204,7 @@ export default function CreateProductionLogPage() {
       field !== "producedById" &&
       formErrors[field as keyof ProductionLogFormErrors]
     ) {
-      setFormErrors((prevErrors) => ({ ...prevErrors, [field]: undefined }));
+      setFormErrors(prevErrors => ({ ...prevErrors, [field]: undefined }));
     }
   };
 
@@ -265,7 +268,7 @@ export default function CreateProductionLogPage() {
         productionDate: new Date(formData.productionDate),
         notes: formData.notes || undefined,
         producedById: formData.producedById,
-        items: formData.items.map((item) => ({
+        items: formData.items.map(item => ({
           productId: item.productId,
           quantity: Number(item.quantity),
           notes: item.notes || undefined,
@@ -280,7 +283,7 @@ export default function CreateProductionLogPage() {
         const errorMessage = result.error || "Gagal membuat production log";
         toast.error(errorMessage);
         // Mungkin set error ke field code jika ada konflik kode?
-        setFormErrors((prevErrors) => ({
+        setFormErrors(prevErrors => ({
           ...prevErrors,
           code: result.error?.includes("duplicate")
             ? "Kode ini sudah ada. Harap coba lagi."
@@ -292,7 +295,7 @@ export default function CreateProductionLogPage() {
     } catch (error) {
       console.error("Terjadi kesalahan saat membuat production log:", error);
       toast.error("Terjadi kesalahan yang tidak terduga.");
-      setFormErrors((prevErrors) => ({
+      setFormErrors(prevErrors => ({
         ...prevErrors,
         general: "Terjadi kesalahan yang tidak terduga.", // Tambahkan field error general jika belum ada
       }));
@@ -363,7 +366,7 @@ export default function CreateProductionLogPage() {
                   ? new Date(formData.productionDate)
                   : null
               }
-              onChange={(date) => {
+              onChange={date => {
                 const dateString = date ? date.toISOString().split("T")[0] : "";
                 handleInputChange("productionDate", dateString);
               }}
@@ -378,7 +381,7 @@ export default function CreateProductionLogPage() {
             name="notes"
             placeholder="Masukkan catatan produksi (opsional)"
             value={formData.notes}
-            onChange={(e) => handleInputChange("notes", e.target.value)}
+            onChange={e => handleInputChange("notes", e.target.value)}
             errorMessage={formErrors.notes}
             rows={3}
           />
@@ -427,7 +430,7 @@ export default function CreateProductionLogPage() {
                 >
                   <select
                     value={item.productId}
-                    onChange={(e) =>
+                    onChange={e =>
                       handleItemChange(index, "productId", e.target.value)
                     }
                     className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-800 dark:text-white ${
@@ -437,7 +440,7 @@ export default function CreateProductionLogPage() {
                     }`}
                   >
                     <option value="">Pilih Produk</option>
-                    {availableProducts.map((product) => (
+                    {availableProducts.map(product => (
                       <option key={product.id} value={product.id}>
                         {product.name}
                       </option>
@@ -455,13 +458,11 @@ export default function CreateProductionLogPage() {
                     value={
                       item.productId
                         ? `${
-                            availableProducts.find(
-                              (p) => p.id === item.productId
-                            )?.currentStock || 0
+                            availableProducts.find(p => p.id === item.productId)
+                              ?.currentStock || 0
                           } ${
-                            availableProducts.find(
-                              (p) => p.id === item.productId
-                            )?.unit || ""
+                            availableProducts.find(p => p.id === item.productId)
+                              ?.unit || ""
                           }`
                         : "-"
                     }
@@ -481,7 +482,7 @@ export default function CreateProductionLogPage() {
                     min="0"
                     step="0.01"
                     value={item.quantity.toString()}
-                    onChange={(e) =>
+                    onChange={e =>
                       handleItemChange(
                         index,
                         "quantity",
@@ -502,7 +503,7 @@ export default function CreateProductionLogPage() {
                     min="0"
                     step="1"
                     value={item.salaryPerBottle?.toString() || ""}
-                    onChange={(e) => {
+                    onChange={e => {
                       const value = e.target.value;
                       handleItemChange(
                         index,

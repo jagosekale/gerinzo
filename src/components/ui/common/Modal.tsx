@@ -50,12 +50,12 @@ const Modal: React.FC<ModalProps> = ({
     }
   };
 
-  // Size classes with improved responsiveness
+  // Size classes with improved responsiveness and horizontal gaps
   const sizeClasses = {
-    sm: "max-w-sm",
-    md: "max-w-md",
-    lg: "max-w-xl",
-    xl: "max-w-6xl",
+    sm: "max-w-sm mx-4",
+    md: "max-w-md mx-4",
+    lg: "max-w-4xl mx-6",
+    xl: "max-w-6xl mx-8",
   };
 
   // Early return if modal is not open
@@ -73,7 +73,7 @@ const Modal: React.FC<ModalProps> = ({
         className={`
           fixed inset-0 overflow-y-auto
           flex items-center justify-center
-          p-4 sm:p-0
+          px-4 py-4 sm:px-6 md:px-8 lg:px-12
         `}
       >
         <div
@@ -91,7 +91,7 @@ const Modal: React.FC<ModalProps> = ({
           aria-labelledby="modal-headline"
         >
           {/* Header */}
-          <div className="flex items-center justify-between mb-4">
+          <div className="sticky top-0 z-20 bg-white dark:bg-gray-800 flex items-center justify-between mb-4 pb-4 border-b border-gray-200 dark:border-gray-700">
             <h3
               id="modal-headline"
               className="text-lg font-semibold text-gray-900 dark:text-white"
@@ -108,6 +108,7 @@ const Modal: React.FC<ModalProps> = ({
                   rounded-md focus:outline-none focus:ring-2 
                   focus:ring-offset-2 focus:ring-blue-500
                   transition-all duration-200
+                  p-1 hover:bg-gray-100 dark:hover:bg-gray-700
                 "
                 aria-label="Close modal"
               >

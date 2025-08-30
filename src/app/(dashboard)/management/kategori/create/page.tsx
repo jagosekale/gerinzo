@@ -70,7 +70,7 @@ export default function CreateCategoryPage() {
           code: newCode,
         }));
       } catch (error: any) {
-        console.error("Error generating initial category code:", error);
+        console.error("Kesalahan membuat kode kategori awal:", error);
         setErrorGeneratingCode(
           error.message || "Gagal menghasilkan kode kategori awal."
         );

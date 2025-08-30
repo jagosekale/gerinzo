@@ -57,7 +57,7 @@ const columns = [
       if (!items || items.length === 0) return "0";
 
       let totalCrates = 0;
-      items.forEach((item) => {
+      items.forEach(item => {
         const bottlesPerCrate = item?.product?.bottlesPerCrate || 24;
         const itemCrates = Math.floor((item.quantity || 0) / bottlesPerCrate);
         totalCrates += itemCrates;
@@ -105,7 +105,7 @@ export default function ManajemenStokPage() {
       return dateA.getTime() - dateB.getTime();
     });
 
-    sortedProductions.forEach((production) => {
+    sortedProductions.forEach(production => {
       const productionDate = formatDate(new Date(production.productionDate));
       const productionCode = production.code || "-";
 
@@ -170,7 +170,7 @@ export default function ManajemenStokPage() {
       let periodText = "Semua Data";
       if (dataToProcess.length > 0) {
         const dates = dataToProcess
-          .map((item) => new Date(item.productionDate))
+          .map(item => new Date(item.productionDate))
           .sort((a, b) => a.getTime() - b.getTime());
         const startDate = dates[0];
         const endDate = dates[dates.length - 1];
@@ -339,7 +339,7 @@ export default function ManajemenStokPage() {
       }.pdf`;
       doc.save(fileName);
     } catch (error) {
-      console.error("Error generating PDF:", error);
+      console.error("Kesalahan menghasilkan PDF:", error);
       alert("Terjadi kesalahan saat membuat PDF");
     } finally {
       setIsGeneratingPDF(false);

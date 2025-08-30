@@ -62,12 +62,12 @@ interface Invoice {
       price: number;
     };
   }[];
-  deliveries?: {
+  deliveries: {
     id: string;
     code: string;
     status: string;
-    returnReason?: string | null;
-  } | null;
+    returnReason: string | null;
+  }[];
 }
 
 export default function CreateDeliveryPage() {
@@ -106,7 +106,7 @@ export default function CreateDeliveryPage() {
           helperId: user?.id || "",
         }));
       } catch (error: any) {
-        console.error("Error fetching invoices:", error);
+        console.error("Kesalahan mengambil invoice:", error);
         setErrorLoadingData(error.message || "Gagal memuat data invoice.");
         toast.error("Gagal memuat data invoice");
       } finally {
@@ -190,7 +190,7 @@ export default function CreateDeliveryPage() {
         toast.error(result.error || "Gagal membuat pengiriman");
       }
     } catch (error) {
-      console.error("Error creating delivery:", error);
+      console.error("Kesalahan membuat pengiriman:", error);
       toast.error("Terjadi kesalahan saat membuat pengiriman");
     } finally {
       setIsSubmitting(false);
@@ -241,16 +241,22 @@ export default function CreateDeliveryPage() {
                 invoice.customer?.name || "N/A"
               } (${formatRupiah(invoice.totalAmount)})`;
 
-              // Add delivery status info if exists
-              if (invoice.deliveries) {
-                const statusText =
-                  invoice.deliveries.status === "CANCELLED"
-                    ? "Dibatalkan"
-                    : "Dikembalikan";
-                return {
-                  value: invoice.id,
-                  label: `${baseLabel} [${statusText}: ${invoice.deliveries.code}]`,
-                };
+              // Add delivery status info if exists (get the latest failed delivery)
+              if (invoice.deliveries && invoice.deliveries.length > 0) {
+                const latestFailedDelivery = invoice.deliveries.find(
+                  d => d.status === "CANCELLED" || d.status === "RETURNED"
+                );
+
+                if (latestFailedDelivery) {
+                  const statusText =
+                    latestFailedDelivery.status === "CANCELLED"
+                      ? "Dibatalkan"
+                      : "Dikembalikan";
+                  return {
+                    value: invoice.id,
+                    label: `${baseLabel} [${statusText}: ${latestFailedDelivery.code}]`,
+                  };
+                }
               }
 
               return {
@@ -259,32 +265,50 @@ export default function CreateDeliveryPage() {
               };
             })}
           />
-          {formData.invoiceId && selectedInvoice?.deliveries && (
-            <div className="mt-2 p-3 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg border border-yellow-200 dark:border-yellow-800">
-              <div className="flex items-center gap-2 text-sm">
-                <span className="text-yellow-600 dark:text-yellow-400">⚠️</span>
-                <div>
-                  <p className="font-medium text-yellow-800 dark:text-yellow-200">
-                    Invoice ini sebelumnya sudah pernah dikirim
-                  </p>
-                  <p className="text-yellow-700 dark:text-yellow-300">
-                    Delivery sebelumnya:{" "}
-                    <strong>{selectedInvoice.deliveries.code}</strong> - Status:{" "}
-                    <strong>
-                      {selectedInvoice.deliveries.status === "CANCELLED"
-                        ? "Dibatalkan"
-                        : "Dikembalikan"}
-                    </strong>
-                    {selectedInvoice.deliveries.returnReason && (
-                      <span className="block mt-1">
-                        Alasan: {selectedInvoice.deliveries.returnReason}
-                      </span>
-                    )}
-                  </p>
+          {formData.invoiceId &&
+            selectedInvoice?.deliveries &&
+            selectedInvoice.deliveries.length > 0 && (
+              <div className="mt-2 p-3 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg border border-yellow-200 dark:border-yellow-800">
+                <div className="flex items-center gap-2 text-sm">
+                  <span className="text-yellow-600 dark:text-yellow-400">
+                    ⚠️
+                  </span>
+                  <div>
+                    <p className="font-medium text-yellow-800 dark:text-yellow-200">
+                      Invoice ini sebelumnya sudah pernah dikirim
+                    </p>
+                    {(() => {
+                      const latestFailedDelivery =
+                        selectedInvoice.deliveries?.find(
+                          d =>
+                            d.status === "CANCELLED" || d.status === "RETURNED"
+                        );
+
+                      if (latestFailedDelivery) {
+                        return (
+                          <p className="text-yellow-700 dark:text-yellow-300">
+                            Delivery terakhir:{" "}
+                            <strong>{latestFailedDelivery.code}</strong> -
+                            Status:{" "}
+                            <strong>
+                              {latestFailedDelivery.status === "CANCELLED"
+                                ? "Dibatalkan"
+                                : "Dikembalikan"}
+                            </strong>
+                            {latestFailedDelivery.returnReason && (
+                              <span className="block mt-1">
+                                Alasan: {latestFailedDelivery.returnReason}
+                              </span>
+                            )}
+                          </p>
+                        );
+                      }
+                      return null;
+                    })()}
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
+            )}
         </FormField>
         {selectedInvoice && (
           <div className="mt-6 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg dark:text-gray-300">

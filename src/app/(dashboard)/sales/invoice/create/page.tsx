@@ -17,6 +17,7 @@ import {
   getAvailableProducts,
   getAvailableUsers,
   getPurchaseOrderForInvoice,
+  markInvoiceAsSent,
 } from "@/lib/actions/invoices";
 import { useRouter } from "next/navigation";
 import { useSharedData } from "@/contexts/StaticData";
@@ -27,6 +28,11 @@ import { formatRupiah } from "@/utils/formatRupiah";
 import { formatInputRupiah, parseInputRupiah } from "@/utils/formatInput";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { InvoiceType } from "@prisma/client";
+import {
+  generateInvoicePdf,
+  type InvoiceData,
+  type InvoiceItem,
+} from "@/utils/generateInvoicePdf";
 
 interface InvoiceItemFormData {
   productId: string;
@@ -177,7 +183,10 @@ export default function CreateInvoicePage() {
           createdBy: user?.id || "",
         }));
       } catch (error: any) {
-        console.error("Error fetching initial data or generating code:", error);
+        console.error(
+          "Kesalahan mengambil data awal atau menghasilkan kode:",
+          error
+        );
         setErrorLoadingData(
           error.message || "Gagal memuat data awal atau menghasilkan kode."
         );
@@ -268,7 +277,7 @@ export default function CreateInvoicePage() {
             }
           }
         } catch (error) {
-          console.error("Error fetching purchase order details:", error);
+          console.error("Kesalahan mengambil detail purchase order:", error);
           toast.error("Gagal memuat detail purchase order");
         }
       };
@@ -507,8 +516,128 @@ export default function CreateInvoicePage() {
         router.push("/sales/invoice");
       }
     } catch (error: any) {
-      console.error("Error creating invoice:", error);
+      console.error("Kesalahan membuat invoice:", error);
       toast.error(error.message || "Gagal membuat invoice");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handlePrintPdf = async () => {
+    if (!selectedCustomer) {
+      toast.error("Pilih customer terlebih dahulu");
+      return;
+    }
+
+    if (!validateForm()) {
+      toast.error("Mohon periksa kembali form yang diisi");
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      // First, save the invoice data
+      const invoiceData = {
+        code: formData.code,
+        invoiceDate: new Date(formData.invoiceDate),
+        dueDate: formData.dueDate ? new Date(formData.dueDate) : null,
+        status: formData.status as any,
+        type: formData.type,
+        subtotal: formData.subtotal,
+        tax: formData.tax,
+        taxPercentage: formData.taxPercentage,
+        discount: formData.discount,
+        discountType: formData.discountType,
+        shippingCost: formData.shippingCost,
+        totalAmount: formData.totalAmount,
+        notes: formData.notes || undefined,
+        customerId: formData.customerId || null,
+        purchaseOrderId: formData.purchaseOrderId || undefined,
+        createdBy: formData.createdBy,
+        useDeliveryNote: formData.useDeliveryNote,
+        items: formData.items,
+      };
+
+      const result = await createInvoice(invoiceData);
+
+      if (result.success) {
+        // Update invoice status to SENT when printing
+        const statusUpdate = await markInvoiceAsSent(result.data.invoice.id);
+        if (!statusUpdate.success) {
+          console.warn(
+            "Failed to update invoice status to SENT:",
+            statusUpdate.error
+          );
+        }
+
+        // After successful save, generate PDF
+        const items: InvoiceItem[] = formData.items
+          .filter(item => item.productId && item.quantity > 0)
+          .map(item => {
+            const product = availableProducts.find(
+              p => p.id === item.productId
+            );
+            return {
+              productName: product?.name || "Unknown Product",
+              description: item.description,
+              quantity: item.quantity,
+              price: item.price,
+              discount: item.discount,
+              discountType: item.discountType,
+              totalPrice: item.totalPrice,
+            };
+          });
+
+        const pdfData: InvoiceData = {
+          // Company Information
+          companyName: "CV HM JAYA BERKAH",
+          companyAddress:
+            "Jl. Raya Dumajah Timur, Kec. Tanah Merah, Kab. Bangkalan, Jawa Timur",
+          companyPhone: "087753833139",
+
+          // Invoice Information
+          invoiceNo: formData.code,
+          invoiceDate: new Date(formData.invoiceDate).toLocaleDateString(
+            "id-ID"
+          ),
+          dueDate: formData.dueDate
+            ? new Date(formData.dueDate).toLocaleDateString("id-ID")
+            : undefined,
+
+          // Customer Information
+          customerName: selectedCustomer.name,
+          customerAddress: selectedCustomer.address,
+          customerPhone: selectedCustomer.phone || undefined,
+
+          // Items
+          items: items,
+
+          // Totals
+          subtotal: formData.subtotal,
+          discount: formData.discount,
+          discountType: formData.discountType,
+          tax: formData.tax,
+          taxPercentage: formData.taxPercentage,
+          shippingCost: formData.shippingCost,
+          totalAmount: formData.totalAmount,
+
+          // Additional Info
+          notes: formData.notes,
+          bankInfo: "BCA 1855999911 a.n. CV HM Jaya Berkah",
+          terms: "NET 7 DAYS",
+          representative: "LAILATUL QAMARIYAH",
+          createdBy: user?.name || "",
+        };
+
+        generateInvoicePdf(pdfData);
+        toast.success(
+          "Invoice berhasil dibuat, status diubah ke SENT, dan PDF berhasil di-generate"
+        );
+        router.push("/sales/invoice");
+      }
+    } catch (error: any) {
+      console.error("Kesalahan membuat invoice dan menghasilkan PDF:", error);
+      toast.error(error.message || "Gagal membuat invoice dan PDF");
     } finally {
       setIsSubmitting(false);
     }
@@ -564,6 +693,12 @@ export default function CreateInvoicePage() {
         moduleName={data.module}
         isSubmitting={isSubmitting}
         handleFormSubmit={handleSubmit}
+        handlePrint={handlePrintPdf}
+        hidePrintButton={
+          !selectedCustomer ||
+          formData.items.filter(item => item.productId && item.quantity > 0)
+            .length === 0
+        }
       >
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Kode Invoice */}

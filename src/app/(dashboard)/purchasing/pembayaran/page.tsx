@@ -6,6 +6,7 @@ import { useSharedData } from "@/contexts/StaticData";
 import React from "react"; // Essential for JSX
 import { formatDate } from "@/utils/formatDate";
 import { formatRupiah } from "@/utils/formatRupiah";
+import { PAYMENT_STATUS_MAPPING } from "@/lib/constants/statusMappings";
 
 const columns = [
   { header: "Kode Pembayaran", accessor: "paymentCode" },
@@ -16,7 +17,7 @@ const columns = [
   {
     header: "Customer",
     accessor: "invoice.customer",
-    render: (value: any) => value?.name || "No Customer",
+    render: (value: any) => value?.name || "Tidak ada Customer",
   },
   {
     header: "Tanggal Pembayaran",
@@ -41,12 +42,14 @@ const columns = [
         PENDING: "text-yellow-600 bg-yellow-50 dark:bg-yellow-900/20",
         CLEARED: "text-green-600 bg-green-50 dark:bg-green-900/20",
         CANCELED: "text-red-600 bg-red-50 dark:bg-red-900/20",
+        PARTIALLY_PAID: "text-blue-600 bg-blue-50 dark:bg-blue-900/20",
       };
 
       const statusLabels = {
-        PENDING: "Pending",
-        CLEARED: "Cleared",
-        CANCELED: "Canceled",
+        PENDING: "Menunggu",
+        CLEARED: "Berhasil",
+        CANCELED: "Dibatalkan",
+        PARTIALLY_PAID: "Dibayar Sebagian",
       };
 
       return (
@@ -91,7 +94,7 @@ const columns = [
   //   },
 ];
 
-const excludedAccessors = ["paymentDate", "status", "notes", "reference"];
+const excludedAccessors = ["paymentDate", "notes", "reference"];
 
 export default function PembayaranPage() {
   const data = useSharedData();
@@ -110,6 +113,7 @@ export default function PembayaranPage() {
         dateAccessor="paymentDate"
         emptyMessage="Belum ada data pembayaran"
         linkPath={`/${data.module}/${data.subModule}`}
+        statusMapping={PAYMENT_STATUS_MAPPING}
       />
     </div>
   );

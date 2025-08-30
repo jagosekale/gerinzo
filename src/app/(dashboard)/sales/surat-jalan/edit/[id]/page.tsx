@@ -12,9 +12,13 @@ import { useRouter, useParams } from "next/navigation";
 import { useSharedData } from "@/contexts/StaticData";
 import { toast } from "sonner";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
-import { DeliveryStatus } from "@prisma/client";
 import { ConfirmationModal } from "@/components/ui/common/ConfirmationModal";
 import { formatRupiah } from "@/utils/formatRupiah";
+import {
+  generateDeliveryNotePdf,
+  type DeliveryNoteData,
+  type DeliveryNoteItem,
+} from "@/utils/generateDeliveryNotePdf";
 
 interface DeliveryNoteFormData {
   deliveryDate: string;
@@ -176,33 +180,89 @@ export default function EditDeliveryNotePage() {
     }
   };
 
-  const getStatusLabel = (status: DeliveryStatus): string => {
-    switch (status) {
-      case DeliveryStatus.PENDING:
-        return "Menunggu";
-      case DeliveryStatus.IN_TRANSIT:
-        return "Dalam Perjalanan";
-      case DeliveryStatus.DELIVERED:
-        return "Terkirim";
-      case DeliveryStatus.CANCELLED:
-        return "Dibatalkan";
-      default:
-        return status;
+  /**
+   * EDIT PAGE PRINT LOGIC:
+   * Since data already exists in database, we can:
+   * 1. Generate PDF directly from existing database data
+   * 2. Use current form data for updated delivery info (driver, vehicle, etc.)
+   * 3. No need to save to database before printing
+   */
+  // Edit Page: Data already exists in database, directly generate PDF
+  const handlePrintPdf = () => {
+    if (!deliveryNote) {
+      toast.error("Data surat jalan tidak ditemukan");
+      return;
     }
-  };
 
-  const getStatusColor = (status: DeliveryStatus): string => {
-    switch (status) {
-      case DeliveryStatus.PENDING:
-        return "bg-yellow-100 text-yellow-800";
-      case DeliveryStatus.IN_TRANSIT:
-        return "bg-blue-100 text-blue-800";
-      case DeliveryStatus.DELIVERED:
-        return "bg-green-100 text-green-800";
-      case DeliveryStatus.CANCELLED:
-        return "bg-red-100 text-red-800";
-      default:
-        return "bg-gray-100 text-gray-800";
+    try {
+      // Generate PDF directly from existing database data (no need to save first)
+      const items: DeliveryNoteItem[] =
+        deliveryNote.delivery_note_items?.map((item: any) => ({
+          productName: item.products.name,
+          quantity: item.quantity,
+          price: item.products.price,
+          discount: 0, // delivery note items don't have discount
+          discountType: "FIXED" as "FIXED" | "PERCENTAGE",
+          totalPrice: item.quantity * item.products.price,
+        })) ||
+        deliveryNote.invoices.invoiceItems?.map((item: any) => ({
+          productName: item.products.name,
+          quantity: item.quantity,
+          price: item.price,
+          discount: item.discount,
+          discountType: item.discountType as "FIXED" | "PERCENTAGE",
+          totalPrice: item.totalPrice,
+        })) ||
+        [];
+
+      const pdfData: DeliveryNoteData = {
+        // Company Information
+        companyName: "CV HM JAYA BERKAH",
+        companyAddress:
+          "Jl. Raya Dumajah Timur, Kec. Tanah Merah, Kab. Bangkalan, Jawa Timur",
+        companyPhone: "087753833139",
+
+        // Delivery Note Information (using current form data for updated info)
+        deliveryNoteNo: deliveryNote.code,
+        deliveryDate: new Date(formData.deliveryDate).toLocaleDateString(
+          "id-ID"
+        ),
+        invoiceNo: deliveryNote.invoices.code,
+        invoiceDate: new Date(deliveryNote.createdAt).toLocaleDateString(
+          "id-ID"
+        ), // Use createdAt as fallback
+
+        // Customer Information
+        customerName: deliveryNote.customers.name,
+        customerAddress: deliveryNote.customers.address || "",
+
+        // Delivery Information (using current form data for updated info)
+        driverName: formData.driverName,
+        vehicleNumber: formData.vehicleNumber,
+        notes: formData.notes || "",
+
+        // Items
+        items: items,
+
+        // Totals
+        subtotal: deliveryNote.invoices.subtotal,
+        discount: deliveryNote.invoices.discount,
+        tax: deliveryNote.invoices.tax,
+        taxPercentage: deliveryNote.invoices.taxPercentage,
+        totalAmount: deliveryNote.invoices.totalAmount,
+
+        // Additional Info
+        warehouseStaff: deliveryNote.users?.name || "",
+        createdBy: deliveryNote.users?.name || "",
+      };
+
+      generateDeliveryNotePdf(pdfData);
+      toast.success(
+        "PDF surat jalan berhasil di-generate dari data yang tersimpan"
+      );
+    } catch (error) {
+      console.error("Error generating PDF:", error);
+      toast.error("Gagal membuat PDF");
     }
   };
 
@@ -256,6 +316,8 @@ export default function EditDeliveryNotePage() {
         handleFormSubmit={handleSubmit}
         hideDeleteButton={false}
         handleDelete={() => setIsDeleteModalOpen(true)}
+        handlePrint={handlePrintPdf}
+        hidePrintButton={false} // EDIT PAGE: Always show print button because data already exists in database
       >
         {/* Informasi Form Section */}
         <div className="mb-6 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg">
@@ -286,7 +348,6 @@ export default function EditDeliveryNotePage() {
                     value.toISOString().split("T")[0]
                   )
                 }
-                disabled={deliveryNote.status !== DeliveryStatus.PENDING}
               />
             </FormField>
           </div>
@@ -354,7 +415,7 @@ export default function EditDeliveryNotePage() {
                   {getStatusLabel(deliveryNote.status)}
                 </span>
               </div>
-            </div> */}  
+            </div> */}
           </div>
 
           {/* Item Invoice */}
@@ -453,7 +514,6 @@ export default function EditDeliveryNotePage() {
               value={formData.driverName}
               onChange={e => handleInputChange("driverName", e.target.value)}
               placeholder="Masukkan nama driver"
-              disabled={deliveryNote.status === DeliveryStatus.DELIVERED}
             />
           </FormField>
 
@@ -468,7 +528,6 @@ export default function EditDeliveryNotePage() {
               value={formData.vehicleNumber}
               onChange={e => handleInputChange("vehicleNumber", e.target.value)}
               placeholder="Masukkan nomor kendaraan"
-              disabled={deliveryNote.status === DeliveryStatus.DELIVERED}
             />
           </FormField>
         </div>

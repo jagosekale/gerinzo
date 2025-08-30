@@ -21,7 +21,7 @@ export async function createUser({
   if (!name || !email || !role || !password) {
     return {
       success: false,
-      error: "Missing required fields",
+      error: "Field yang diperlukan tidak lengkap",
     };
   }
   try {
@@ -155,7 +155,7 @@ export async function updateUser({
 export async function toggleUserStatus(id: string) {
   try {
     const user = await db.users.findUnique({
-      where: { id }
+      where: { id },
     });
 
     if (!user) {
@@ -173,7 +173,9 @@ export async function toggleUserStatus(id: string) {
     revalidatePath("/management/users");
     return {
       success: true,
-      message: `User ${!user.isActive ? 'activated' : 'deactivated'} successfully`,
+      message: `User ${
+        !user.isActive ? "activated" : "deactivated"
+      } successfully`,
     };
   } catch (error) {
     console.error("Failed to toggle user status:", error);

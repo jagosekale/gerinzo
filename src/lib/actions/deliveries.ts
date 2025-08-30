@@ -1,7 +1,13 @@
 "use server";
 
 import db from "@/lib/db";
-import { DeliveryStatus, StockMovementType } from "@prisma/client";
+import {
+  DeliveryStatus,
+  StockMovementType,
+  InvoiceStatus,
+  OrderStatus,
+  PurchaseOrderStatus,
+} from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { generateCodeByTable } from "@/utils/getCode";
 
@@ -129,23 +135,40 @@ async function restoreStockFromDelivery(
   return stockMovements;
 }
 
-// Get invoices that are ready for delivery (status: SENT and no existing delivery or delivery with CANCELLED/RETURNED status)
+// Get invoices that are ready for delivery (status: SENT or PAID and no existing delivery or delivery with CANCELLED/RETURNED status)
 export async function getAvailableInvoicesForDelivery() {
   try {
     const invoices = await db.invoices.findMany({
       where: {
-        status: "SENT",
-        OR: [
-          { deliveries: null }, // No existing delivery
-          {
-            deliveries: {
-              status: {
-                in: ["CANCELLED", "RETURNED"],
-              },
-            },
-          }, // Delivery with CANCELLED or RETURNED status can be reused
-        ],
+        status: {
+          in: [InvoiceStatus.SENT, InvoiceStatus.PAID],
+        },
         AND: [
+          {
+            OR: [
+              {
+                deliveries: {
+                  none: {}, // No existing delivery
+                },
+              },
+              {
+                AND: [
+                  {
+                    deliveries: {
+                      some: {
+                        status: {
+                          in: ["CANCELLED", "RETURNED"],
+                        },
+                      },
+                    },
+                  },
+                  {
+                    allowRedelivery: true, // Admin has approved re-delivery
+                  },
+                ],
+              },
+            ],
+          },
           {
             OR: [
               { useDeliveryNote: false }, // Invoice tanpa surat jalan bisa langsung dikirim
@@ -358,7 +381,24 @@ export async function updateDeliveryStatus(
         where: { id: deliveryId },
         include: {
           invoice: {
-            include: {
+            select: {
+              id: true,
+              paymentStatus: true,
+              status: true,
+              purchaseOrderId: true,
+              purchaseOrder: {
+                select: {
+                  id: true,
+                  status: true,
+                  orderId: true,
+                  order: {
+                    select: {
+                      id: true,
+                      status: true,
+                    },
+                  },
+                },
+              },
               invoiceItems: {
                 include: {
                   products: {
@@ -427,6 +467,63 @@ export async function updateDeliveryStatus(
         }
       }
 
+      // Update invoice status based on delivery status
+      let invoiceStatusUpdate: any = {};
+      if (status === "DELIVERED") {
+        // Check if invoice is already PAID to determine if it should be COMPLETED
+        if (currentDelivery.invoice.paymentStatus === "PAID") {
+          // If invoice is PAID and delivery is successful, mark as COMPLETED
+          invoiceStatusUpdate = {
+            status: InvoiceStatus.COMPLETED,
+          };
+          console.log(
+            `[DELIVERY STATUS UPDATE] Setting invoice ${currentDelivery.invoiceId} status to COMPLETED due to successful delivery and PAID status`
+          );
+        } else {
+          // If invoice is not PAID yet, set to DELIVERED
+          invoiceStatusUpdate = {
+            status: InvoiceStatus.DELIVERED,
+          };
+          console.log(
+            `[DELIVERY STATUS UPDATE] Setting invoice ${currentDelivery.invoiceId} status to DELIVERED due to successful delivery`
+          );
+        }
+      } else if (status === "CANCELLED") {
+        // When delivery is cancelled, update invoice status to CANCELLED
+        invoiceStatusUpdate = {
+          status: InvoiceStatus.CANCELLED,
+          allowRedelivery: false, // Reset re-delivery approval when cancelled
+        };
+      } else if (status === "RETURNED") {
+        // When delivery is returned, update invoice status to RETURNED
+        invoiceStatusUpdate = {
+          status: InvoiceStatus.RETURNED,
+          allowRedelivery: false, // Reset re-delivery approval when returned
+        };
+      }
+
+      // CRITICAL: Always reset allowRedelivery to false when delivery fails (RETURNED or CANCELLED)
+      // This ensures that even if there are multiple returns/cancellations, the flag is always reset
+      if (status === "RETURNED" || status === "CANCELLED") {
+        // Force allowRedelivery to false regardless of current state
+        invoiceStatusUpdate.allowRedelivery = false;
+        console.log(
+          `[DELIVERY STATUS UPDATE] Resetting allowRedelivery to false for invoice ${currentDelivery.invoiceId} due to delivery status: ${status}`
+        );
+      }
+
+      // Update invoice if needed
+      if (Object.keys(invoiceStatusUpdate).length > 0) {
+        console.log(
+          `[DELIVERY STATUS UPDATE] Updating invoice ${currentDelivery.invoiceId} with:`,
+          invoiceStatusUpdate
+        );
+        await tx.invoices.update({
+          where: { id: currentDelivery.invoiceId },
+          data: invoiceStatusUpdate,
+        });
+      }
+
       // Update delivery status
       const delivery = await tx.deliveries.update({
         where: { id: deliveryId },
@@ -445,6 +542,9 @@ export async function updateDeliveryStatus(
     });
 
     revalidatePath("/sales/pengiriman");
+    revalidatePath("/sales/invoice"); // Refresh invoice list to show updated status
+    revalidatePath("/sales/orders"); // Refresh orders list to show updated status
+    revalidatePath("/purchasing/purchase-orders"); // Refresh purchase orders list to show updated status
     return {
       success: true,
       data: result.delivery,
@@ -563,5 +663,359 @@ export async function deleteDelivery(id: string) {
   } catch (error) {
     console.error("Error deleting delivery:", error);
     throw new Error("Failed to delete delivery");
+  }
+}
+
+// Admin function to approve re-delivery for an invoice
+export async function approveRedelivery(
+  invoiceId: string,
+  userId: string = "system"
+) {
+  try {
+    const result = await db.$transaction(async tx => {
+      // Get invoice with items and deliveries for validation
+      const invoice = await tx.invoices.findUnique({
+        where: { id: invoiceId },
+        include: {
+          customer: {
+            select: { name: true },
+          },
+          invoiceItems: {
+            include: {
+              products: {
+                select: {
+                  id: true,
+                  name: true,
+                  currentStock: true,
+                },
+              },
+            },
+          },
+          deliveries: {
+            orderBy: { createdAt: "desc" },
+            take: 1, // Get the latest delivery
+          },
+        },
+      });
+
+      if (!invoice) {
+        throw new Error("Invoice not found");
+      }
+
+      // Validate that the latest delivery is in a failed state before allowing re-delivery
+      if (invoice.deliveries.length > 0) {
+        const latestDelivery = invoice.deliveries[0];
+        if (
+          latestDelivery.status !== "RETURNED" &&
+          latestDelivery.status !== "CANCELLED"
+        ) {
+          throw new Error(
+            `Cannot approve re-delivery. Latest delivery status is ${latestDelivery.status}. Only RETURNED or CANCELLED deliveries can be re-approved.`
+          );
+        }
+      }
+
+      // Validate that re-delivery is not already approved
+      if (invoice.allowRedelivery === true) {
+        throw new Error("Re-delivery is already approved for this invoice");
+      }
+
+      // Update invoice to allow re-delivery and reset status to SENT
+      console.log(
+        `[APPROVE REDELIVERY] Setting allowRedelivery to true for invoice ${invoiceId}`
+      );
+      const updatedInvoice = await tx.invoices.update({
+        where: { id: invoiceId },
+        data: {
+          allowRedelivery: true,
+          status: InvoiceStatus.SENT, // Reset status back to SENT for re-delivery
+        },
+      });
+
+      // Create stock movements for re-delivery (items going out again)
+      const stockMovements = [];
+
+      for (const item of invoice.invoiceItems) {
+        const product = item.products;
+        const previousStock = product.currentStock;
+        const newStock = previousStock - item.quantity; // Subtract stock for re-delivery
+
+        if (newStock < 0) {
+          throw new Error(
+            `Insufficient stock for product ${product.name}. Available: ${previousStock}, Required: ${item.quantity}`
+          );
+        }
+
+        // Create stock movement record for re-delivery
+        const stockMovement = await tx.stockMovements.create({
+          data: {
+            type: StockMovementType.SALES_OUT,
+            quantity: item.quantity,
+            previousStock: previousStock,
+            newStock: newStock,
+            reference: `Re-delivery approved: ${invoice.code}`,
+            notes: `Re-delivery approval for invoice ${invoice.code}`,
+            productId: product.id,
+            userId: userId,
+          },
+        });
+
+        stockMovements.push(stockMovement);
+
+        // Update product stock
+        await tx.products.update({
+          where: { id: product.id },
+          data: { currentStock: newStock },
+        });
+      }
+
+      return {
+        invoice: updatedInvoice,
+        customer: invoice.customer,
+        stockMovements,
+      };
+    });
+
+    revalidatePath("/sales/pengiriman");
+    revalidatePath("/sales/invoice");
+    return {
+      success: true,
+      message: `Re-delivery approved for invoice ${result.invoice.code} (${
+        result.customer?.name || "Unknown Customer"
+      }). ${result.stockMovements.length} stock movements created.`,
+      stockMovements: result.stockMovements,
+    };
+  } catch (error: any) {
+    console.error("Error approving re-delivery:", error);
+    return {
+      success: false,
+      error: error.message || "Failed to approve re-delivery",
+    };
+  }
+}
+
+// Admin function to revoke re-delivery approval for an invoice
+export async function revokeRedeliveryApproval(
+  invoiceId: string,
+  userId: string = "system"
+) {
+  try {
+    const result = await db.$transaction(async tx => {
+      // Get invoice with items to restore stock
+      const invoice = await tx.invoices.findUnique({
+        where: { id: invoiceId },
+        include: {
+          customer: {
+            select: { name: true },
+          },
+          invoiceItems: {
+            include: {
+              products: {
+                select: {
+                  id: true,
+                  name: true,
+                  currentStock: true,
+                },
+              },
+            },
+          },
+        },
+      });
+
+      if (!invoice) {
+        throw new Error("Invoice not found");
+      }
+
+      // Validate that re-delivery was previously approved
+      if (invoice.allowRedelivery !== true) {
+        throw new Error(
+          "Re-delivery was not previously approved for this invoice"
+        );
+      }
+
+      // Restore stock by adding back the quantities that were subtracted during re-delivery approval
+      const stockMovements = [];
+
+      for (const item of invoice.invoiceItems) {
+        const product = item.products;
+        const previousStock = product.currentStock;
+        const newStock = previousStock + item.quantity; // Add back the stock
+
+        // Create stock movement record for re-delivery cancellation
+        const stockMovement = await tx.stockMovements.create({
+          data: {
+            type: StockMovementType.RETURN_IN,
+            quantity: item.quantity,
+            previousStock: previousStock,
+            newStock: newStock,
+            reference: `Re-delivery approval revoked: ${invoice.code}`,
+            notes: `Stock restored due to re-delivery approval cancellation for invoice ${invoice.code}`,
+            productId: product.id,
+            userId: userId,
+          },
+        });
+
+        stockMovements.push(stockMovement);
+
+        // Update product stock
+        await tx.products.update({
+          where: { id: product.id },
+          data: { currentStock: newStock },
+        });
+      }
+
+      // Update invoice to revoke re-delivery approval
+      const updatedInvoice = await tx.invoices.update({
+        where: { id: invoiceId },
+        data: { allowRedelivery: false },
+      });
+
+      return {
+        invoice: updatedInvoice,
+        customer: invoice.customer,
+        stockMovements,
+      };
+    });
+
+    revalidatePath("/sales/pengiriman");
+    revalidatePath("/sales/invoice");
+    return {
+      success: true,
+      message: `Re-delivery approval revoked for invoice ${
+        result.invoice.code
+      } (${result.customer?.name || "Unknown Customer"}). Stock restored for ${
+        result.stockMovements.length
+      } items.`,
+      stockMovements: result.stockMovements,
+    };
+  } catch (error: any) {
+    console.error("Error revoking re-delivery approval:", error);
+    return {
+      success: false,
+      error: error.message || "Failed to revoke re-delivery approval",
+    };
+  }
+}
+
+// Get invoices that have failed deliveries and need admin approval for re-delivery
+export async function getInvoicesNeedingRedeliveryApproval() {
+  try {
+    const invoices = await db.invoices.findMany({
+      where: {
+        OR: [
+          {
+            // SENT invoices with failed deliveries
+            status: InvoiceStatus.SENT,
+            deliveries: {
+              some: {
+                status: {
+                  in: ["CANCELLED", "RETURNED"],
+                },
+              },
+            },
+            allowRedelivery: false, // Not yet approved for re-delivery
+          },
+          {
+            // CANCELLED invoices that could potentially be re-delivered
+            status: InvoiceStatus.CANCELLED,
+            allowRedelivery: false, // Not yet approved for re-delivery
+          },
+        ],
+      },
+      include: {
+        customer: {
+          select: {
+            id: true,
+            name: true,
+            address: true,
+            phone: true,
+          },
+        },
+        deliveries: {
+          where: {
+            status: {
+              in: ["CANCELLED", "RETURNED"],
+            },
+          },
+          orderBy: {
+            createdAt: "desc",
+          },
+          take: 1, // Get the latest failed delivery
+          include: {
+            helper: {
+              select: {
+                name: true,
+              },
+            },
+          },
+        },
+        invoiceItems: {
+          include: {
+            products: {
+              select: {
+                name: true,
+                unit: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: {
+        updatedAt: "desc",
+      },
+    });
+
+    return invoices;
+  } catch (error) {
+    console.error(
+      "Error fetching invoices needing re-delivery approval:",
+      error
+    );
+    throw new Error("Failed to fetch invoices needing re-delivery approval");
+  }
+}
+
+// Debug function to check allowRedelivery status for an invoice
+export async function checkAllowRedeliveryStatus(invoiceId: string) {
+  try {
+    const invoice = await db.invoices.findUnique({
+      where: { id: invoiceId },
+      select: {
+        id: true,
+        code: true,
+        status: true,
+        allowRedelivery: true,
+        deliveries: {
+          select: {
+            id: true,
+            code: true,
+            status: true,
+            createdAt: true,
+            returnReason: true,
+          },
+          orderBy: { createdAt: "desc" },
+        },
+      },
+    });
+
+    if (!invoice) {
+      throw new Error("Invoice not found");
+    }
+
+    console.log(
+      `[DEBUG] Invoice ${invoice.code} - allowRedelivery: ${invoice.allowRedelivery}, status: ${invoice.status}`
+    );
+    console.log(`[DEBUG] Deliveries:`, invoice.deliveries);
+
+    return {
+      success: true,
+      data: invoice,
+    };
+  } catch (error) {
+    console.error("Error checking allowRedelivery status:", error);
+    return {
+      success: false,
+      error: "Failed to check allowRedelivery status",
+    };
   }
 }

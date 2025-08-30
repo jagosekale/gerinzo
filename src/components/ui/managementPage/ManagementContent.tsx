@@ -25,6 +25,7 @@ interface ManagementContentProps<T extends Record<string, any>> {
   linkPath: string; // Dynamic link path for editing the row
   onFilteredDataChange?: (filteredData: T[]) => void; // New prop to expose filtered data
   disableRowLinks?: boolean; // New prop to disable row linking
+  statusMapping?: Record<string, string>; // Status mapping untuk search functionality
 }
 
 const ManagementContent = <T extends Record<string, any>>({
@@ -36,6 +37,7 @@ const ManagementContent = <T extends Record<string, any>>({
   linkPath,
   onFilteredDataChange, // New prop
   disableRowLinks = false, // New prop with default value
+  statusMapping, // Status mapping prop
 }: ManagementContentProps<T>) => {
   const initialDateRange = useMemo(() => {
     return {
@@ -65,7 +67,7 @@ const ManagementContent = <T extends Record<string, any>>({
   // }, [columns, dateAccessor]);
 
   const enhancedColumns = useMemo(() => {
-    return columns.map((column) => {
+    return columns.map(column => {
       // Jika Anda tetap ingin mengkonversi 'cell' ke 'render' secara universal
       if (column.cell && typeof column.cell === "function") {
         const cellFn = column.cell;
@@ -107,7 +109,7 @@ const ManagementContent = <T extends Record<string, any>>({
   };
 
   const filteredData = useMemo(() => {
-    return sampleData.filter((item) => {
+    return sampleData.filter(item => {
       // Date filtering (only if dateAccessor exists in the data)
       let isWithinDateRange = true;
       if (dateAccessor && item[dateAccessor]) {
@@ -115,21 +117,98 @@ const ManagementContent = <T extends Record<string, any>>({
         isWithinDateRange = itemDate >= startDate && itemDate <= endDate;
       }
 
-      // Search filtering
+      // Search filtering with status mapping support
       const searchMatch =
         !searchQuery ||
         (searchOption === "all"
-          ? Object.values(item).some((value) =>
-              String(value).toLowerCase().includes(searchQuery.toLowerCase())
-            )
-          : item[searchOption]
-              ?.toString()
-              .toLowerCase()
-              .includes(searchQuery.toLowerCase()));
+          ? Object.entries(item).some(([key, value]) => {
+              const stringValue = String(value).toLowerCase();
+              const lowerSearchQuery = searchQuery.toLowerCase();
+
+              // Direct match
+              if (stringValue.includes(lowerSearchQuery)) {
+                return true;
+              }
+
+              // Status mapping search (if statusMapping is provided)
+              if (statusMapping && key === "status") {
+                for (const [indonesian, english] of Object.entries(
+                  statusMapping
+                )) {
+                  // If user searches Indonesian and data contains English
+                  if (
+                    indonesian.toLowerCase().includes(lowerSearchQuery) &&
+                    stringValue.includes(english.toLowerCase())
+                  ) {
+                    console.log(
+                      "DEBUG - Status mapping match found:",
+                      indonesian,
+                      "->",
+                      english
+                    );
+                    return true;
+                  }
+                  // If user searches English and data contains English
+                  if (
+                    english.toLowerCase().includes(lowerSearchQuery) &&
+                    stringValue.includes(english.toLowerCase())
+                  ) {
+                    return true;
+                  }
+                }
+              }
+
+              return false;
+            })
+          : (() => {
+              const fieldValue = item[searchOption]?.toString().toLowerCase();
+              const lowerSearchQuery = searchQuery.toLowerCase();
+
+              // Direct match
+              if (fieldValue?.includes(lowerSearchQuery)) {
+                return true;
+              }
+
+              // Status mapping search for specific field
+              if (statusMapping && searchOption === "status" && fieldValue) {
+                for (const [indonesian, english] of Object.entries(
+                  statusMapping
+                )) {
+                  if (
+                    indonesian.toLowerCase().includes(lowerSearchQuery) &&
+                    fieldValue.includes(english.toLowerCase())
+                  ) {
+                    console.log(
+                      "DEBUG - Specific field status mapping match:",
+                      indonesian,
+                      "->",
+                      english
+                    );
+                    return true;
+                  }
+                  if (
+                    english.toLowerCase().includes(lowerSearchQuery) &&
+                    fieldValue.includes(english.toLowerCase())
+                  ) {
+                    return true;
+                  }
+                }
+              }
+
+              return false;
+            })());
 
       return isWithinDateRange && searchMatch;
     });
-  }, [sampleData, searchQuery, searchOption, startDate, endDate, dateAccessor]);
+  }, [
+    sampleData,
+    searchQuery,
+    searchOption,
+    startDate,
+    endDate,
+    dateAccessor,
+    statusMapping,
+  ]);
 
   // Use useEffect to call the callback after render
   useEffect(() => {
@@ -181,6 +260,7 @@ const ManagementContent = <T extends Record<string, any>>({
         onPageSizeChange={handlePageSizeChange}
         totalPages={Math.ceil(filteredData.length / pageSize)}
         totalItems={filteredData.length}
+        statusMapping={statusMapping}
       />
     </div>
   );

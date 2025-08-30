@@ -210,7 +210,7 @@ export default function CreatePurchaseOrderPage() {
           creatorId: user.id,
         }));
       } catch (error) {
-        console.error("Error fetching data:", error);
+        console.error("Kesalahan mengambil data:", error);
         toast.error("Gagal memuat data");
       } finally {
         setIsLoading(false);
@@ -322,7 +322,7 @@ export default function CreatePurchaseOrderPage() {
         const itemError: { [key: string]: string } = {};
         if (!item.productId) itemError.productId = "Produk wajib dipilih";
         if (!item.quantity || item.quantity <= 0)
-          itemError.quantity = "Quantity harus lebih dari 0";
+          itemError.quantity = "Jumlah harus lebih dari 0";
         if (!item.price || item.price < 0)
           itemError.price = "Harga tidak boleh negatif";
 
@@ -549,7 +549,7 @@ export default function CreatePurchaseOrderPage() {
         toast.error(result.error || "Gagal membuat Purchase Order");
       }
     } catch (error) {
-      console.error("Error submitting form:", error);
+      console.error("Kesalahan mengirim form:", error);
       toast.error("Terjadi kesalahan saat menyimpan data");
     } finally {
       setIsSubmitting(false);

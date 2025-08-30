@@ -16,6 +16,7 @@ import { FiTrash2, FiPlus } from "react-icons/fi";
 import {
   updatePurchaseOrder,
   deletePurchaseOrder,
+  canDeletePurchaseOrder,
   getPurchaseOrderById,
   getAvailableOrders,
   getProductsWithStock,
@@ -26,6 +27,7 @@ import { toast } from "sonner";
 import { formatRupiah } from "@/utils/formatRupiah";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { ConfirmationModal } from "@/components/ui/common/ConfirmationModal";
+import { formatPurchaseOrderStatus } from "@/utils/formatPurchaseOrderStatus";
 
 interface PurchaseOrderItemFormData {
   productId: string;
@@ -140,7 +142,11 @@ export default function EditPurchaseOrderPage() {
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [canDelete, setCanDelete] = useState(true);
+  const [deleteReason, setDeleteReason] = useState<string>("");
   const [originalPO, setOriginalPO] = useState<any>(null);
+  const [canEdit, setCanEdit] = useState(true);
+  const [editBlockReason, setEditBlockReason] = useState<string>("");
 
   const purchaseOrderId = params.id as string;
 
@@ -213,11 +219,22 @@ export default function EditPurchaseOrderPage() {
           return;
         }
 
+        // Check if PO can be deleted
+        const deleteCheck = await canDeletePurchaseOrder(purchaseOrderId);
+        setCanDelete(deleteCheck.canDelete);
+        setDeleteReason(deleteCheck.reason || "");
+
         // Check if PO can be edited (only if status is PROCESSING or PENDING)
-        if (!["PROCESSING", "PENDING"].includes(purchaseOrder.status)) {
-          toast.error("Purchase Order dengan status ini tidak dapat diedit");
-          router.push("/purchasing/daftar-po");
-          return;
+        if (!["PENDING"].includes(purchaseOrder.status)) {
+          setCanEdit(false);
+          setEditBlockReason(
+            `Purchase Order dengan status ${formatPurchaseOrderStatus(
+              purchaseOrder.status
+            )} tidak dapat diedit`
+          );
+        } else {
+          setCanEdit(true);
+          setEditBlockReason("");
         }
 
         setAvailableOrders(orders);
@@ -541,6 +558,13 @@ export default function EditPurchaseOrderPage() {
   };
 
   const handleDelete = async () => {
+    // Double-check if deletion is allowed
+    if (!canDelete) {
+      toast.error(deleteReason || "Purchase Order tidak dapat dihapus");
+      setShowDeleteModal(false);
+      return;
+    }
+
     setIsDeleting(true);
 
     try {
@@ -585,6 +609,12 @@ export default function EditPurchaseOrderPage() {
 
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    // Prevent submission if PO cannot be edited
+    if (!canEdit) {
+      toast.warning("Purchase Order ini tidak dapat diedit");
+      return;
+    }
 
     if (!validateForm()) {
       toast.warning("Harap periksa kembali data yang Anda masukkan.");
@@ -638,14 +668,44 @@ export default function EditPurchaseOrderPage() {
         mainPageName="/purchasing/daftar-po"
         headerTittle="Edit Purchase Order"
       />
+
       <ManagementForm
         subModuleName="daftar-po"
         moduleName="purchasing"
         isSubmitting={isSubmitting}
-        hideDeleteButton={false}
+        hideDeleteButton={!canDelete}
         handleDelete={() => setShowDeleteModal(true)}
         handleFormSubmit={handleFormSubmit}
+        disableSubmit={!canEdit}
       >
+        {/* Banner untuk PO yang tidak dapat diedit */}
+        {!canEdit && (
+          <div className="mt-4 mb-6 bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+            <div className="flex items-center">
+              <div className="flex-shrink-0">
+                <svg
+                  className="h-5 w-5 text-yellow-400"
+                  viewBox="0 0 20 20"
+                  fill="currentColor"
+                >
+                  <path
+                    fillRule="evenodd"
+                    d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
+                    clipRule="evenodd"
+                  />
+                </svg>
+              </div>
+              <div className="ml-3">
+                <h3 className="text-sm font-medium text-yellow-800">
+                  Purchase Order Tidak Dapat Diedit
+                </h3>
+                <div className="mt-2 text-sm text-yellow-700">
+                  <p>{editBlockReason}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <FormField label="Kode PO" errorMessage={formErrors.code}>
             <Input
@@ -688,7 +748,7 @@ export default function EditPurchaseOrderPage() {
                 Order sudah terkait dan tidak dapat diubah
               </div>
             </div>
-          ) : (
+          ) : canEdit ? (
             <Select
               value={formData.orderId || ""}
               onChange={handleOrderChange}
@@ -700,6 +760,18 @@ export default function EditPurchaseOrderPage() {
               searchable={true}
               searchPlaceholder="Cari order..."
               className={formErrors.orderId ? "border-red-500" : ""}
+            />
+          ) : (
+            <Input
+              type="text"
+              name="orderId"
+              value={
+                selectedOrder
+                  ? `${selectedOrder.orderNumber} - ${selectedOrder.customer.name}`
+                  : "Tidak ada order terpilih"
+              }
+              readOnly
+              className="bg-gray-100 cursor-default dark:bg-gray-800"
             />
           )}
         </FormField>
@@ -768,7 +840,7 @@ export default function EditPurchaseOrderPage() {
             <button
               type="button"
               onClick={addItem}
-              className="flex items-center gap-1 px-3 py-1.5 text-xs bg-blue-500 hover:bg-blue-600 text-white rounded transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className={`flex items-center gap-1 px-3 py-1.5 text-xs rounded transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 bg-blue-500 hover:bg-blue-600 text-white `}
             >
               <FiPlus className="w-3 h-3" />
               Tambah Item
@@ -836,7 +908,7 @@ export default function EditPurchaseOrderPage() {
                               formErrors.items?.[index]?.productId
                                 ? "border-red-500"
                                 : "border-gray-300"
-                            }`}
+                            } ${""}`}
                           >
                             <option value="">Pilih Produk</option>
                             {availableProducts
@@ -960,7 +1032,7 @@ export default function EditPurchaseOrderPage() {
                                   e.target.value as "AMOUNT" | "PERCENTAGE"
                                 )
                               }
-                              className="w-11 px-1 py-1 border border-gray-300 dark:border-gray-600 rounded dark:bg-gray-900 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-500 text-xs"
+                              className={`w-11 px-1 py-1 border border-gray-300 dark:border-gray-600 rounded dark:bg-gray-900 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-500 text-xs ${""}`}
                             >
                               <option value="AMOUNT">Rp</option>
                               <option value="PERCENTAGE">%</option>
@@ -986,8 +1058,16 @@ export default function EditPurchaseOrderPage() {
                           <button
                             type="button"
                             onClick={() => removeItem(index)}
-                            className=" cursor-pointer flex items-center justify-center w-6 h-6 text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20 rounded transition-colors focus:outline-none focus:ring-1 focus:ring-red-500"
-                            title="Hapus item"
+                            className={`cursor-pointer flex items-center justify-center w-6 h-6 rounded transition-colors focus:outline-none focus:ring-1 focus:ring-red-500 ${
+                              canEdit
+                                ? "text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20"
+                                : "text-gray-400 cursor-not-allowed"
+                            }`}
+                            title={
+                              canEdit
+                                ? "Hapus item"
+                                : "Tidak dapat menghapus item"
+                            }
                           >
                             <FiTrash2 className="w-5 h-5" />
                           </button>
@@ -1050,7 +1130,7 @@ export default function EditPurchaseOrderPage() {
                         e.target.value as "AMOUNT" | "PERCENTAGE"
                       )
                     }
-                    className="w-24 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-900 dark:text-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className={`w-24 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-900 dark:text-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 ${""}`}
                   >
                     <option value="AMOUNT">Rp</option>
                     <option value="PERCENTAGE">%</option>
@@ -1118,7 +1198,7 @@ export default function EditPurchaseOrderPage() {
                       }}
                       name="taxPercentage"
                       returnValue="percentage"
-                      className="dark:bg-gray-700 dark:text-gray-300 dark:border-gray-600 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500"
+                      className={`dark:bg-gray-700 dark:text-gray-300 dark:border-gray-600 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500 ${""}`}
                     />
                   </div>
                   {formErrors.taxPercentage && (

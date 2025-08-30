@@ -4,7 +4,6 @@ import db from "@/lib/db";
 import {
   DeliveryNotes,
   StockMovementType,
-  DeliveryStatus,
   PaymentStatus,
   InvoiceType,
 } from "@prisma/client";
@@ -374,7 +373,6 @@ export async function createDeliveryNote(data: DeliveryNoteFormData) {
         data: {
           code: data.code,
           deliveryDate: data.deliveryDate,
-          status: DeliveryStatus.PENDING,
           driverName: data.driverName,
           vehicleNumber: data.vehicleNumber,
           notes: data.notes || null,
@@ -469,38 +467,6 @@ export async function createDeliveryNote(data: DeliveryNoteFormData) {
   }
 }
 
-// Update delivery note status
-export async function updateDeliveryNoteStatus(
-  id: string,
-  status: DeliveryStatus,
-  userId: string,
-  notes?: string
-) {
-  try {
-    const updatedDeliveryNote = await db.deliveryNotes.update({
-      where: { id },
-      data: {
-        status,
-        notes: notes || undefined,
-        updatedAt: new Date(),
-      },
-    });
-
-    revalidatePath("/sales/surat-jalan");
-    revalidatePath(`/sales/surat-jalan/edit/${id}`);
-    return { success: true, data: updatedDeliveryNote };
-  } catch (error) {
-    console.error("Error updating delivery note status:", error);
-    return {
-      success: false,
-      error:
-        error instanceof Error
-          ? error.message
-          : "Failed to update delivery note status",
-    };
-  }
-}
-
 // Update delivery note
 export async function updateDeliveryNote(
   id: string,
@@ -557,63 +523,51 @@ export async function deleteDeliveryNote(id: string) {
         throw new Error("Delivery note not found");
       }
 
-      // Only allow deletion if status is PENDING or CANCELLED
-      if (
-        deliveryNote.status !== DeliveryStatus.PENDING &&
-        deliveryNote.status !== DeliveryStatus.CANCELLED
-      ) {
-        throw new Error(
-          "Can only delete delivery notes with PENDING or CANCELLED status"
-        );
-      }
-
-      // If status was PENDING, reverse the stock movements
-      if (deliveryNote.status === DeliveryStatus.PENDING) {
-        for (const invoiceItem of deliveryNote.invoices.invoiceItems) {
-          // Only process items that have a product
-          if (!invoiceItem.productId || !invoiceItem.products) {
-            continue;
-          }
-
-          const product = await tx.products.findUnique({
-            where: { id: invoiceItem.productId },
-            select: { currentStock: true },
-          });
-
-          if (product) {
-            const previousStock = product.currentStock;
-            const newStock = previousStock + invoiceItem.quantity;
-
-            // Restore product stock
-            await tx.products.update({
-              where: { id: invoiceItem.productId },
-              data: { currentStock: newStock },
-            });
-
-            // Create reverse stock movement record
-            await tx.stockMovements.create({
-              data: {
-                type: StockMovementType.ADJUSTMENT_IN,
-                quantity: invoiceItem.quantity,
-                previousStock: previousStock,
-                newStock: newStock,
-                reference: `Reversal of Delivery Note #${deliveryNote.code}`,
-                productId: invoiceItem.productId,
-                userId: deliveryNote.warehouseUserId,
-                notes: `Stock restoration due to delivery note deletion`,
-                deliveryNoteId: deliveryNote.id,
-              },
-            });
-          }
+      // Reverse the stock movements when deleting delivery note
+      for (const invoiceItem of deliveryNote.invoices.invoiceItems) {
+        // Only process items that have a product
+        if (!invoiceItem.productId || !invoiceItem.products) {
+          continue;
         }
 
-        // Delete related stock movements
-        await tx.stockMovements.deleteMany({
-          where: {
-            reference: `Delivery Note #${deliveryNote.code}`,
-          },
+        const product = await tx.products.findUnique({
+          where: { id: invoiceItem.productId },
+          select: { currentStock: true },
         });
+
+        if (product) {
+          const previousStock = product.currentStock;
+          const newStock = previousStock + invoiceItem.quantity;
+
+          // Restore product stock
+          await tx.products.update({
+            where: { id: invoiceItem.productId },
+            data: { currentStock: newStock },
+          });
+
+          // Create reverse stock movement record
+          await tx.stockMovements.create({
+            data: {
+              type: StockMovementType.ADJUSTMENT_IN,
+              quantity: invoiceItem.quantity,
+              previousStock: previousStock,
+              newStock: newStock,
+              reference: `Reversal of Delivery Note #${deliveryNote.code}`,
+              productId: invoiceItem.productId,
+              userId: deliveryNote.warehouseUserId,
+              notes: `Stock restoration due to delivery note deletion`,
+              deliveryNoteId: deliveryNote.id,
+            },
+          });
+        }
       }
+
+      // Delete related stock movements
+      await tx.stockMovements.deleteMany({
+        where: {
+          reference: `Delivery Note #${deliveryNote.code}`,
+        },
+      });
 
       // Delete delivery note
       await tx.deliveryNotes.delete({

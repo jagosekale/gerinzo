@@ -115,6 +115,7 @@ model Users {
   fieldVisits           FieldVisit[]
   InvoicesCreated       Invoices[]          @relation("InvoiceCreator")
   InvoicesUpdated       Invoices[]          @relation("InvoiceUpdater")
+  InvoicesCanceled      Invoices[]          @relation("InvoiceCanceler")
   Payments              Payments[]
   orders                Orders[]
   ExpensesCreated       Expenses[]          @relation("ExpenseCreator")
@@ -270,7 +271,6 @@ model DeliveryNotes {
   id                  String                @id @default(cuid())
   code                String                @unique
   deliveryDate        DateTime              @default(now())
-  status              DeliveryStatus        @default(PENDING)
   driverName          String
   vehicleNumber       String
   notes               String?
@@ -314,12 +314,19 @@ model Invoices {
   type              InvoiceType       @default(PRODUCT)
   statusPreparation PreparationStatus @default(WAITING_PREPARATION)
   useDeliveryNote   Boolean           @default(false)
+  allowRedelivery   Boolean           @default(false)
+
+  // Invoice Cancellation Fields
+  isCanceled        Boolean           @default(false)
+  canceledAt        DateTime?
+  cancelReason      String?
+  canceledBy        String?
 
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
   createdBy         String?
   delivery_notes    DeliveryNotes?
-  deliveries        Deliveries?
+  deliveries        Deliveries[]
   payments          Payments[]
   salesReturns      SalesReturns[]
   invoiceItems      InvoiceItems[]
@@ -327,6 +334,7 @@ model Invoices {
   purchaseOrder     PurchaseOrders?   @relation(fields: [purchaseOrderId], references: [id])
   creator           Users?            @relation("InvoiceCreator", fields: [createdBy], references: [id])
   updater           Users?            @relation("InvoiceUpdater", fields: [updatedBy], references: [id])
+  canceler          Users?            @relation("InvoiceCanceler", fields: [canceledBy], references: [id])
 
   @@map("invoices")
 }
@@ -682,9 +690,12 @@ enum DeliveryStatus {
 enum InvoiceStatus {
   DRAFT
   SENT
+  DELIVERED
   PAID
   OVERDUE
+  COMPLETED
   CANCELLED
+  RETURNED
 }
 
 enum InvoiceType {
@@ -702,6 +713,7 @@ enum PaidStatus {
   PENDING
   CLEARED
   CANCELED
+  PARTIALLY_PAID
 }
 
 enum OrderStatus {
@@ -831,7 +843,7 @@ model ExpenseItems {
 model Deliveries {
   id              String          @id @default(cuid())
   code            String          @unique
-  invoiceId       String          @unique
+  invoiceId       String
   helperId        String
   deliveryDate    DateTime        @default(now())
   status          DeliveryStatus  @default(PENDING)

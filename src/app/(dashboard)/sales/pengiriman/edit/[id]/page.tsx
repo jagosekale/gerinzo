@@ -70,12 +70,12 @@ export default function EditDeliveryPage() {
 
         const id = Array.isArray(params.id) ? params.id[0] : params.id;
         if (!id) {
-          throw new Error("ID not found");
+          throw new Error("ID tidak ditemukan");
         }
 
         const data = await getDeliveryById(id);
         if (!data) {
-          throw new Error("Delivery not found");
+          throw new Error("Pengiriman tidak ditemukan");
         }
 
         setDelivery(data);
@@ -86,7 +86,7 @@ export default function EditDeliveryPage() {
           notes: data.notes || "",
         });
       } catch (error) {
-        console.error("Error fetching delivery:", error);
+        console.error("Kesalahan mengambil pengiriman:", error);
         setErrorLoadingData("Gagal memuat data pengiriman.");
         toast.error("Gagal memuat data pengiriman");
       } finally {

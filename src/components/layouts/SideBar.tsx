@@ -236,7 +236,7 @@ export default function SideBar({
             icon: "🚚",
             href: "/sales/pengiriman",
             children: [],
-            roles: ["OWNER", "ADMIN"],
+            roles: ["OWNER", "HELPER"],
           },
           {
             id: "surat-jalan",

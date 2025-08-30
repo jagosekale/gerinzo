@@ -21,15 +21,26 @@ import {
   getAvailableProducts,
   getPurchaseOrderForInvoice,
   deleteInvoice,
+  markInvoiceAsSent,
 } from "@/lib/actions/invoices";
+import {
+  approveRedelivery,
+  revokeRedeliveryApproval,
+} from "@/lib/actions/deliveries";
 import { useRouter, useParams } from "next/navigation";
+import Link from "next/link";
 import { useSharedData } from "@/contexts/StaticData";
 import { toast } from "sonner";
 import { formatRupiah } from "@/utils/formatRupiah";
 import { formatInputRupiah, parseInputRupiah } from "@/utils/formatInput";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { DiscountType, InvoiceType } from "@prisma/client";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, Eye, Truck } from "lucide-react";
+import {
+  generateInvoicePdf,
+  type InvoiceData,
+  type InvoiceItem,
+} from "@/utils/generateInvoicePdf";
 
 interface InvoiceItemFormData {
   productId: string;
@@ -116,6 +127,41 @@ export default function EditInvoicePage() {
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(
     null
   );
+  const [invoiceData, setInvoiceData] = useState<any>(null);
+  const [hasFailedDeliveries, setHasFailedDeliveries] = useState(false);
+  const [isApprovingRedelivery, setIsApprovingRedelivery] = useState(false);
+
+  // Function to translate payment status to Indonesian
+  const getPaymentStatusIndonesian = (status: string) => {
+    switch (status) {
+      case "CONFIRMED":
+        return "Dikonfirmasi";
+      case "PENDING":
+        return "Menunggu";
+      case "REJECTED":
+        return "Ditolak";
+      default:
+        return status;
+    }
+  };
+
+  // Function to translate delivery status to Indonesian
+  const getDeliveryStatusIndonesian = (status: string) => {
+    switch (status) {
+      case "DELIVERED":
+        return "Terkirim";
+      case "RETURNED":
+        return "Dikembalikan";
+      case "CANCELLED":
+        return "Dibatalkan";
+      case "PENDING":
+        return "Menunggu";
+      case "IN_TRANSIT":
+        return "Dalam Perjalanan";
+      default:
+        return status;
+    }
+  };
 
   const [formData, setFormData] = useState<InvoiceFormData>({
     code: "",
@@ -256,6 +302,16 @@ export default function EditInvoicePage() {
         setAvailableCustomers(customers);
         setAvailablePurchaseOrders(orders);
         setAvailableProducts(products);
+        setInvoiceData(invoice);
+
+        // Check if invoice has failed deliveries
+        if (invoice.deliveries && invoice.deliveries.length > 0) {
+          const failedDeliveries = invoice.deliveries.filter(
+            (delivery: any) =>
+              delivery.status === "CANCELLED" || delivery.status === "RETURNED"
+          );
+          setHasFailedDeliveries(failedDeliveries.length > 0);
+        }
 
         // Fill form data with existing invoice data
         setFormData(prev => ({
@@ -423,6 +479,203 @@ export default function EditInvoicePage() {
     return Object.keys(errors).length === 0;
   };
 
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+
+    if (!validateForm()) {
+      toast.error("Mohon periksa kembali form yang diisi");
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const invoiceData = {
+        code: formData.code,
+        invoiceDate: new Date(formData.invoiceDate),
+        dueDate: formData.dueDate ? new Date(formData.dueDate) : null,
+        status: formData.status as any,
+        type: formData.type,
+        subtotal: formData.subtotal,
+        tax: formData.tax,
+        taxPercentage: formData.taxPercentage,
+        discount: formData.discount,
+        discountType: formData.discountType,
+        shippingCost: formData.shippingCost,
+        totalAmount: formData.totalAmount,
+        notes: formData.notes || undefined,
+        customerId: formData.customerId || null,
+        purchaseOrderId: formData.purchaseOrderId || undefined,
+        createdBy: formData.createdBy,
+        useDeliveryNote: formData.useDeliveryNote,
+        items: formData.items,
+      };
+
+      const result = await updateInvoice(
+        invoiceId,
+        invoiceData,
+        user?.id || "system"
+      );
+
+      if (result.success) {
+        toast.success("Invoice berhasil diperbarui!");
+        router.push("/sales/invoice");
+      }
+    } catch (error: any) {
+      console.error("Error updating invoice:", error);
+      toast.error(error.message || "Gagal memperbarui invoice");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    setIsDeleting(true);
+    try {
+      await deleteInvoice(invoiceId, user?.id || "system");
+      toast.success("Invoice berhasil dihapus!");
+      router.push("/sales/invoice");
+    } catch (error: any) {
+      console.error("Error deleting invoice:", error);
+      toast.error(error.message || "Gagal menghapus invoice");
+    } finally {
+      setIsDeleting(false);
+      setShowDeleteModal(false);
+    }
+  };
+
+  const handleApproveRedelivery = async () => {
+    if (!invoiceData?.id || !user?.id) return;
+
+    setIsApprovingRedelivery(true);
+    try {
+      const result = await approveRedelivery(invoiceData.id, user.id);
+      if (result.success) {
+        toast.success(result.message || "Re-delivery berhasil disetujui!");
+        // Reload invoice data to update allowRedelivery status
+        setInvoiceData((prev: any) => ({ ...prev, allowRedelivery: true }));
+      } else {
+        toast.error(result.error || "Gagal menyetujui re-delivery");
+      }
+    } catch (error: any) {
+      console.error("Error approving re-delivery:", error);
+      toast.error("Gagal menyetujui re-delivery");
+    } finally {
+      setIsApprovingRedelivery(false);
+    }
+  };
+
+  const handleRevokeRedeliveryApproval = async () => {
+    if (!invoiceData?.id) return;
+
+    setIsApprovingRedelivery(true);
+    try {
+      const result = await revokeRedeliveryApproval(
+        invoiceData.id,
+        user?.id || "system"
+      );
+      if (result.success) {
+        toast.success(
+          result.message || "Persetujuan re-delivery berhasil dicabut!"
+        );
+        // Reload invoice data to update allowRedelivery status
+        setInvoiceData((prev: any) => ({ ...prev, allowRedelivery: false }));
+      } else {
+        toast.error(result.error || "Gagal mencabut persetujuan re-delivery");
+      }
+    } catch (error: any) {
+      console.error("Error revoking re-delivery approval:", error);
+      toast.error("Gagal mencabut persetujuan re-delivery");
+    } finally {
+      setIsApprovingRedelivery(false);
+    }
+  };
+
+  const handlePrintPdf = async () => {
+    if (!selectedCustomer) {
+      toast.error("Data customer tidak ditemukan");
+      return;
+    }
+
+    try {
+      // Update invoice status to SENT when printing
+      const statusUpdate = await markInvoiceAsSent(invoiceId);
+      if (statusUpdate.success) {
+        // Update the form data to reflect the new status
+        setFormData(prev => ({ ...prev, status: "SENT" }));
+        // Update invoice data if it exists
+        if (invoiceData) {
+          setInvoiceData((prev: any) => ({ ...prev, status: "SENT" }));
+        }
+      } else {
+        console.warn(
+          "Failed to update invoice status to SENT:",
+          statusUpdate.error
+        );
+      }
+
+      // Convert form items to PDF items
+      const items: InvoiceItem[] = formData.items
+        .filter(item => item.productId && item.quantity > 0)
+        .map(item => {
+          const product = availableProducts.find(p => p.id === item.productId);
+          return {
+            productName: product?.name || "Unknown Product",
+            description: item.description,
+            quantity: item.quantity,
+            price: item.price,
+            discount: item.discount,
+            discountType: item.discountType,
+            totalPrice: item.totalPrice,
+          };
+        });
+
+      const pdfData: InvoiceData = {
+        // Company Information
+        companyName: "CV HM JAYA BERKAH",
+        companyAddress:
+          "Jl. Raya Dumajah Timur, Kec. Tanah Merah, Kab. Bangkalan, Jawa Timur",
+        companyPhone: "087753833139",
+
+        // Invoice Information
+        invoiceNo: formData.code,
+        invoiceDate: new Date(formData.invoiceDate).toLocaleDateString("id-ID"),
+        dueDate: formData.dueDate
+          ? new Date(formData.dueDate).toLocaleDateString("id-ID")
+          : undefined,
+
+        // Customer Information
+        customerName: selectedCustomer.name,
+        customerAddress: selectedCustomer.address,
+        customerPhone: selectedCustomer.phone || undefined,
+
+        // Items
+        items: items,
+
+        // Totals
+        subtotal: formData.subtotal,
+        discount: formData.discount,
+        discountType: formData.discountType,
+        tax: formData.tax,
+        taxPercentage: formData.taxPercentage,
+        shippingCost: formData.shippingCost,
+        totalAmount: formData.totalAmount,
+
+        // Additional Info
+        notes: formData.notes,
+        bankInfo: "BCA 1855999911 a.n. CV HM Jaya Berkah",
+        terms: "NET 7 DAYS",
+        representative: "LAILATUL QAMARIYAH",
+        createdBy: user?.name || "",
+      };
+
+      generateInvoicePdf(pdfData);
+      toast.success("Status invoice diubah ke SENT dan PDF berhasil dibuat");
+    } catch (error) {
+      console.error("Error generating PDF:", error);
+      toast.error("Gagal membuat PDF");
+    }
+  };
+
   const handleInputChange = (field: keyof InvoiceFormData, value: any) => {
     setFormData({ ...formData, [field]: value });
 
@@ -498,83 +751,83 @@ export default function EditInvoicePage() {
     }
   };
 
-  const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault(); // Prevent default form submission
+  // const handleSubmit = async (event: React.FormEvent) => {
+  //   event.preventDefault(); // Prevent default form submission
 
-    if (!validateForm()) {
-      toast.error("Mohon periksa kembali form yang diisi");
-      return;
-    }
+  //   if (!validateForm()) {
+  //     toast.error("Mohon periksa kembali form yang diisi");
+  //     return;
+  //   }
 
-    setIsSubmitting(true);
-    try {
-      const invoiceData = {
-        code: formData.code,
-        invoiceDate: new Date(formData.invoiceDate),
-        dueDate: formData.dueDate ? new Date(formData.dueDate) : null,
-        status: formData.status as any,
-        type: formData.type,
-        subtotal: formData.subtotal,
-        tax: formData.tax,
-        taxPercentage: formData.taxPercentage,
-        discount: formData.discount,
-        discountType: formData.discountType,
-        shippingCost: formData.shippingCost,
-        totalAmount: formData.totalAmount,
-        notes: formData.notes || undefined,
-        customerId: formData.customerId || null,
-        purchaseOrderId: formData.purchaseOrderId || undefined,
-        createdBy: formData.createdBy,
-        useDeliveryNote: formData.useDeliveryNote,
-        items: formData.items,
-      };
+  //   setIsSubmitting(true);
+  //   try {
+  //     const invoiceData = {
+  //       code: formData.code,
+  //       invoiceDate: new Date(formData.invoiceDate),
+  //       dueDate: formData.dueDate ? new Date(formData.dueDate) : null,
+  //       status: formData.status as any,
+  //       type: formData.type,
+  //       subtotal: formData.subtotal,
+  //       tax: formData.tax,
+  //       taxPercentage: formData.taxPercentage,
+  //       discount: formData.discount,
+  //       discountType: formData.discountType,
+  //       shippingCost: formData.shippingCost,
+  //       totalAmount: formData.totalAmount,
+  //       notes: formData.notes || undefined,
+  //       customerId: formData.customerId || null,
+  //       purchaseOrderId: formData.purchaseOrderId || undefined,
+  //       createdBy: formData.createdBy,
+  //       useDeliveryNote: formData.useDeliveryNote,
+  //       items: formData.items,
+  //     };
 
-      // Debug logging
-      console.log("=== SUBMITTING INVOICE UPDATE ===");
-      console.log("Invoice ID:", invoiceId);
-      console.log("Form Data Items:", formData.items);
-      console.log("Invoice Data being sent:", invoiceData);
+  //     // Debug logging
+  //     console.log("=== SUBMITTING INVOICE UPDATE ===");
+  //     console.log("Invoice ID:", invoiceId);
+  //     console.log("Form Data Items:", formData.items);
+  //     console.log("Invoice Data being sent:", invoiceData);
 
-      // Use current user ID for updatedBy
-      const updatedBy = user?.id || formData.createdBy;
+  //     // Use current user ID for updatedBy
+  //     const updatedBy = user?.id || formData.createdBy;
 
-      const result = await updateInvoice(invoiceId, invoiceData, updatedBy);
+  //     const result = await updateInvoice(invoiceId, invoiceData, updatedBy);
 
-      if (result.success) {
-        toast.success("Invoice berhasil diperbarui!");
-        router.push("/sales/invoice");
-      }
-    } catch (error: any) {
-      console.error("Error updating invoice:", error);
-      toast.error(error.message || "Gagal memperbarui invoice");
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+  //     if (result.success) {
+  //       toast.success("Invoice berhasil diperbarui!");
+  //       router.push("/sales/invoice");
+  //     }
+  //   } catch (error: any) {
+  //     console.error("Error updating invoice:", error);
+  //     toast.error(error.message || "Gagal memperbarui invoice");
+  //   } finally {
+  //     setIsSubmitting(false);
+  //   }
+  // };
 
   const handleCancel = () => {
     router.push("/sales/invoice");
   };
 
-  const handleDelete = async () => {
-    setIsDeleting(true);
-    try {
-      const result = await deleteInvoice(invoiceId, user?.id || "unknown");
+  // const handleDelete = async () => {
+  //   setIsDeleting(true);
+  //   try {
+  //     const result = await deleteInvoice(invoiceId, user?.id || "unknown");
 
-      if (result.success) {
-        toast.success("Invoice deleted successfully");
-        router.push("/sales/invoice");
-      } else {
-        toast.error("Failed to delete invoice");
-      }
-    } catch (error) {
-      console.error("Error deleting invoice:", error);
-      toast.error("Failed to delete invoice");
-    } finally {
-      setIsDeleting(false);
-      setShowDeleteModal(false);
-    }
-  };
+  //     if (result.success) {
+  //       toast.success("Invoice deleted successfully");
+  //       router.push("/sales/invoice");
+  //     } else {
+  //       toast.error("Failed to delete invoice");
+  //     }
+  //   } catch (error) {
+  //     console.error("Error deleting invoice:", error);
+  //     toast.error("Failed to delete invoice");
+  //   } finally {
+  //     setIsDeleting(false);
+  //     setShowDeleteModal(false);
+  //   }
+  // };
 
   // Auto-fill customer and items when purchase order is selected
   // BUT ONLY if data is not already loaded from existing invoice
@@ -685,8 +938,95 @@ export default function EditInvoicePage() {
         isSubmitting={isSubmitting}
         handleFormSubmit={handleSubmit}
         handleDelete={() => setShowDeleteModal(true)}
-        hideDeleteButton={false}
+        hideDeleteButton={["PAID", "DELIVERED", "COMPLETED"].includes(
+          formData.status
+        )}
+        handlePrint={handlePrintPdf}
+        hidePrintButton={false}
+        disableSubmit={["PAID", "DELIVERED", "COMPLETED"].includes(
+          formData.status
+        )}
       >
+        {/* Banner untuk Invoice yang tidak dapat diedit */}
+        {["PAID", "DELIVERED", "COMPLETED"].includes(formData.status) && (
+          <div className="mt-4 mb-6 bg-yellow-50 border border-yellow-200 rounded-lg p-4 dark:bg-yellow-900/20 dark:border-yellow-800">
+            <div className="flex items-center">
+              <div className="flex-shrink-0">
+                <svg
+                  className="h-5 w-5 text-yellow-400"
+                  viewBox="0 0 20 20"
+                  fill="currentColor"
+                >
+                  <path
+                    fillRule="evenodd"
+                    d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
+                    clipRule="evenodd"
+                  />
+                </svg>
+              </div>
+              <div className="ml-3">
+                <h3 className="text-sm font-medium text-yellow-800 dark:text-yellow-200">
+                  Invoice Tidak Dapat Diedit
+                </h3>
+                <div className="mt-2 text-sm text-yellow-700 dark:text-yellow-300">
+                  <p>
+                    Invoice dengan status "
+                    {formData.status === "PAID"
+                      ? "Dibayar"
+                      : formData.status === "DELIVERED"
+                      ? "Terkirim"
+                      : formData.status === "COMPLETED"
+                      ? "Selesai"
+                      : formData.status}
+                    " tidak dapat diedit atau dihapus.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Banner untuk Invoice yang memiliki data pembayaran atau pengiriman */}
+        {invoiceData &&
+          (invoiceData.payments?.length > 0 ||
+            invoiceData.deliveries?.length > 0) &&
+          !["PAID", "DELIVERED", "COMPLETED"].includes(formData.status) && (
+            <div className="mt-4 mb-6 bg-blue-50 border border-blue-200 rounded-lg p-4 dark:bg-blue-900/20 dark:border-blue-800">
+              <div className="flex items-center">
+                <div className="flex-shrink-0">
+                  <svg
+                    className="h-5 w-5 text-blue-400"
+                    viewBox="0 0 20 20"
+                    fill="currentColor"
+                  >
+                    <path
+                      fillRule="evenodd"
+                      d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z"
+                      clipRule="evenodd"
+                    />
+                  </svg>
+                </div>
+                <div className="ml-3">
+                  <h3 className="text-sm font-medium text-blue-800 dark:text-blue-200">
+                    Invoice dengan Data Terkait
+                  </h3>
+                  <div className="mt-2 text-sm text-blue-700 dark:text-blue-300">
+                    <p>
+                      Invoice ini memiliki{" "}
+                      {invoiceData.payments?.length > 0 && "data pembayaran"}
+                      {invoiceData.payments?.length > 0 &&
+                        invoiceData.deliveries?.length > 0 &&
+                        " dan "}
+                      {invoiceData.deliveries?.length > 0 && "data pengiriman"}{" "}
+                      yang sudah tercatat. Perubahan pada invoice dapat
+                      memengaruhi data terkait.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Kode Invoice */}
           <FormField
@@ -834,6 +1174,235 @@ export default function EditInvoicePage() {
             />
           </div>
         )}
+
+        {/* Kumpulan Pembayaran - Simple Design - Only show if payments exist */}
+        {invoiceData &&
+          invoiceData.payments &&
+          invoiceData.payments.length > 0 && (
+            <div className="mt-6">
+              <div className="bg-gray-50 dark:bg-gray-800/50 p-4 rounded-lg border border-gray-200 dark:border-gray-700">
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 flex items-center">
+                    <svg
+                      className="w-5 h-5 mr-2 text-blue-600"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 0h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v2"
+                      />
+                    </svg>
+                    Riwayat Pembayaran
+                  </h3>
+                </div>
+
+                <div className="space-y-2">
+                  {invoiceData.payments
+                    .slice(0, 3)
+                    .map((payment: any, index: number) => (
+                      <div
+                        key={payment.id}
+                        className="flex items-center justify-between py-2 px-3 bg-white dark:bg-gray-800 rounded border"
+                      >
+                        <div className="flex items-center space-x-3">
+                          <span className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                            {payment.paymentCode}
+                          </span>
+                          <span
+                            className={`px-2 py-1 text-xs rounded-full ${
+                              payment.status === "CONFIRMED"
+                                ? "bg-green-100 text-green-800 dark:bg-green-900/20 dark:text-green-300"
+                                : payment.status === "PENDING"
+                                ? "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300"
+                                : "bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-300"
+                            }`}
+                          >
+                            {getPaymentStatusIndonesian(payment.status)}
+                          </span>
+                        </div>
+                        <div className="flex items-center space-x-3">
+                          <div className="text-right">
+                            <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                              {formatRupiah(payment.amount)}
+                            </p>
+                            <p className="text-xs text-gray-500 dark:text-gray-400">
+                              {new Date(payment.paymentDate).toLocaleDateString(
+                                "id-ID"
+                              )}
+                            </p>
+                          </div>
+                          <Link
+                            href={`/purchasing/pembayaran/edit/${payment.id}`}
+                            className="inline-flex items-center px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-md transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+                          >
+                            <Eye className="h-4 w-4 mr-1.5" />
+                            Detail
+                          </Link>
+                        </div>
+                      </div>
+                    ))}
+                  {invoiceData.payments.length > 3 && (
+                    <p className="text-xs text-gray-500 dark:text-gray-400 text-center pt-2">
+                      Dan {invoiceData.payments.length - 3} pembayaran
+                      lainnya...
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+        {/* Riwayat Pengiriman - Only show if there are deliveries */}
+        {invoiceData &&
+          invoiceData.deliveries &&
+          Array.isArray(invoiceData.deliveries) &&
+          invoiceData.deliveries.length > 0 && (
+            <div className="mt-6 p-4 bg-gray-50 border border-gray-200 rounded-lg dark:bg-gray-800/50 dark:border-gray-700">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 flex items-center">
+                  <Truck className="w-5 h-5 mr-2 text-blue-600" />
+                  Riwayat Pengiriman
+                </h3>
+              </div>
+
+              <div className="space-y-2">
+                {invoiceData.deliveries?.map((delivery: any, index: number) => (
+                  <div
+                    key={delivery.id}
+                    className="flex items-center justify-between py-2 px-3 bg-white dark:bg-gray-800 rounded border"
+                  >
+                    <div className="flex items-center space-x-3">
+                      <span className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                        {delivery.code}
+                      </span>
+                      <span
+                        className={`px-2 py-1 text-xs rounded-full ${
+                          delivery.status === "CANCELLED"
+                            ? "bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-300"
+                            : delivery.status === "RETURNED"
+                            ? "bg-orange-100 text-orange-800 dark:bg-orange-900/20 dark:text-orange-300"
+                            : delivery.status === "DELIVERED"
+                            ? "bg-green-100 text-green-800 dark:bg-green-900/20 dark:text-green-300"
+                            : "bg-blue-100 text-blue-800 dark:bg-blue-900/20 dark:text-blue-300"
+                        }`}
+                      >
+                        {getDeliveryStatusIndonesian(delivery.status)}
+                      </span>
+                    </div>
+                    <div className="flex items-center space-x-3">
+                      <div className="text-right">
+                        <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                          Helper: {delivery.helper?.name || "N/A"}
+                        </p>
+                        {delivery.returnReason && (
+                          <p className="text-xs text-red-600 dark:text-red-400">
+                            Alasan: {delivery.returnReason}
+                          </p>
+                        )}
+                      </div>
+                      <Link
+                        href={`/sales/pengiriman/edit/${delivery.id}`}
+                        className="inline-flex items-center px-3 py-1.5 bg-orange-600 hover:bg-orange-700 text-white text-sm font-medium rounded-md transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2"
+                      >
+                        <Eye className="h-4 w-4 mr-1.5" />
+                        Detail
+                      </Link>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+        {/* Admin Actions untuk Failed Deliveries - Separate section */}
+        {invoiceData &&
+          invoiceData.deliveries &&
+          Array.isArray(invoiceData.deliveries) &&
+          invoiceData.deliveries.length > 0 &&
+          invoiceData.deliveries.some((delivery: any) =>
+            ["CANCELLED", "RETURNED"].includes(delivery.status)
+          ) &&
+          !invoiceData.deliveries.some(
+            (delivery: any) => delivery.status === "DELIVERED"
+          ) &&
+          formData.status !== "COMPLETE" && (
+            <div className="mt-6 p-4 bg-yellow-50 border border-yellow-200 rounded-lg dark:bg-yellow-900/20 dark:border-yellow-800">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-lg font-semibold text-yellow-800 dark:text-yellow-200 flex items-center">
+                  <svg
+                    className="w-5 h-5 mr-2"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z"
+                    />
+                  </svg>
+                  Pengiriman Bermasalah
+                </h3>
+              </div>
+
+              {/* Admin Actions - Only show for ADMIN or OWNER, when invoice is not COMPLETE, and no DELIVERED deliveries */}
+              {(user?.role === "ADMIN" || user?.role === "OWNER") &&
+                formData.status !== "COMPLETE" &&
+                !invoiceData.deliveries?.some(
+                  (delivery: any) => delivery.status === "DELIVERED"
+                ) && (
+                  <div className="mt-4 flex gap-3">
+                    {!invoiceData.allowRedelivery ? (
+                      <button
+                        type="button"
+                        onClick={handleApproveRedelivery}
+                        disabled={isApprovingRedelivery}
+                        className="px-4 py-2 bg-green-600 text-white text-sm font-medium rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed dark:bg-green-700 dark:hover:bg-green-600"
+                      >
+                        {isApprovingRedelivery
+                          ? "Memproses..."
+                          : "Setujui Re-delivery"}
+                      </button>
+                    ) : (
+                      <div className="flex items-center gap-3">
+                        <span className="text-sm text-green-600 dark:text-green-400 font-medium">
+                          ✓ Re-delivery sudah disetujui
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleRevokeRedeliveryApproval}
+                          disabled={isApprovingRedelivery}
+                          className="px-3 py-1 bg-red-600 text-white text-xs font-medium rounded hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed dark:bg-red-700 dark:hover:bg-red-600"
+                        >
+                          {isApprovingRedelivery
+                            ? "Memproses..."
+                            : "Cabut Persetujuan"}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+              {/* Info message - Only show when invoice is not COMPLETE and no DELIVERED deliveries */}
+              {formData.status !== "COMPLETE" &&
+                !invoiceData.deliveries?.some(
+                  (delivery: any) => delivery.status === "DELIVERED"
+                ) && (
+                  <div className="mt-3 text-sm text-yellow-700 dark:text-yellow-300">
+                    <p>
+                      💡 <strong>Info:</strong> Invoice ini memiliki riwayat
+                      pengiriman yang gagal. Admin dapat menyetujui re-delivery
+                      untuk memungkinkan pengiriman ulang.
+                    </p>
+                  </div>
+                )}
+            </div>
+          )}
 
         {/* Catatan */}
         <div className="mt-6">
