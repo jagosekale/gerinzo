@@ -239,7 +239,7 @@ export default function EditInvoicePage() {
       0
     );
 
-    // Calculate total discount from items (already calculated in totalPrice)
+    // Calculate total discount from items (untuk tampilan saja)
     const totalItemDiscount = formData.items.reduce((sum, item) => {
       const itemDiscountAmount = calculateItemDiscount(
         item.price || 0,
@@ -249,20 +249,23 @@ export default function EditInvoicePage() {
       return sum + itemDiscountAmount * (item.quantity || 0);
     }, 0);
 
-    // Calculate tax from percentage (applied to subtotal minus overall discount)
+    // Calculate order level discount berdasarkan subtotal (yang sudah dikurangi diskon item)
     const orderLevelDiscountAmount = calculateOrderLevelDiscount(
       subtotal,
       formData.discount,
       formData.discountType
     );
 
-    const totalDiscount = totalItemDiscount + orderLevelDiscountAmount;
-    const taxableAmount = subtotal - totalDiscount;
+    // Taxable amount adalah subtotal dikurangi order level discount saja
+    // (diskon item sudah dikurangi di subtotal)
+    const taxableAmount = subtotal - orderLevelDiscountAmount;
 
     const tax = (taxableAmount * (formData.taxPercentage || 0)) / 100;
 
+    // Total amount: subtotal - order level discount + tax + shipping
+    // (diskon item sudah dikurangi di subtotal)
     const totalAmount = Math.round(
-      subtotal - totalDiscount + tax + formData.shippingCost
+      subtotal - orderLevelDiscountAmount + tax + formData.shippingCost
     );
 
     setFormData(prev => ({
@@ -381,7 +384,7 @@ export default function EditInvoicePage() {
 
   // Memoized calculations to prevent unnecessary recalculations
   const calculations = React.useMemo(() => {
-    // Hitung total potongan item
+    // Hitung total potongan item (untuk tampilan saja)
     const totalItemDiscount = formData.items.reduce((sum, item) => {
       const itemDiscountAmount = calculateItemDiscount(
         item.price || 0,
@@ -391,34 +394,35 @@ export default function EditInvoicePage() {
       return sum + itemDiscountAmount * (item.quantity || 0);
     }, 0);
 
-    // Subtotal dari item (total price sudah termasuk pengurangan diskon per item)
+    // Subtotal dari item (totalPrice sudah dikurangi diskon per item)
     const subtotal = formData.items.reduce(
       (sum, item) => sum + (item.totalPrice || 0),
       0
     );
 
-    // Hitung potongan order level berdasarkan subtotal setelah diskon item
-    const subtotalAfterItemDiscount = subtotal;
+    // Hitung potongan order level berdasarkan subtotal (yang sudah dikurangi diskon item)
     const orderLevelDiscountAmount = calculateOrderLevelDiscount(
-      subtotalAfterItemDiscount,
+      subtotal,
       formData.discount || 0,
       formData.discountType || "AMOUNT"
     );
 
-    // Total diskon keseluruhan (item + order level)
+    // Total diskon keseluruhan (item + order level) - untuk tampilan saja
     const totalDiscount = totalItemDiscount + orderLevelDiscountAmount;
 
-    // Taxable amount adalah subtotal dikurangi order level discount
-    const taxableAmount = subtotal - totalDiscount;
+    // Taxable amount adalah subtotal dikurangi order level discount saja
+    // (diskon item sudah dikurangi di subtotal)
+    const taxableAmount = subtotal - orderLevelDiscountAmount;
 
     const totalTax = Math.max(
       0,
       (taxableAmount * (formData.taxPercentage || 0)) / 100
     );
 
-    // Total pembayaran
+    // Total pembayaran: subtotal - order level discount + tax + shipping
+    // (diskon item sudah dikurangi di subtotal)
     const totalAmount =
-      subtotal - totalDiscount + totalTax + (formData.shippingCost || 0);
+      subtotal - orderLevelDiscountAmount + totalTax + (formData.shippingCost || 0);
 
     return {
       subtotal,
@@ -1780,33 +1784,33 @@ export default function EditInvoicePage() {
                       )}
                     </span>
                   </div>
+                  <div className="flex justify-between text-sm border-t pt-2 border-gray-200 dark:border-gray-600">
+                    <span className="text-gray-700 dark:text-gray-300 font-medium">
+                      Total Potongan:
+                    </span>
+                    <span className="font-medium text-red-600 dark:text-red-400">
+                      -
+                      {formatRupiah(
+                        formData.items.reduce((sum, item) => {
+                          const discountAmount = calculateItemDiscount(
+                            item.price,
+                            item.discount,
+                            item.discountType
+                          );
+                          return sum + discountAmount * item.quantity;
+                        }, 0) +
+                          calculateOrderLevelDiscount(
+                            formData.subtotal,
+                            formData.discount,
+                            formData.discountType
+                          )
+                      )}
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
             <div className="space-y-3">
-              <div className="flex justify-between">
-                <span className="text-gray-700 dark:text-gray-300">
-                  Total Potongan:
-                </span>
-                <span className="font-medium text-red-600 dark:text-red-400">
-                  -
-                  {formatRupiah(
-                    formData.items.reduce((sum, item) => {
-                      const discountAmount = calculateItemDiscount(
-                        item.price,
-                        item.discount,
-                        item.discountType
-                      );
-                      return sum + discountAmount * item.quantity;
-                    }, 0) +
-                      calculateOrderLevelDiscount(
-                        formData.subtotal,
-                        formData.discount,
-                        formData.discountType
-                      )
-                  )}
-                </span>
-              </div>
               {/* Sub setelah potongan */}
               <div className="flex justify-between">
                 <span className="text-gray-700 dark:text-gray-300">
@@ -1815,8 +1819,7 @@ export default function EditInvoicePage() {
                 <span className="font-medium text-gray-900 dark:text-gray-100">
                   {formatRupiah(
                     calculations.subtotal -
-                      (calculations.orderLevelDiscountAmount +
-                        calculations.totalItemDiscount)
+                      calculations.orderLevelDiscountAmount
                   )}
                 </span>
               </div>

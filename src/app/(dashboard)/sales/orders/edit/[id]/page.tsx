@@ -330,31 +330,38 @@ export default function EditOrderPage({
   // Calculate subtotal before any discounts
   const calculateSubtotal = () => {
     return items.reduce((sum, item) => {
-      // Krat langsung dikali harga, bukan quantity dikali harga
-      return sum + (item.crates || 0) * item.price;
+      // Hitung harga setelah diskon item terlebih dahulu
+      let priceAfterDiscount = item.price;
+
+      if (item.discount && item.discount > 0) {
+        if (item.discountType === "PERCENTAGE") {
+          priceAfterDiscount = item.price - (item.price * item.discount) / 100;
+        } else {
+          priceAfterDiscount = item.price - item.discount;
+        }
+        priceAfterDiscount = Math.max(0, priceAfterDiscount);
+      }
+
+      // Krat dikali harga setelah diskon
+      return sum + (item.crates || 0) * priceAfterDiscount;
     }, 0);
   };
 
   // Calculate total item-level discounts
   const calculateItemDiscounts = () => {
+    // Karena subtotal sudah mengurangi diskon item,
+    // fungsi ini hanya untuk menampilkan total diskon item saja
     return items.reduce((totalDiscount, item) => {
       if (!item.discount || item.discount <= 0) return totalDiscount;
 
-      // Diskon item mengurangi harga terlebih dahulu kemudian dikali crates
-      let priceAfterDiscount = item.price;
-
+      let discountPerUnit = 0;
       if (item.discountType === "PERCENTAGE") {
-        priceAfterDiscount = item.price - (item.price * item.discount) / 100;
+        discountPerUnit = (item.price * item.discount) / 100;
       } else {
-        priceAfterDiscount = item.price - item.discount;
+        discountPerUnit = item.discount;
       }
 
-      // Hitung selisih dengan harga asli dikali crates
-      const originalTotal = (item.crates || 0) * item.price;
-      const discountedTotal =
-        (item.crates || 0) * Math.max(0, priceAfterDiscount);
-
-      return totalDiscount + (originalTotal - discountedTotal);
+      return totalDiscount + (item.crates || 0) * discountPerUnit;
     }, 0);
   };
 
@@ -362,12 +369,10 @@ export default function EditOrderPage({
   const calculateOrderDiscount = () => {
     if (!orderDiscount || orderDiscount <= 0) return 0;
 
-    const subtotal = calculateSubtotal();
-    const itemDiscounts = calculateItemDiscounts();
-    const subtotalAfterItemDiscounts = subtotal - itemDiscounts;
+    const subtotal = calculateSubtotal(); // Subtotal sudah dikurangi diskon item
 
     if (orderDiscountUnit === "PERCENTAGE") {
-      return (subtotalAfterItemDiscounts * orderDiscount) / 100;
+      return (subtotal * orderDiscount) / 100;
     } else {
       return orderDiscount;
     }
@@ -375,12 +380,10 @@ export default function EditOrderPage({
 
   // Calculate final total
   const calculateTotal = () => {
-    const subtotal = calculateSubtotal();
-    const itemDiscounts = calculateItemDiscounts();
+    const subtotal = calculateSubtotal(); // Subtotal sudah dikurangi diskon item
     const orderDiscountAmount = calculateOrderDiscount();
-    const totalDiscounts = itemDiscounts + orderDiscountAmount;
 
-    return Math.round(subtotal - totalDiscounts + shippingCost);
+    return Math.round(subtotal - orderDiscountAmount + shippingCost);
   };
 
   const handleSubmitOrder = async () => {
