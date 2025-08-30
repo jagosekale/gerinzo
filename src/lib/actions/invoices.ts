@@ -1213,13 +1213,17 @@ export async function cancelInvoice(
   canceledBy: string
 ) {
   try {
-    const result = await db.$transaction(async (tx) => {
+    const result = await db.$transaction(async tx => {
       // Get invoice details
       const invoice = await tx.invoices.findUnique({
         where: { id: invoiceId },
         include: {
           payments: true,
-          purchaseOrder: true,
+          purchaseOrder: {
+            include: {
+              order: true, // Include the related order
+            },
+          },
         },
       });
 
@@ -1255,7 +1259,7 @@ export async function cancelInvoice(
         });
       }
 
-      // Update invoice
+      // Update invoice status to CANCELLED
       const updatedInvoice = await tx.invoices.update({
         where: { id: invoiceId },
         data: {
@@ -1269,13 +1273,24 @@ export async function cancelInvoice(
       });
 
       // Cancel related purchase order if exists
-      if (invoice.purchaseOrderId) {
+      if (invoice.purchaseOrderId && invoice.purchaseOrder) {
         await tx.purchaseOrders.update({
           where: { id: invoice.purchaseOrderId },
           data: {
             status: "CANCELLED",
           },
         });
+
+        // Cancel the related order if exists
+        if (invoice.purchaseOrder.order) {
+          await tx.orders.update({
+            where: { id: invoice.purchaseOrder.order.id },
+            data: {
+              status: "CANCELLED",
+              canceledAt: new Date(),
+            },
+          });
+        }
       }
 
       return updatedInvoice;
@@ -1284,6 +1299,8 @@ export async function cancelInvoice(
     revalidatePath("/sales/invoice-cancellation");
     revalidatePath("/sales/invoice");
     revalidatePath("/purchasing/pembayaran");
+    revalidatePath("/sales/orders");
+    revalidatePath("/purchasing/daftar-po");
 
     return {
       success: true,
@@ -1293,7 +1310,8 @@ export async function cancelInvoice(
     console.error("Error canceling invoice:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Gagal membatalkan invoice",
+      error:
+        error instanceof Error ? error.message : "Gagal membatalkan invoice",
     };
   }
 }

@@ -2,39 +2,10 @@
 "use client";
 import { ManagementHeader, ManagementContent } from "@/components/ui";
 import { useSharedData } from "@/contexts/StaticData";
-import React, { useState, useEffect } from "react";
+import React from "react";
 import { formatDate } from "@/utils/formatDate";
 import { formatRupiah } from "@/utils/formatRupiah";
-import { getCancelableInvoices } from "@/lib/actions/invoices";
 import Link from "next/link";
-import { toast } from "sonner";
-
-interface CancelableInvoice {
-  id: string;
-  code: string;
-  invoiceDate: Date;
-  dueDate: Date | null;
-  status: string;
-  paymentStatus: string;
-  totalAmount: number;
-  paidAmount: number;
-  remainingAmount: number;
-  customer: {
-    id: string;
-    name: string;
-    email: string | null;
-  } | null;
-  creator: {
-    id: string;
-    name: string;
-  } | null;
-  payments: Array<{
-    id: string;
-    amount: number;
-    status: string;
-    paymentDate: Date;
-  }>;
-}
 
 const columns = [
   { header: "Kode Invoice", accessor: "code" },
@@ -132,52 +103,30 @@ const columns = [
       );
     },
   },
+  {
+    header: "Aksi",
+    accessor: "id",
+    render: (value: string, row: any) => (
+      <Link
+        href={`/sales/invoice-cancellation/edit/${value}`}
+        className="inline-flex items-center px-3 py-1 rounded-md text-sm font-medium bg-red-100 text-red-700 hover:bg-red-200 dark:bg-red-900/20 dark:text-red-400 dark:hover:bg-red-900/30 transition-colors"
+      >
+        Batalkan
+      </Link>
+    ),
+  },
 ];
 
 export default function InvoiceCancellationPage() {
   const data = useSharedData();
-  const [invoices, setInvoices] = useState<any[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
 
-  // Update shared data untuk navigation
-  React.useEffect(() => {
-    data.setModule("sales");
-    data.setSubModule("invoice-cancellation");
-    data.setTitle("Pembatalan Invoice");
-    data.setBreadcrumbs([
-      { title: "Sales", href: "/sales" },
-      { title: "Pembatalan Invoice", href: "/sales/invoice-cancellation" },
-    ]);
-  }, [data]);
+  console.log(data);
 
-  // Load invoices
-  useEffect(() => {
-    const loadInvoices = async () => {
-      try {
-        setIsLoading(true);
-        const invoiceData = await getCancelableInvoices();
-        setInvoices(invoiceData);
-        data.setData(invoiceData);
-      } catch (error) {
-        console.error("Error loading invoices:", error);
-        toast.error("Gagal memuat data invoice");
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    loadInvoices();
-  }, [data]);
-
-  if (isLoading) {
+  // Add safety checks for data
+  if (!data) {
     return (
-      <div className="flex items-center justify-center min-h-96">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-gray-900 dark:border-white mx-auto"></div>
-          <p className="mt-4 text-gray-600 dark:text-gray-400">
-            Memuat data...
-          </p>
-        </div>
+      <div className="bg-white dark:bg-gray-950 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+        <div className="text-center text-gray-500">Loading...</div>
       </div>
     );
   }
@@ -186,18 +135,18 @@ export default function InvoiceCancellationPage() {
     <div className="bg-white dark:bg-gray-950 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700">
       <ManagementHeader
         headerTittle="Pembatalan Invoice"
-        mainPageName="/sales/invoice-cancellation"
+        mainPageName={`/${data.module}/${data.subModule}`}
         allowedRoles={data.allowedRole}
         isAddHidden={true}
       />
 
       <ManagementContent
-        sampleData={invoices}
+        sampleData={data.data || []}
         columns={columns}
         excludedAccessors={["notes", "customerId"]}
         dateAccessor="invoiceDate"
         emptyMessage="Tidak ada invoice yang dapat dibatalkan"
-        linkPath="/sales/invoice-cancellation"
+        linkPath={`/${data.module}/${data.subModule}`}
       />
     </div>
   );

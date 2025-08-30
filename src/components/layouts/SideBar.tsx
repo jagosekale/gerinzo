@@ -231,6 +231,14 @@ export default function SideBar({
             roles: ["OWNER", "ADMIN"],
           },
           {
+            id: "invoice-cancellation",
+            label: "Pembatalan Pesanan",
+            icon: "❌",
+            href: "/sales/invoice-cancellation",
+            children: [],
+            roles: ["OWNER", "ADMIN"],
+          },
+          {
             id: "pengiriman",
             label: "Pengiriman",
             icon: "🚚",

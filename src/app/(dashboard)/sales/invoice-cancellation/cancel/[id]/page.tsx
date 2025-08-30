@@ -3,9 +3,11 @@
 import React, { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { ManagementHeader } from "@/components/ui";
-import { useSharedData } from "@/contexts/StaticData";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
-import { getInvoiceForCancellation, cancelInvoice } from "@/lib/actions/invoices";
+import {
+  getInvoiceForCancellation,
+  cancelInvoice,
+} from "@/lib/actions/invoices";
 import { formatDate } from "@/utils/formatDate";
 import { formatRupiah } from "@/utils/formatRupiah";
 import { toast } from "sonner";
@@ -61,7 +63,6 @@ interface InvoiceDetails {
 export default function CancelInvoicePage() {
   const router = useRouter();
   const params = useParams();
-  const data = useSharedData();
   const { user } = useCurrentUser();
   const [invoice, setInvoice] = useState<InvoiceDetails | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -71,25 +72,13 @@ export default function CancelInvoicePage() {
 
   const invoiceId = params.id as string;
 
-  // Update shared data
-  useEffect(() => {
-    data.setModule("sales");
-    data.setSubModule("invoice-cancellation");
-    data.setTitle("Batalkan Invoice");
-    data.setBreadcrumbs([
-      { title: "Sales", href: "/sales" },
-      { title: "Pembatalan Invoice", href: "/sales/invoice-cancellation" },
-      { title: "Batalkan Invoice", href: `/sales/invoice-cancellation/cancel/${invoiceId}` },
-    ]);
-  }, [data, invoiceId]);
-
   // Load invoice data
   useEffect(() => {
     const loadInvoice = async () => {
       try {
         setIsLoading(true);
         const invoiceData = await getInvoiceForCancellation(invoiceId);
-        
+
         if (!invoiceData) {
           toast.error("Invoice tidak ditemukan");
           router.push("/sales/invoice-cancellation");
@@ -124,8 +113,8 @@ export default function CancelInvoicePage() {
             quantity: item.quantity,
             price: item.price,
             totalPrice: item.totalPrice,
-            products: item.products
-          }))
+            products: item.products,
+          })),
         } as InvoiceDetails;
 
         setInvoice(transformedInvoice);
@@ -158,13 +147,13 @@ export default function CancelInvoicePage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     if (!validateForm() || !invoice || !user) {
       return;
     }
 
     setIsSubmitting(true);
-    
+
     try {
       const result = await cancelInvoice(
         invoice.id,
@@ -187,35 +176,37 @@ export default function CancelInvoicePage() {
   };
 
   const getStatusBadge = (status: string, type: "invoice" | "payment") => {
-    const statusColors = type === "invoice" 
-      ? {
-          DRAFT: "text-gray-600 bg-gray-50",
-          PENDING: "text-yellow-600 bg-yellow-50",
-          SENT: "text-blue-600 bg-blue-50",
-          PAID: "text-green-600 bg-green-50",
-          COMPLETED: "text-purple-600 bg-purple-50",
-          CANCELED: "text-red-600 bg-red-50",
-        }
-      : {
-          UNPAID: "text-red-600 bg-red-50",
-          PARTIALLY_PAID: "text-yellow-600 bg-yellow-50",
-          PAID: "text-green-600 bg-green-50",
-        };
+    const statusColors =
+      type === "invoice"
+        ? {
+            DRAFT: "text-gray-600 bg-gray-50",
+            PENDING: "text-yellow-600 bg-yellow-50",
+            SENT: "text-blue-600 bg-blue-50",
+            PAID: "text-green-600 bg-green-50",
+            COMPLETED: "text-purple-600 bg-purple-50",
+            CANCELED: "text-red-600 bg-red-50",
+          }
+        : {
+            UNPAID: "text-red-600 bg-red-50",
+            PARTIALLY_PAID: "text-yellow-600 bg-yellow-50",
+            PAID: "text-green-600 bg-green-50",
+          };
 
-    const statusLabels = type === "invoice"
-      ? {
-          DRAFT: "Draft",
-          PENDING: "Pending",
-          SENT: "Terkirim",
-          PAID: "Terbayar",
-          COMPLETED: "Selesai",
-          CANCELED: "Dibatalkan",
-        }
-      : {
-          UNPAID: "Belum Bayar",
-          PARTIALLY_PAID: "Bayar Sebagian",
-          PAID: "Lunas",
-        };
+    const statusLabels =
+      type === "invoice"
+        ? {
+            DRAFT: "Draft",
+            PENDING: "Pending",
+            SENT: "Terkirim",
+            PAID: "Terbayar",
+            COMPLETED: "Selesai",
+            CANCELED: "Dibatalkan",
+          }
+        : {
+            UNPAID: "Belum Bayar",
+            PARTIALLY_PAID: "Bayar Sebagian",
+            PAID: "Lunas",
+          };
 
     return (
       <span
@@ -234,7 +225,9 @@ export default function CancelInvoicePage() {
       <div className="flex items-center justify-center min-h-96">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-gray-900 dark:border-white mx-auto"></div>
-          <p className="mt-4 text-gray-600 dark:text-gray-400">Memuat data invoice...</p>
+          <p className="mt-4 text-gray-600 dark:text-gray-400">
+            Memuat data invoice...
+          </p>
         </div>
       </div>
     );
@@ -243,7 +236,9 @@ export default function CancelInvoicePage() {
   if (!invoice) {
     return (
       <div className="text-center py-12">
-        <p className="text-gray-600 dark:text-gray-400">Invoice tidak ditemukan</p>
+        <p className="text-gray-600 dark:text-gray-400">
+          Invoice tidak ditemukan
+        </p>
       </div>
     );
   }
@@ -255,7 +250,7 @@ export default function CancelInvoicePage() {
         <ManagementHeader
           headerTittle="Batalkan Invoice"
           mainPageName="/sales/invoice-cancellation"
-          allowedRoles={data.allowedRole}
+          allowedRoles={["OWNER", "ADMIN"]}
           isAddHidden={true}
         />
       </div>
@@ -265,7 +260,7 @@ export default function CancelInvoicePage() {
         <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
           Detail Invoice
         </h2>
-        
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Basic Info */}
           <div className="space-y-4">
@@ -277,7 +272,7 @@ export default function CancelInvoicePage() {
                 {invoice.code}
               </p>
             </div>
-            
+
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
                 Customer
@@ -385,7 +380,7 @@ export default function CancelInvoicePage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
-                  {invoice.payments.map((payment) => (
+                  {invoice.payments.map(payment => (
                     <tr key={payment.id}>
                       <td className="px-4 py-2 text-sm text-gray-900 dark:text-white">
                         {formatDate(payment.paymentDate)}
@@ -418,7 +413,7 @@ export default function CancelInvoicePage() {
         <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
           Konfirmasi Pembatalan
         </h2>
-        
+
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
@@ -426,7 +421,7 @@ export default function CancelInvoicePage() {
             </label>
             <textarea
               value={cancelReason}
-              onChange={(e) => setCancelReason(e.target.value)}
+              onChange={e => setCancelReason(e.target.value)}
               rows={4}
               className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-800 dark:text-white ${
                 errors.reason
@@ -445,8 +440,16 @@ export default function CancelInvoicePage() {
           <div className="bg-red-50 dark:bg-red-900/20 p-4 rounded-md">
             <div className="flex">
               <div className="flex-shrink-0">
-                <svg className="h-5 w-5 text-red-400" viewBox="0 0 20 20" fill="currentColor">
-                  <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+                <svg
+                  className="h-5 w-5 text-red-400"
+                  viewBox="0 0 20 20"
+                  fill="currentColor"
+                >
+                  <path
+                    fillRule="evenodd"
+                    d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
+                    clipRule="evenodd"
+                  />
                 </svg>
               </div>
               <div className="ml-3">
@@ -474,11 +477,7 @@ export default function CancelInvoicePage() {
             >
               Batal
             </Button>
-            <Button
-              type="submit"
-              variant="danger"
-              disabled={isSubmitting}
-            >
+            <Button type="submit" variant="danger" disabled={isSubmitting}>
               {isSubmitting ? "Membatalkan..." : "Batalkan Invoice"}
             </Button>
           </div>
