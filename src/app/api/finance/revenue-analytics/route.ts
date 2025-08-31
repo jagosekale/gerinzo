@@ -5,8 +5,11 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const viewType = searchParams.get("viewType") || "gross"; // Default to gross
-    
-    const data = await generateRevenueData("month", viewType as "gross" | "net");
+
+    const data = await generateRevenueData(
+      "month",
+      viewType as "gross" | "net"
+    );
 
     return NextResponse.json({
       success: true,
@@ -24,7 +27,10 @@ export async function GET(request: NextRequest) {
   }
 }
 
-async function generateRevenueData(timeRange: "month", viewType: "gross" | "net") {
+async function generateRevenueData(
+  timeRange: "month",
+  viewType: "gross" | "net"
+) {
   const now = new Date();
   let startDate: Date;
   let endDate: Date = now;
@@ -37,7 +43,8 @@ async function generateRevenueData(timeRange: "month", viewType: "gross" | "net"
 
   for (let i = 0; i < 12; i++) {
     const periodStart = new Date(currentYear, i, 1);
-    const periodEnd = new Date(currentYear, i + 1, 0);
+    const periodEnd = new Date(currentYear, i + 1, 0, 23, 59, 59, 999); // Last day of current month at 23:59:59
+    
     periods.push({
       start: periodStart,
       end: periodEnd,
@@ -48,14 +55,14 @@ async function generateRevenueData(timeRange: "month", viewType: "gross" | "net"
   // Fetch monthly trends with real data
   const monthlyTrends = await Promise.all(
     periods.map(async (period, index) => {
-      // Get gross revenue
+      // Get gross revenue - include both PAID and COMPLETED invoices
       const grossRevenue = await db.invoices.aggregate({
         where: {
           invoiceDate: {
             gte: period.start,
             lte: period.end,
           },
-          paymentStatus: "PAID",
+          OR: [{ paymentStatus: "PAID" }, { status: "COMPLETED" }],
         },
         _sum: {
           totalAmount: true,
@@ -80,7 +87,7 @@ async function generateRevenueData(timeRange: "month", viewType: "gross" | "net"
           },
         });
 
-        // Get COGS (cost of goods sold) for the period
+        // Get COGS (cost of goods sold) for the period - include both PAID and COMPLETED invoices
         const invoiceItemsWithProducts = await db.invoiceItems.findMany({
           where: {
             invoices: {
@@ -88,7 +95,7 @@ async function generateRevenueData(timeRange: "month", viewType: "gross" | "net"
                 gte: period.start,
                 lte: period.end,
               },
-              paymentStatus: "PAID",
+              OR: [{ paymentStatus: "PAID" }, { status: "COMPLETED" }],
             },
           },
           include: {
@@ -113,15 +120,15 @@ async function generateRevenueData(timeRange: "month", viewType: "gross" | "net"
       let growth = 0;
       if (index > 0) {
         const prevPeriod = periods[index - 1];
-        
-        // Get previous period revenue using same logic
+
+        // Get previous period revenue using same logic - include both PAID and COMPLETED invoices
         const prevGrossRevenue = await db.invoices.aggregate({
           where: {
             invoiceDate: {
               gte: prevPeriod.start,
               lte: prevPeriod.end,
             },
-            paymentStatus: "PAID",
+            OR: [{ paymentStatus: "PAID" }, { status: "COMPLETED" }],
           },
           _sum: {
             totalAmount: true,
@@ -145,7 +152,7 @@ async function generateRevenueData(timeRange: "month", viewType: "gross" | "net"
             },
           });
 
-          // Get previous period COGS
+          // Get previous period COGS - include both PAID and COMPLETED invoices
           const prevInvoiceItemsWithProducts = await db.invoiceItems.findMany({
             where: {
               invoices: {
@@ -153,7 +160,7 @@ async function generateRevenueData(timeRange: "month", viewType: "gross" | "net"
                   gte: prevPeriod.start,
                   lte: prevPeriod.end,
                 },
-                paymentStatus: "PAID",
+                OR: [{ paymentStatus: "PAID" }, { status: "COMPLETED" }],
               },
             },
             include: {
@@ -165,12 +172,16 @@ async function generateRevenueData(timeRange: "month", viewType: "gross" | "net"
             },
           });
 
-          const prevTotalCOGS = prevInvoiceItemsWithProducts.reduce((sum, item) => {
-            const itemCOGS = (item.products?.cost || 0) * item.quantity;
-            return sum + itemCOGS;
-          }, 0);
+          const prevTotalCOGS = prevInvoiceItemsWithProducts.reduce(
+            (sum, item) => {
+              const itemCOGS = (item.products?.cost || 0) * item.quantity;
+              return sum + itemCOGS;
+            },
+            0
+          );
 
-          prevFinalRevenue = prevFinalRevenue - (prevExpenses._sum.amount || 0) - prevTotalCOGS;
+          prevFinalRevenue =
+            prevFinalRevenue - (prevExpenses._sum.amount || 0) - prevTotalCOGS;
         }
 
         if (prevFinalRevenue > 0) {
@@ -186,7 +197,7 @@ async function generateRevenueData(timeRange: "month", viewType: "gross" | "net"
     })
   );
 
-  // Fetch product performance based on paid invoices
+  // Fetch product performance based on paid and completed invoices
   const productPerformance = await db.invoiceItems.groupBy({
     by: ["productId"],
     where: {
@@ -195,7 +206,7 @@ async function generateRevenueData(timeRange: "month", viewType: "gross" | "net"
           gte: startDate,
           lte: endDate,
         },
-        paymentStatus: "PAID",
+        OR: [{ paymentStatus: "PAID" }, { status: "COMPLETED" }],
       },
     },
     _sum: {
@@ -237,7 +248,7 @@ async function generateRevenueData(timeRange: "month", viewType: "gross" | "net"
                   gte: period.start,
                   lte: period.end,
                 },
-                paymentStatus: "PAID",
+                OR: [{ paymentStatus: "PAID" }, { status: "COMPLETED" }],
               },
             },
             _sum: {
@@ -261,7 +272,7 @@ async function generateRevenueData(timeRange: "month", viewType: "gross" | "net"
 
       // Calculate final revenue (gross or net)
       let finalProductRevenue = item._sum.totalPrice || 0;
-      
+
       if (viewType === "net") {
         // Subtract COGS for this product
         const productCOGS = (product?.cost || 0) * (item._sum.quantity || 0);
@@ -284,14 +295,14 @@ async function generateRevenueData(timeRange: "month", viewType: "gross" | "net"
     (item) => item !== null
   );
 
-  // Fetch sales by representative based on paid invoices through purchase orders
+  // Fetch sales by representative based on paid and completed invoices through purchase orders
   const salesByRep = await db.invoices.findMany({
     where: {
       invoiceDate: {
         gte: startDate,
         lte: endDate,
       },
-      paymentStatus: "PAID",
+      OR: [{ paymentStatus: "PAID" }, { status: "COMPLETED" }],
     },
     include: {
       purchaseOrder: {
@@ -367,14 +378,14 @@ async function generateRevenueData(timeRange: "month", viewType: "gross" | "net"
     })
   );
 
-  // Fetch store performance based on paid invoices through customers
+  // Fetch store performance based on paid and completed invoices through customers
   const storePerformance = await db.invoices.findMany({
     where: {
       invoiceDate: {
         gte: startDate,
         lte: endDate,
       },
-      paymentStatus: "PAID",
+      OR: [{ paymentStatus: "PAID" }, { status: "COMPLETED" }],
     },
     include: {
       purchaseOrder: {
@@ -440,7 +451,7 @@ async function generateRevenueData(timeRange: "month", viewType: "gross" | "net"
                 gte: period.start,
                 lte: period.end,
               },
-              paymentStatus: "PAID",
+              OR: [{ paymentStatus: "PAID" }, { status: "COMPLETED" }],
               purchaseOrder: {
                 order: {
                   customerId: customer.id,
@@ -470,7 +481,7 @@ async function generateRevenueData(timeRange: "month", viewType: "gross" | "net"
 
       // Calculate final revenue (gross or net) for this customer
       let finalCustomerRevenue = item.totalAmount;
-      
+
       if (viewType === "net") {
         // Get all invoice items for this customer to calculate COGS
         const customerInvoiceItems = await db.invoiceItems.findMany({
@@ -515,14 +526,14 @@ async function generateRevenueData(timeRange: "month", viewType: "gross" | "net"
     })
   );
 
-  // Calculate average order value from paid invoices
+  // Calculate average order value from paid and completed invoices
   const currentPeriodInvoices = await db.invoices.aggregate({
     where: {
       invoiceDate: {
         gte: startDate,
         lte: endDate,
       },
-      paymentStatus: "PAID",
+      OR: [{ paymentStatus: "PAID" }, { status: "COMPLETED" }],
     },
     _avg: {
       totalAmount: true,
@@ -543,7 +554,7 @@ async function generateRevenueData(timeRange: "month", viewType: "gross" | "net"
             : new Date(startDate.getFullYear() - 6, 0, 1),
         lt: startDate,
       },
-      paymentStatus: "PAID",
+      OR: [{ paymentStatus: "PAID" }, { status: "COMPLETED" }],
     },
     _avg: {
       totalAmount: true,
@@ -555,7 +566,7 @@ async function generateRevenueData(timeRange: "month", viewType: "gross" | "net"
   const aovTrend =
     previousAOV > 0 ? ((currentAOV - previousAOV) / previousAOV) * 100 : 0;
 
-  // Generate AOV breakdown by periods using paid invoices
+  // Generate AOV breakdown by periods using paid and completed invoices
   const aovBreakdown = await Promise.all(
     periods.slice(-4).map(async (period) => {
       const invoices = await db.invoices.aggregate({
@@ -564,7 +575,7 @@ async function generateRevenueData(timeRange: "month", viewType: "gross" | "net"
             gte: period.start,
             lte: period.end,
           },
-          paymentStatus: "PAID",
+          OR: [{ paymentStatus: "PAID" }, { status: "COMPLETED" }],
         },
         _avg: {
           totalAmount: true,
@@ -578,14 +589,17 @@ async function generateRevenueData(timeRange: "month", viewType: "gross" | "net"
     })
   );
 
-  // Calculate summary data
+  // Calculate summary data - include both PAID and COMPLETED invoices
   const grossTotalRevenue = await db.invoices.aggregate({
     where: {
       invoiceDate: {
         gte: startDate,
         lte: endDate,
       },
-      paymentStatus: "PAID",
+      OR: [
+        { paymentStatus: "PAID" },
+        { status: "COMPLETED" }
+      ],
     },
     _sum: {
       totalAmount: true,
@@ -610,7 +624,7 @@ async function generateRevenueData(timeRange: "month", viewType: "gross" | "net"
       },
     });
 
-    // Get total COGS for the entire year
+    // Get total COGS for the entire year - include both PAID and COMPLETED invoices
     const allInvoiceItemsWithProducts = await db.invoiceItems.findMany({
       where: {
         invoices: {
@@ -618,7 +632,10 @@ async function generateRevenueData(timeRange: "month", viewType: "gross" | "net"
             gte: startDate,
             lte: endDate,
           },
-          paymentStatus: "PAID",
+          OR: [
+            { paymentStatus: "PAID" },
+            { status: "COMPLETED" }
+          ],
         },
       },
       include: {
@@ -635,7 +652,8 @@ async function generateRevenueData(timeRange: "month", viewType: "gross" | "net"
       return sum + itemCOGS;
     }, 0);
 
-    finalTotalRevenue = finalTotalRevenue - (totalExpenses._sum.amount || 0) - totalYearCOGS;
+    finalTotalRevenue =
+      finalTotalRevenue - (totalExpenses._sum.amount || 0) - totalYearCOGS;
   }
 
   const summary = {
