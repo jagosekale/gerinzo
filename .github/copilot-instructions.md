@@ -3,45 +3,55 @@ I want to create a CRUD page from this database:
 ## Database
 
 ```
-new model like deliverynotes
+model Customers {
+  id             String           @id @default(cuid())
+  name           String
+  email          String?
+  phone          String?
+  address        String
+  city           String
+  latitude       Float?
+  longitude      Float?
+  creditLimit    Float            @default(0)
+  isActive       Boolean          @default(true)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  code           String           @unique
+  customerVisits CustomerVisits[]
+  deliveryNotes  DeliveryNotes[]
+  invoices       Invoices[]
+  orders         Orders[]
+
+  @@map("customers")
+}
+
 ```
 
 ## Reference
 
-Consistance layout and style will reference the folder page "/sales/surat-jalan"
+Consistance layout and style will reference the folder page "/inventori/produksi"
 Use custom UI from Components/UI
 
-## application flow:
+## I want to make new CRUD customer
 
-1.Sales Order Created.
-2.PO Created.
-3.Invoice Created.
-4a.Delivery Created
-4b.Make delivery notes if needed
-5b.Delivery Created
-6.Payment an invoice.
-
-## I want to make flow number 5
-
-In the Sidebar Page, it will be named the "Pengiriman" module. The page created will be placed at the path "sales/pengiriman" and read on layout.tsx will contain this data:
+In the Sidebar Page, it will be named the "Kustomer" module. The page created will be placed at the path "management/kustomer" and read on layout.tsx will contain this data:
 const myStaticData = {
-module: "sales",
-subModule: "pengiriman",
-allowedRole: ["OWNER", "HELPER"],
-data: await getData(), // adjust according to the data retrieval
+module: "management",
+subModule: "Kostumer",
+allowedRole: ["OWNER", "ADMIN"],
+data: await getCategories(), // adjust according to the data retrieval
 };
 
 ### Main Features:
 
-Helper can Choose invoce was status sended.
-Helper can update that invoice status between Successfully Delivered or Returned.
+Create new customer
 
 ### Data Storage:
 
-Save to new database and update invoice status
+Save to Customers table
 
 ### Example Scenarios:
 
-The helper will send the goods after receiving the invoice. They can access the invoice along with its details, which are visible to the helper. On the same page, the helper can also update the invoice status to either "Successfully Delivered" or "Returned."
+Admin can create new customer
 
 Make everything complete so that it can CRUD the data.

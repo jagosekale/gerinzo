@@ -17,7 +17,7 @@ const columns = [
       const value = info.getValue();
       return (
         <span className={value ? "text-green-500" : "text-red-500"}>
-          {value ? "Active" : "Inactive"}
+          {value ? "Aktif" : "Tidak Aktif"}
         </span>
       );
     },
@@ -49,7 +49,7 @@ export default function CategoryPage() {
         columns={columns}
         excludedAccessors={excludedAccessors}
         dateAccessor="createdAt"
-        emptyMessage="No categories found"
+        emptyMessage="Tidak ada kategori ditemukan"
         linkPath={`/${data.module}/${data.subModule}`}
       />
     </div>

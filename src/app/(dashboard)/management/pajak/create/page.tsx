@@ -95,7 +95,7 @@ export default function CreateTaxPage() {
         });
       }
     } catch (error) {
-      console.error("Error creating tax:", error);
+      console.error("Kesalahan membuat pajak:", error);
       toast.error("Terjadi kesalahan saat membuat pajak.");
     } finally {
       setIsSubmitting(false);

@@ -17,6 +17,7 @@ import {
   getAvailableProducts,
   getAvailableUsers,
   getPurchaseOrderForInvoice,
+  markInvoiceAsSent,
 } from "@/lib/actions/invoices";
 import { useRouter } from "next/navigation";
 import { useSharedData } from "@/contexts/StaticData";
@@ -27,6 +28,11 @@ import { formatRupiah } from "@/utils/formatRupiah";
 import { formatInputRupiah, parseInputRupiah } from "@/utils/formatInput";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { InvoiceType } from "@prisma/client";
+import {
+  generateInvoicePdf,
+  type InvoiceData,
+  type InvoiceItem,
+} from "@/utils/generateInvoicePdf";
 
 interface InvoiceItemFormData {
   productId: string;
@@ -46,7 +52,7 @@ interface InvoiceFormData {
   type: InvoiceType;
   subtotal: number;
   tax: number;
-  taxPercentage: number;
+  taxPercentage: number | undefined; // Allow undefined for initial state
   discount: number;
   discountType: "AMOUNT" | "PERCENTAGE";
   shippingCost: number;
@@ -111,8 +117,9 @@ export default function CreateInvoicePage() {
   );
   const [availableProducts, setAvailableProducts] = useState<Product[]>([]);
   const [availableUsers, setAvailableUsers] = useState<User[]>([]);
-  const [isLoadingData, setIsLoadingData] = useState(true);
+  const [isLoadingData, setIsLoadingData] = useState(false); // Start with false, will be set to true only when needed
   const [errorLoadingData, setErrorLoadingData] = useState<string | null>(null);
+  const [isDataLoaded, setIsDataLoaded] = useState(false); // Flag to prevent re-loading
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(
     null
   );
@@ -125,7 +132,7 @@ export default function CreateInvoicePage() {
     type: InvoiceType.PRODUCT, // Always PRODUCT type
     subtotal: 0,
     tax: 0,
-    taxPercentage: 0,
+    taxPercentage: undefined, // Changed from 0 to undefined to show "Pilih pajak" by default
     discount: 0,
     discountType: "AMOUNT",
     shippingCost: 0,
@@ -152,6 +159,11 @@ export default function CreateInvoicePage() {
   const [formErrors, setFormErrors] = useState<InvoiceFormErrors>({});
 
   useEffect(() => {
+    // Only fetch data if not already loaded and user is available
+    if (isDataLoaded || !user?.id) {
+      return;
+    }
+
     const fetchDataAndCode = async () => {
       try {
         setIsLoadingData(true);
@@ -176,8 +188,12 @@ export default function CreateInvoicePage() {
           code: newCode,
           createdBy: user?.id || "",
         }));
+        setIsDataLoaded(true); // Mark data as loaded
       } catch (error: any) {
-        console.error("Error fetching initial data or generating code:", error);
+        console.error(
+          "Kesalahan mengambil data awal atau menghasilkan kode:",
+          error
+        );
         setErrorLoadingData(
           error.message || "Gagal memuat data awal atau menghasilkan kode."
         );
@@ -190,7 +206,17 @@ export default function CreateInvoicePage() {
     };
 
     fetchDataAndCode();
-  }, [user]);
+  }, [user?.id, isDataLoaded]); // Only depend on user ID, not the entire user object
+
+  // Separate useEffect to update createdBy when user is available (without reloading all data)
+  useEffect(() => {
+    if (user?.id && isDataLoaded && formData.createdBy !== user.id) {
+      setFormData(prevData => ({
+        ...prevData,
+        createdBy: user.id,
+      }));
+    }
+  }, [user?.id, isDataLoaded, formData.createdBy]);
 
   // Fungsi untuk menghitung potongan keseluruhan - sama dengan PO
   const calculateOrderLevelDiscount = React.useCallback(
@@ -268,14 +294,16 @@ export default function CreateInvoicePage() {
             }
           }
         } catch (error) {
-          console.error("Error fetching purchase order details:", error);
+          console.error("Kesalahan mengambil detail purchase order:", error);
           toast.error("Gagal memuat detail purchase order");
         }
       };
       fetchPurchaseOrderDetails();
     } else {
-      // Clear selected customer when PO is cleared
-      setSelectedCustomer(null);
+      // Don't clear selected customer if it was manually selected
+      if (!formData.customerId) {
+        setSelectedCustomer(null);
+      }
     }
   }, [formData.purchaseOrderId]);
 
@@ -286,7 +314,7 @@ export default function CreateInvoicePage() {
       0
     );
 
-    // Calculate total discount from items (already calculated in totalPrice)
+    // Calculate total discount from items (untuk tampilan saja)
     const totalItemDiscount = formData.items.reduce((sum, item) => {
       const itemDiscountAmount = calculateItemDiscount(
         item.price || 0,
@@ -296,19 +324,21 @@ export default function CreateInvoicePage() {
       return sum + itemDiscountAmount * (item.quantity || 0);
     }, 0);
 
-    // Calculate tax from percentage (applied to subtotal minus overall discount)
+    // Calculate order level discount berdasarkan subtotal (yang sudah dikurangi diskon item)
     const orderLevelDiscountAmount = calculateOrderLevelDiscount(
       subtotal,
       formData.discount,
       formData.discountType
     );
 
-    const totalDiscount = totalItemDiscount + orderLevelDiscountAmount;
-    const taxableAmount = subtotal - totalDiscount;
-    console.log(taxableAmount);
+    // Taxable amount adalah subtotal dikurangi order level discount saja
+    // (diskon item sudah dikurangi di subtotal)
+    const taxableAmount = subtotal - orderLevelDiscountAmount;
 
     const tax = (taxableAmount * (formData.taxPercentage || 0)) / 100;
 
+    // Total amount: subtotal - order level discount + tax + shipping
+    // (diskon item sudah dikurangi di subtotal)
     const totalAmount = Math.round(
       subtotal - orderLevelDiscountAmount + tax + formData.shippingCost
     );
@@ -324,6 +354,7 @@ export default function CreateInvoicePage() {
     formData.taxPercentage,
     formData.shippingCost,
     formData.discount,
+    formData.discountType,
   ]);
 
   const validateForm = (): boolean => {
@@ -341,9 +372,9 @@ export default function CreateInvoicePage() {
     //   errors.dueDate = "Tanggal jatuh tempo wajib diisi";
     // }
 
-    // if (!formData.customerId) {
-    //   errors.customerId = "Customer wajib dipilih";
-    // }
+    if (!formData.customerId) {
+      errors.customerId = "Customer wajib dipilih";
+    }
 
     // Tax percentage validation - allow 0 as valid value
     if (
@@ -364,12 +395,52 @@ export default function CreateInvoicePage() {
       errors.items = "Minimal harus ada satu item";
     }
 
+    // Validate stock availability for each item
+    const itemErrors: any[] = [];
+    formData.items.forEach((item, index) => {
+      const itemError: any = {};
+
+      if (!item.productId) {
+        itemError.productId = "Produk wajib dipilih";
+      }
+
+      if (item.quantity <= 0) {
+        itemError.quantity = "Quantity harus lebih dari 0";
+      }
+
+      if (item.price <= 0) {
+        itemError.price = "Harga harus lebih dari 0";
+      }
+
+      // Check stock availability
+      if (item.productId) {
+        const product = availableProducts.find(p => p.id === item.productId);
+        if (product && item.quantity > product.currentStock) {
+          itemError.quantity = `Stok tidak mencukupi. Tersedia: ${product.currentStock}`;
+        }
+      }
+
+      if (Object.keys(itemError).length > 0) {
+        itemErrors[index] = itemError;
+      }
+    });
+
+    if (itemErrors.length > 0) {
+      errors.items = itemErrors;
+    }
+
     setFormErrors(errors);
     return Object.keys(errors).length === 0;
   };
 
   const handleInputChange = (field: keyof InvoiceFormData, value: any) => {
     setFormData({ ...formData, [field]: value });
+
+    // Update selected customer when customer is manually selected
+    if (field === "customerId" && value && !formData.purchaseOrderId) {
+      const customer = availableCustomers.find(c => c.id === value);
+      setSelectedCustomer(customer || null);
+    }
 
     if (formErrors[field as keyof InvoiceFormErrors]) {
       setFormErrors(prevErrors => ({ ...prevErrors, [field]: undefined }));
@@ -446,7 +517,7 @@ export default function CreateInvoicePage() {
         type: formData.type,
         subtotal: formData.subtotal,
         tax: formData.tax,
-        taxPercentage: formData.taxPercentage,
+        taxPercentage: formData.taxPercentage ?? 0, // Use 0 if undefined
         discount: formData.discount,
         discountType: formData.discountType,
         shippingCost: formData.shippingCost,
@@ -466,14 +537,135 @@ export default function CreateInvoicePage() {
         router.push("/sales/invoice");
       }
     } catch (error: any) {
-      console.error("Error creating invoice:", error);
+      console.error("Kesalahan membuat invoice:", error);
       toast.error(error.message || "Gagal membuat invoice");
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  if (isLoadingData) {
+  const handlePrintPdf = async () => {
+    if (!selectedCustomer) {
+      toast.error("Pilih customer terlebih dahulu");
+      return;
+    }
+
+    if (!validateForm()) {
+      toast.error("Mohon periksa kembali form yang diisi");
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      // First, save the invoice data
+      const invoiceData = {
+        code: formData.code,
+        invoiceDate: new Date(formData.invoiceDate),
+        dueDate: formData.dueDate ? new Date(formData.dueDate) : null,
+        status: formData.status as any,
+        type: formData.type,
+        subtotal: formData.subtotal,
+        tax: formData.tax,
+        taxPercentage: formData.taxPercentage ?? 0, // Use 0 if undefined
+        discount: formData.discount,
+        discountType: formData.discountType,
+        shippingCost: formData.shippingCost,
+        totalAmount: formData.totalAmount,
+        notes: formData.notes || undefined,
+        customerId: formData.customerId || null,
+        purchaseOrderId: formData.purchaseOrderId || undefined,
+        createdBy: formData.createdBy,
+        useDeliveryNote: formData.useDeliveryNote,
+        items: formData.items,
+      };
+
+      const result = await createInvoice(invoiceData);
+
+      if (result.success) {
+        // Update invoice status to SENT when printing
+        const statusUpdate = await markInvoiceAsSent(result.data.invoice.id);
+        if (!statusUpdate.success) {
+          console.warn(
+            "Failed to update invoice status to SENT:",
+            statusUpdate.error
+          );
+        }
+
+        // After successful save, generate PDF
+        const items: InvoiceItem[] = formData.items
+          .filter(item => item.productId && item.quantity > 0)
+          .map(item => {
+            const product = availableProducts.find(
+              p => p.id === item.productId
+            );
+            return {
+              productName: product?.name || "Unknown Product",
+              description: item.description,
+              quantity: item.quantity,
+              price: item.price,
+              discount: item.discount,
+              discountType: item.discountType,
+              totalPrice: item.totalPrice,
+            };
+          });
+
+        const pdfData: InvoiceData = {
+          // Company Information
+          companyName: "CV HM JAYA BERKAH",
+          companyAddress:
+            "Jl. Raya Dumajah Timur, Kec. Tanah Merah, Kab. Bangkalan, Jawa Timur",
+          companyPhone: "087753833139",
+
+          // Invoice Information
+          invoiceNo: formData.code,
+          invoiceDate: new Date(formData.invoiceDate).toLocaleDateString(
+            "id-ID"
+          ),
+          dueDate: formData.dueDate
+            ? new Date(formData.dueDate).toLocaleDateString("id-ID")
+            : undefined,
+
+          // Customer Information
+          customerName: selectedCustomer.name,
+          customerAddress: selectedCustomer.address,
+          customerPhone: selectedCustomer.phone || undefined,
+
+          // Items
+          items: items,
+
+          // Totals
+          subtotal: formData.subtotal,
+          discount: formData.discount,
+          discountType: formData.discountType,
+          tax: formData.tax,
+          taxPercentage: formData.taxPercentage ?? 0, // Use 0 if undefined
+          shippingCost: formData.shippingCost,
+          totalAmount: formData.totalAmount,
+
+          // Additional Info
+          notes: formData.notes,
+          bankInfo: "BCA 1855999911 a.n. CV HM Jaya Berkah",
+          terms: "NET 7 DAYS",
+          representative: "LAILATUL QAMARIYAH",
+          createdBy: user?.name || "",
+        };
+
+        generateInvoicePdf(pdfData);
+        toast.success(
+          "Invoice berhasil dibuat, status diubah ke SENT, dan PDF berhasil di-generate"
+        );
+        router.push("/sales/invoice");
+      }
+    } catch (error: any) {
+      console.error("Kesalahan membuat invoice dan menghasilkan PDF:", error);
+      toast.error(error.message || "Gagal membuat invoice dan PDF");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Show loading if we're actually loading data OR if user is not available yet
+  if ((isLoadingData && !isDataLoaded) || (!user?.id && !isDataLoaded)) {
     return (
       <div className="bg-white dark:bg-gray-950 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700">
         <ManagementHeader
@@ -523,6 +715,12 @@ export default function CreateInvoicePage() {
         moduleName={data.module}
         isSubmitting={isSubmitting}
         handleFormSubmit={handleSubmit}
+        handlePrint={handlePrintPdf}
+        hidePrintButton={
+          !selectedCustomer ||
+          formData.items.filter(item => item.productId && item.quantity > 0)
+            .length === 0
+        }
       >
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Kode Invoice */}
@@ -596,9 +794,14 @@ export default function CreateInvoicePage() {
           </FormField>
 
           {/* Customer */}
-          <FormField label="Customer" errorMessage={formErrors.customerId}>
+          <FormField
+            label="Customer"
+            required
+            errorMessage={formErrors.customerId}
+          >
             {!!formData.purchaseOrderId ? (
               <Input
+                required
                 type="text"
                 name="customerDisplay"
                 value={
@@ -635,9 +838,43 @@ export default function CreateInvoicePage() {
               options={[
                 { value: "DRAFT", label: "Draft" },
                 { value: "SENT", label: "Terkirim" },
-                { value: "CANCELLED", label: "Dibatalkan" },
               ]}
             />
+          </FormField>
+
+          {/* Show Customer Info when customer is selected (either from PO or manual selection) */}
+          {(selectedCustomer || formData.customerId) && (
+            <div className="md:col-span-2">
+              <CustomerInfo
+                customerId={selectedCustomer?.id || formData.customerId || ""}
+                orderNumber={formData.purchaseOrderId}
+              />
+            </div>
+          )}
+
+          {/* Created By - Hidden input using session */}
+          <input type="hidden" name="createdBy" value={formData.createdBy} />
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {/* Biaya Pengiriman */}
+          <FormField label="Biaya Pengiriman">
+            <div className="relative">
+              <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500">
+                Rp
+              </span>
+              <Input
+                type="text"
+                name="shippingCost"
+                value={formatInputRupiah(formData.shippingCost)}
+                onChange={e => {
+                  const value = parseInputRupiah(e.target.value);
+                  handleInputChange("shippingCost", value);
+                }}
+                placeholder="0"
+                className="pl-10"
+              />
+            </div>
           </FormField>
 
           {/* Use Delivery Note */}
@@ -660,39 +897,7 @@ export default function CreateInvoicePage() {
               </label>
             </div>
           </FormField>
-
-          {/* Show Customer Info when PO is selected */}
-          {selectedCustomer && (
-            <div className="md:col-span-2">
-              <CustomerInfo
-                customerId={selectedCustomer.id}
-                orderNumber={formData.purchaseOrderId}
-              />
-            </div>
-          )}
-
-          {/* Created By - Hidden input using session */}
-          <input type="hidden" name="createdBy" value={formData.createdBy} />
         </div>
-        {/* Biaya Pengiriman */}
-        <FormField label="Biaya Pengiriman">
-          <div className="relative">
-            <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500">
-              Rp
-            </span>
-            <Input
-              type="text"
-              name="shippingCost"
-              value={formatInputRupiah(formData.shippingCost)}
-              onChange={e => {
-                const value = parseInputRupiah(e.target.value);
-                handleInputChange("shippingCost", value);
-              }}
-              placeholder="0"
-              className="pl-10"
-            />
-          </div>
-        </FormField>
 
         {/* Notes */}
         <div className="mt-6">
@@ -749,7 +954,7 @@ export default function CreateInvoicePage() {
                         Qty
                       </th>
                       <th className="border border-gray-200 dark:border-gray-600 px-2 py-2 text-left text-m font-medium text-gray-700 dark:text-gray-300 w-[140px]">
-                        Harga
+                        Harga Per Krat
                       </th>
                       <th className="border border-gray-200 dark:border-gray-600 px-2 py-2 text-left text-m font-medium text-gray-700 dark:text-gray-300 w-[160px]">
                         Potongan
@@ -848,8 +1053,15 @@ export default function CreateInvoicePage() {
 
                           <td className="border border-gray-200 dark:border-gray-600 px-2 py-2">
                             {product && (
-                              <div className="text-m text-center text-gray-700 dark:text-gray-300">
-                                {product.currentStock}
+                              <div className="text-center">
+                                <div className="text-m text-gray-700 dark:text-gray-300">
+                                  {product.currentStock}
+                                </div>
+                                {item.quantity > product.currentStock && (
+                                  <div className="text-xs text-red-500 mt-1">
+                                    Stok tidak mencukupi
+                                  </div>
+                                )}
                               </div>
                             )}
                             {formErrors.items?.[index] &&
@@ -867,15 +1079,32 @@ export default function CreateInvoicePage() {
                               type="number"
                               name={`quantity_${index}`}
                               value={item.quantity.toString()}
-                              onChange={e =>
+                              onChange={e => {
+                                const newQuantity =
+                                  parseFloat(e.target.value) || 0;
                                 handleItemChange(
                                   index,
                                   "quantity",
-                                  parseFloat(e.target.value) || 0
-                                )
-                              }
+                                  newQuantity
+                                );
+
+                                // Show toast warning if quantity exceeds stock
+                                if (
+                                  product &&
+                                  newQuantity > product.currentStock
+                                ) {
+                                  toast.warning(
+                                    `Stok ${product.name} tidak mencukupi. Tersedia: ${product.currentStock}`
+                                  );
+                                }
+                              }}
                               placeholder="0"
-                              className="w-full text-m px-2 py-1"
+                              className={`w-full text-m px-2 py-1 ${
+                                product && item.quantity > product.currentStock
+                                  ? "border-red-500 bg-red-50 dark:bg-red-900/20"
+                                  : ""
+                              }`}
+                              max={product ? product.currentStock : undefined}
                             />
                           </td>
 
@@ -998,12 +1227,12 @@ export default function CreateInvoicePage() {
 
                     <tr className="border-t border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-800">
                       <td
-                        className="border border-gray-200 dark:border-gray-600 px-2 py-2 font-bold text-xl"
+                        className="border border-gray-200 dark:border-gray-600 px-2 py-2 font-bold text-xl dark:text-gray-100"
                         colSpan={5}
                       >
                         Subtotal:
                       </td>
-                      <td className="font-bold border border-gray-200 dark:border-gray-600 px-2 py-2 text-m text-right">
+                      <td className="font-bold border border-gray-200 dark:border-gray-600 px-2 py-2 text-m text-right dark:text-gray-100">
                         {formatRupiah(formData.subtotal)}
                       </td>
                       <td></td>
@@ -1091,33 +1320,33 @@ export default function CreateInvoicePage() {
                       )}
                     </span>
                   </div>
+                  <div className="flex justify-between text-sm border-t pt-2 border-gray-200 dark:border-gray-600">
+                    <span className="text-gray-700 dark:text-gray-300 font-medium">
+                      Total Potongan:
+                    </span>
+                    <span className="font-medium text-red-600 dark:text-red-400">
+                      -
+                      {formatRupiah(
+                        formData.items.reduce((sum, item) => {
+                          const discountAmount = calculateItemDiscount(
+                            item.price,
+                            item.discount,
+                            item.discountType
+                          );
+                          return sum + discountAmount * item.quantity;
+                        }, 0) +
+                          calculateOrderLevelDiscount(
+                            formData.subtotal,
+                            formData.discount,
+                            formData.discountType
+                          )
+                      )}
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
             <div className="space-y-3">
-              <div className="flex justify-between">
-                <span className="text-gray-700 dark:text-gray-300">
-                  Total Potongan:
-                </span>
-                <span className="font-medium text-red-600 dark:text-red-400">
-                  -
-                  {formatRupiah(
-                    formData.items.reduce((sum, item) => {
-                      const discountAmount = calculateItemDiscount(
-                        item.price,
-                        item.discount,
-                        item.discountType
-                      );
-                      return sum + discountAmount * item.quantity;
-                    }, 0) +
-                      calculateOrderLevelDiscount(
-                        formData.subtotal,
-                        formData.discount,
-                        formData.discountType
-                      )
-                  )}
-                </span>
-              </div>
               {/* Sub setelah potongan */}
               <div className="flex justify-between">
                 <span className="text-gray-700 dark:text-gray-300">
@@ -1126,19 +1355,11 @@ export default function CreateInvoicePage() {
                 <span className="font-medium text-gray-900 dark:text-gray-100">
                   {formatRupiah(
                     formData.subtotal -
-                      (calculateOrderLevelDiscount(
+                      calculateOrderLevelDiscount(
                         formData.subtotal,
                         formData.discount,
                         formData.discountType
-                      ) +
-                        formData.items.reduce((sum, item) => {
-                          const discountAmount = calculateItemDiscount(
-                            item.price,
-                            item.discount,
-                            item.discountType
-                          );
-                          return sum + discountAmount * item.quantity;
-                        }, 0))
+                      )
                   )}
                 </span>
               </div>

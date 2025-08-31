@@ -92,19 +92,28 @@ export async function createOrder({
 
     // Calculate subtotal and item-level discounts
     for (const item of items) {
-      const itemSubtotal = item.quantity * item.price;
+      // Krat langsung dikali harga, bukan quantity dikali harga
+      const itemSubtotal = (item.crates || 0) * item.price;
       subtotal += itemSubtotal;
 
       // Calculate item-level discount
       if (item.discount && item.discount > 0) {
-        let itemDiscount = 0;
+        // Diskon item mengurangi harga terlebih dahulu kemudian dikali crates
+        let priceAfterDiscount = item.price;
+
         if (item.discountType === "PERCENTAGE") {
-          itemDiscount = (itemSubtotal * item.discount) / 100;
+          priceAfterDiscount = item.price - (item.price * item.discount) / 100;
         } else {
           // AMOUNT discount type (default)
-          itemDiscount = item.discount;
+          priceAfterDiscount = item.price - item.discount;
         }
-        totalItemDiscounts += itemDiscount;
+
+        // Hitung selisih dengan harga asli dikali crates
+        const originalTotal = (item.crates || 0) * item.price;
+        const discountedTotal =
+          (item.crates || 0) * Math.max(0, priceAfterDiscount);
+
+        totalItemDiscounts += originalTotal - discountedTotal;
       }
     }
 
@@ -263,12 +272,13 @@ export async function createOrder({
         continue;
       }
 
-      // Check if there's enough stock
-      if (product.currentStock < item.quantity) {
+      // Check if there's enough stock (convert crates to bottles for stock check)
+      const requiredBottles = (item.crates || 0) * product.bottlesPerCrate;
+      if (product.currentStock < requiredBottles) {
         insufficientStockProducts.push({
           productName: item.productName,
           available: product.currentStock,
-          required: item.quantity,
+          required: requiredBottles,
         });
         // Continue creating the order item but log the issue
       }
@@ -278,11 +288,11 @@ export async function createOrder({
         data: {
           orderId: order.id,
           productId: product.id,
-          quantity: item.quantity,
+          quantity: item.crates || 0, // Simpan krat ke kolom quantity
           price: item.price,
           discount: item.discount || 0,
           discountType: item.discountType || "AMOUNT",
-          totalPrice: item.quantity * item.price,
+          totalPrice: (item.crates || 0) * item.price,
         },
       });
 
@@ -293,7 +303,11 @@ export async function createOrder({
         await db.products.update({
           where: { id: product.id },
           data: {
-            currentStock: Math.max(0, product.currentStock - item.quantity),
+            currentStock: Math.max(
+              0,
+              product.currentStock -
+                (item.crates || 0) * product.bottlesPerCrate
+            ),
           },
         });
       }
@@ -637,6 +651,7 @@ export async function updateOrder({
     id?: string;
     productId: string;
     quantity: number;
+    crates?: number;
     price: number;
     discount?: number;
     discountType?: "AMOUNT" | "PERCENTAGE";
@@ -687,19 +702,28 @@ export async function updateOrder({
 
     // Calculate subtotal and item-level discounts
     for (const item of items) {
-      const itemSubtotal = item.quantity * item.price;
+      // Krat langsung dikali harga, bukan quantity dikali harga
+      const itemSubtotal = (item.crates || 0) * item.price;
       subtotal += itemSubtotal;
 
       // Calculate item-level discount
       if (item.discount && item.discount > 0) {
-        let itemDiscount = 0;
+        // Diskon item mengurangi harga terlebih dahulu kemudian dikali crates
+        let priceAfterDiscount = item.price;
+
         if (item.discountType === "PERCENTAGE") {
-          itemDiscount = (itemSubtotal * item.discount) / 100;
+          priceAfterDiscount = item.price - (item.price * item.discount) / 100;
         } else {
           // AMOUNT discount type (default)
-          itemDiscount = item.discount;
+          priceAfterDiscount = item.price - item.discount;
         }
-        totalItemDiscounts += itemDiscount;
+
+        // Hitung selisih dengan harga asli dikali crates
+        const originalTotal = (item.crates || 0) * item.price;
+        const discountedTotal =
+          (item.crates || 0) * Math.max(0, priceAfterDiscount);
+
+        totalItemDiscounts += originalTotal - discountedTotal;
       }
     }
 
@@ -779,11 +803,11 @@ export async function updateOrder({
         data: {
           orderId,
           productId: item.productId,
-          quantity: item.quantity,
+          quantity: item.crates || 0, // Simpan krat ke kolom quantity
           price: item.price,
           discount: item.discount || 0,
           discountType: item.discountType || "AMOUNT",
-          totalPrice: item.quantity * item.price,
+          totalPrice: (item.crates || 0) * item.price,
         },
       });
     }

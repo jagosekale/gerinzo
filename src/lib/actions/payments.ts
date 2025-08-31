@@ -2,7 +2,14 @@
 "use server";
 
 import db from "@/lib/db";
-import { Payments, PaymentStatus, PaidStatus } from "@prisma/client";
+import {
+  Payments,
+  PaymentStatus,
+  PaidStatus,
+  InvoiceStatus,
+  OrderStatus,
+  PurchaseOrderStatus,
+} from "@prisma/client";
 import { revalidatePath } from "next/cache";
 
 export type PaymentFormData = {
@@ -12,7 +19,6 @@ export type PaymentFormData = {
   method: string;
   notes?: string;
   proofUrl?: string;
-  status: PaidStatus;
   invoiceId: string;
   userId: string;
 };
@@ -82,15 +88,12 @@ export async function getPayments(): Promise<PaymentWithDetails[]> {
           },
         },
       },
-      orderBy: {
-        paymentDate: "desc",
-      },
     });
 
-    return payments;
+    return payments.reverse();
   } catch (error) {
     console.error("Error fetching payments:", error);
-    throw new Error("Failed to fetch payments");
+    throw new Error("Gagal mengambil data pembayaran");
   }
 }
 
@@ -132,7 +135,7 @@ export async function getPaymentById(
     return payment;
   } catch (error) {
     console.error("Error fetching payment:", error);
-    throw new Error("Failed to fetch payment");
+    throw new Error("Gagal mengambil data pembayaran");
   }
 }
 
@@ -143,9 +146,6 @@ export async function getAvailableInvoices(): Promise<InvoiceOption[]> {
       where: {
         type: {
           equals: "PRODUCT",
-        },
-        customerId: {
-          not: null,
         },
         paymentStatus: {
           in: ["UNPAID", "PARTIALLY_PAID"],
@@ -171,7 +171,7 @@ export async function getAvailableInvoices(): Promise<InvoiceOption[]> {
     return invoices;
   } catch (error) {
     console.error("Error fetching available invoices:", error);
-    throw new Error("Failed to fetch available invoices");
+    throw new Error("Gagal mengambil data invoice yang tersedia");
   }
 }
 
@@ -196,7 +196,7 @@ export async function getAvailableUsers() {
     return users;
   } catch (error) {
     console.error("Error fetching available users:", error);
-    throw new Error("Failed to fetch available users");
+    throw new Error("Gagal mengambil data pengguna yang tersedia");
   }
 }
 
@@ -204,7 +204,7 @@ export async function getAvailableUsers() {
 export async function createPayment(data: PaymentFormData) {
   try {
     const result = await db.$transaction(async tx => {
-      // Get invoice details
+      // Get invoice details with purchase order and order information
       const invoice = await tx.invoices.findUnique({
         where: { id: data.invoiceId },
         select: {
@@ -212,20 +212,42 @@ export async function createPayment(data: PaymentFormData) {
           paidAmount: true,
           remainingAmount: true,
           paymentStatus: true,
+          status: true,
+          purchaseOrderId: true,
+          purchaseOrder: {
+            select: {
+              id: true,
+              status: true,
+              orderId: true,
+              order: {
+                select: {
+                  id: true,
+                  status: true,
+                },
+              },
+            },
+          },
         },
       });
 
       if (!invoice) {
-        throw new Error("Invoice not found");
+        throw new Error("Invoice tidak ditemukan");
+      }
+
+      // Check if invoice is completed - prevent payment creation if completed
+      if (invoice.status === "COMPLETED") {
+        throw new Error(
+          "Tidak dapat membuat pembayaran - invoice sudah selesai"
+        );
       }
 
       // Validate payment amount
       if (data.amount <= 0) {
-        throw new Error("Payment amount must be greater than 0");
+        throw new Error("Jumlah pembayaran harus lebih besar dari 0");
       }
 
       if (data.amount > invoice.remainingAmount) {
-        throw new Error("Payment amount cannot exceed remaining amount");
+        throw new Error("Jumlah pembayaran tidak boleh melebihi sisa tagihan");
       }
 
       // Update invoice payment status and amounts
@@ -233,7 +255,7 @@ export async function createPayment(data: PaymentFormData) {
       const newRemainingAmount = invoice.totalAmount - newPaidAmount;
 
       let newPaymentStatus: PaymentStatus;
-      let paymentStatus = data.status; // Default to the provided status
+      let paymentStatus: PaidStatus; // Determine status based on payment amount
 
       if (newRemainingAmount <= 0) {
         newPaymentStatus = "PAID";
@@ -241,8 +263,11 @@ export async function createPayment(data: PaymentFormData) {
         paymentStatus = "CLEARED" as PaidStatus;
       } else if (newPaidAmount > 0) {
         newPaymentStatus = "PARTIALLY_PAID";
+        // Set payment status to PARTIALLY_PAID if invoice is partially paid
+        paymentStatus = "PARTIALLY_PAID" as PaidStatus;
       } else {
         newPaymentStatus = "UNPAID";
+        paymentStatus = "PARTIALLY_PAID" as PaidStatus;
       }
 
       // Create payment with potentially updated status
@@ -269,17 +294,71 @@ export async function createPayment(data: PaymentFormData) {
         },
       });
 
+      // If payment is CLEARED, update invoice status to PAID or COMPLETED
+      if (paymentStatus === "CLEARED") {
+        // Check if invoice was already DELIVERED before payment was cleared
+        const invoiceStatusToSet =
+          invoice.status === InvoiceStatus.DELIVERED
+            ? InvoiceStatus.COMPLETED
+            : InvoiceStatus.PAID;
+
+        await tx.invoices.update({
+          where: { id: data.invoiceId },
+          data: {
+            status: invoiceStatusToSet,
+          },
+        });
+
+        console.log(
+          `Invoice ${
+            data.invoiceId
+          } status updated to ${invoiceStatusToSet} (payment cleared${
+            invoice.status === InvoiceStatus.DELIVERED
+              ? " and previously delivered"
+              : ""
+          })`
+        );
+
+        // Update Order and PO status to COMPLETED when payment is CLEARED (regardless of delivery status)
+        // If there's a related order, update its status to COMPLETED
+        if (invoice.purchaseOrder?.order?.id) {
+          await tx.orders.update({
+            where: { id: invoice.purchaseOrder.order.id },
+            data: {
+              status: OrderStatus.COMPLETED,
+              completedAt: new Date(),
+            },
+          });
+          console.log(
+            `Order ${invoice.purchaseOrder.order.id} status updated to COMPLETED (payment cleared)`
+          );
+        }
+
+        // If there's a related purchase order, update its status to COMPLETED
+        if (invoice.purchaseOrderId) {
+          await tx.purchaseOrders.update({
+            where: { id: invoice.purchaseOrderId },
+            data: {
+              status: PurchaseOrderStatus.COMPLETED,
+            },
+          });
+        }
+      }
+
       return payment;
     });
 
     revalidatePath("/purchasing/pembayaran");
+    revalidatePath("/sales/orders"); // Refresh orders list to show updated status
+    revalidatePath("/sales/invoice"); // Refresh orders list to show updated status
+    revalidatePath("/purchasing/daftar-po"); // Refresh purchase orders list to show updated status
     return { success: true, data: result };
   } catch (error) {
     console.error("Error creating payment:", error);
     return {
       success: false,
       error:
-        error instanceof Error ? error.message : "Failed to create payment",
+        error instanceof Error ? error.message : "Gagal membuat pembayaran",
     };
   }
 }
@@ -298,13 +377,28 @@ export async function updatePayment(id: string, data: PaymentFormData) {
               paidAmount: true,
               remainingAmount: true,
               paymentStatus: true,
+              status: true,
+              purchaseOrderId: true,
+              purchaseOrder: {
+                select: {
+                  id: true,
+                  status: true,
+                  orderId: true,
+                  order: {
+                    select: {
+                      id: true,
+                      status: true,
+                    },
+                  },
+                },
+              },
             },
           },
         },
       });
 
       if (!existingPayment) {
-        throw new Error("Payment not found");
+        throw new Error("Pembayaran tidak ditemukan");
       }
 
       // If invoice has changed, validate the new invoice
@@ -317,18 +411,50 @@ export async function updatePayment(id: string, data: PaymentFormData) {
             paidAmount: true,
             remainingAmount: true,
             paymentStatus: true,
+            status: true,
+            purchaseOrderId: true,
+            purchaseOrder: {
+              select: {
+                id: true,
+                status: true,
+                orderId: true,
+                order: {
+                  select: {
+                    id: true,
+                    status: true,
+                  },
+                },
+              },
+            },
           },
         });
 
         if (!newInvoice) {
-          throw new Error("New invoice not found");
+          throw new Error("Invoice baru tidak ditemukan");
         }
         targetInvoice = newInvoice;
       }
 
+      // Check if invoice is completed - prevent update if completed
+      if (targetInvoice.status === "COMPLETED") {
+        throw new Error(
+          "Tidak dapat memperbarui pembayaran - invoice sudah selesai"
+        );
+      }
+
+      // Also check original invoice if invoice is being changed
+      if (
+        data.invoiceId !== existingPayment.invoiceId &&
+        existingPayment.invoice.status === "COMPLETED"
+      ) {
+        throw new Error(
+          "Tidak dapat memperbarui pembayaran - invoice asli sudah selesai"
+        );
+      }
+
       // Validate payment amount
       if (data.amount <= 0) {
-        throw new Error("Payment amount must be greater than 0");
+        throw new Error("Jumlah pembayaran harus lebih besar dari 0");
       }
 
       // Calculate available amount for payment
@@ -338,7 +464,7 @@ export async function updatePayment(id: string, data: PaymentFormData) {
       }
 
       if (data.amount > availableAmount) {
-        throw new Error("Payment amount exceeds available amount");
+        throw new Error("Jumlah pembayaran melebihi jumlah yang tersedia");
       }
 
       // Calculate the payment status based on invoice totals
@@ -352,7 +478,7 @@ export async function updatePayment(id: string, data: PaymentFormData) {
       const newRemainingAmount = targetInvoice.totalAmount - newPaidAmount;
 
       let newPaymentStatus: PaymentStatus;
-      let paymentStatus = data.status; // Default to the provided status
+      let paymentStatus: PaidStatus; // Determine status based on payment amount
 
       if (newRemainingAmount <= 0) {
         newPaymentStatus = "PAID";
@@ -360,8 +486,11 @@ export async function updatePayment(id: string, data: PaymentFormData) {
         paymentStatus = "CLEARED" as PaidStatus;
       } else if (newPaidAmount > 0) {
         newPaymentStatus = "PARTIALLY_PAID";
+        // Set payment status to PARTIALLY_PAID if invoice is partially paid
+        paymentStatus = "PARTIALLY_PAID" as PaidStatus;
       } else {
         newPaymentStatus = "UNPAID";
+        paymentStatus = "PARTIALLY_PAID" as PaidStatus;
       }
 
       // Update payment
@@ -415,18 +544,74 @@ export async function updatePayment(id: string, data: PaymentFormData) {
         },
       });
 
+      // If payment is CLEARED, update invoice status to PAID or COMPLETED
+      if (paymentStatus === "CLEARED") {
+        // Check if invoice was already DELIVERED before payment was cleared
+        const invoiceStatusToSet =
+          targetInvoice.status === InvoiceStatus.DELIVERED
+            ? InvoiceStatus.COMPLETED
+            : InvoiceStatus.PAID;
+
+        await tx.invoices.update({
+          where: { id: data.invoiceId },
+          data: {
+            status: invoiceStatusToSet,
+          },
+        });
+
+        console.log(
+          `Invoice ${
+            data.invoiceId
+          } status updated to ${invoiceStatusToSet} (payment cleared${
+            targetInvoice.status === InvoiceStatus.DELIVERED
+              ? " and previously delivered"
+              : ""
+          })`
+        );
+
+        // Update Order and PO status to COMPLETED when payment is CLEARED (regardless of delivery status)
+        // If there's a related order, update its status to COMPLETED
+        if (targetInvoice.purchaseOrder?.order?.id) {
+          await tx.orders.update({
+            where: { id: targetInvoice.purchaseOrder.order.id },
+            data: {
+              status: OrderStatus.COMPLETED,
+              completedAt: new Date(),
+            },
+          });
+          console.log(
+            `Order ${targetInvoice.purchaseOrder.order.id} status updated to COMPLETED (payment cleared)`
+          );
+        }
+
+        // If there's a related purchase order, update its status to COMPLETED
+        if (targetInvoice.purchaseOrderId) {
+          await tx.purchaseOrders.update({
+            where: { id: targetInvoice.purchaseOrderId },
+            data: {
+              status: PurchaseOrderStatus.COMPLETED,
+            },
+          });
+          console.log(
+            `Purchase Order ${targetInvoice.purchaseOrderId} status updated to COMPLETED (payment cleared)`
+          );
+        }
+      }
+
       return updatedPayment;
     });
 
     revalidatePath("/purchasing/pembayaran");
     revalidatePath(`/purchasing/pembayaran/edit/${id}`);
+    revalidatePath("/sales/orders"); // Refresh orders list to show updated status
+    revalidatePath("/purchasing/daftar-po"); // Refresh purchase orders list to show updated status
     return { success: true, data: result };
   } catch (error) {
     console.error("Error updating payment:", error);
     return {
       success: false,
       error:
-        error instanceof Error ? error.message : "Failed to update payment",
+        error instanceof Error ? error.message : "Gagal memperbarui pembayaran",
     };
   }
 }
@@ -434,62 +619,72 @@ export async function updatePayment(id: string, data: PaymentFormData) {
 // Delete payment
 export async function deletePayment(id: string) {
   try {
-    // const result = await db.$transaction(async tx => {
-    //   // Get payment details
-    //   const payment = await tx.payments.findUnique({
-    //     where: { id },
-    //     include: {
-    //       invoice: {
-    //         select: {
-    //           totalAmount: true,
-    //           paidAmount: true,
-    //           remainingAmount: true,
-    //           paymentStatus: true,
-    //         },
-    //       },
-    //     },
-    //   });
+    const result = await db.$transaction(async tx => {
+      // Get payment details
+      const payment = await tx.payments.findUnique({
+        where: { id },
+        include: {
+          invoice: {
+            select: {
+              totalAmount: true,
+              paidAmount: true,
+              remainingAmount: true,
+              paymentStatus: true,
+              status: true,
+            },
+          },
+        },
+      });
 
-    //   if (!payment) {
-    //     throw new Error("Payment not found");
-    //   }
+      if (!payment) {
+        throw new Error("Pembayaran tidak ditemukan");
+      }
 
-    //   // Delete payment
-    //   await tx.payments.delete({
-    //     where: { id },
-    //   });
+      // Check if invoice is completed - prevent deletion if completed
+      if (payment.invoice.status === "COMPLETED") {
+        throw new Error(
+          "Tidak dapat menghapus pembayaran - invoice sudah selesai"
+        );
+      }
 
-    //   // Update invoice payment status
-    //   const newPaidAmount = payment.invoice.paidAmount - payment.amount;
-    //   const newRemainingAmount = payment.invoice.totalAmount - newPaidAmount;
+      // Delete payment
+      await tx.payments.delete({
+        where: { id },
+      });
 
-    //   let newPaymentStatus: PaymentStatus;
-    //   if (newRemainingAmount <= 0) {
-    //     newPaymentStatus = "PAID";
-    //   } else if (newPaidAmount > 0) {
-    //     newPaymentStatus = "PARTIALLY_PAID";
-    //   } else {
-    //     newPaymentStatus = "UNPAID";
-    //   }
+      // Update invoice payment status
+      const newPaidAmount = payment.invoice.paidAmount - payment.amount;
+      const newRemainingAmount = payment.invoice.totalAmount - newPaidAmount;
 
-    //   await tx.invoices.update({
-    //     where: { id: payment.invoiceId },
-    //     data: {
-    //       paidAmount: newPaidAmount,
-    //       remainingAmount: newRemainingAmount,
-    //       paymentStatus: newPaymentStatus,
-    //     },
-    //   });
-    // });
+      let newPaymentStatus: PaymentStatus;
+      if (newRemainingAmount <= 0) {
+        newPaymentStatus = "PAID";
+      } else if (newPaidAmount > 0) {
+        newPaymentStatus = "PARTIALLY_PAID";
+      } else {
+        newPaymentStatus = "UNPAID";
+      }
+
+      await tx.invoices.update({
+        where: { id: payment.invoiceId },
+        data: {
+          paidAmount: newPaidAmount,
+          remainingAmount: newRemainingAmount,
+          paymentStatus: newPaymentStatus,
+        },
+      });
+
+      return payment;
+    });
 
     revalidatePath("/purchasing/pembayaran");
-    return { success: true };
+    return { success: true, data: result };
   } catch (error) {
     console.error("Error deleting payment:", error);
     return {
       success: false,
       error:
-        error instanceof Error ? error.message : "Failed to delete payment",
+        error instanceof Error ? error.message : "Gagal menghapus pembayaran",
     };
   }
 }

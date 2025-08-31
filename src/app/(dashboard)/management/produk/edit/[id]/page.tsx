@@ -15,7 +15,7 @@ import {
   deleteProduct,
   toggleProductStatus,
 } from "@/lib/actions/products";
-import { getCategories } from "@/lib/actions/categories";
+import { getActiveCategories } from "@/lib/actions/categories";
 import { useRouter, useParams } from "next/navigation";
 import { Products } from "@prisma/client";
 import StockMovementsTable from "@/components/ui/StockMovementsTable";
@@ -35,6 +35,7 @@ interface ProductFormData {
   currentStock: number;
   isActive: boolean;
   categoryId: string;
+  bottlesPerCrate: number | null;
 }
 
 interface ProductFormErrors {
@@ -47,25 +48,30 @@ interface ProductFormErrors {
   currentStock?: string;
   categoryId?: string;
   isActive?: string;
+  bottlesPerCrate?: string;
 }
 
 interface Category {
   id: string;
   name: string;
+  isActive: boolean;
 }
 
 export default function EditProductPage() {
   const router = useRouter();
   const params = useParams();
   const productId = params.id as string;
+  const data = useSharedData();
 
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingData, setIsLoadingData] = useState(true);
+  const [errorLoadingData, setErrorLoadingData] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [product, setProduct] = useState<Products | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [stockMovements, setStockMovements] = useState<any[]>([]);
+  
   const [formData, setFormData] = useState<ProductFormData>({
     code: "",
     name: "",
@@ -77,21 +83,25 @@ export default function EditProductPage() {
     currentStock: 0,
     isActive: true,
     categoryId: "",
+    bottlesPerCrate: null,
   });
-
-  const data = useSharedData();
 
   const [formErrors, setFormErrors] = useState<ProductFormErrors>({});
 
   useEffect(() => {
     const fetchData = async () => {
       try {
+        setIsLoadingData(true);
+        setErrorLoadingData(null);
+
         // Fetch categories
-        const categoriesData = await getCategories();
-        const activeCategories = categoriesData
-          .filter((cat) => cat.isActive)
-          .map((cat) => ({ id: cat.id, name: cat.name }));
-        setCategories(activeCategories);
+        const categoriesData = await getActiveCategories();
+        const mappedCategories = categoriesData.map(cat => ({
+          id: cat.id,
+          name: cat.name,
+          isActive: cat.isActive,
+        }));
+        setCategories(mappedCategories);
 
         // Fetch product data
         const productData = await getProductById(productId);
@@ -108,41 +118,43 @@ export default function EditProductPage() {
             currentStock: productData.currentStock,
             isActive: productData.isActive,
             categoryId: productData.categoryId,
+            bottlesPerCrate: productData.bottlesPerCrate,
           });
           // Fetch stock movements for this product
           const stockMovementsRes = await getStockMovements(1, 100, { productId: productData.id });
           setStockMovements(stockMovementsRes.data || []);
         } else {
-          toast.error("Produk tidak ditemukan.");
-          router.push(`/${data.module}/${data.subModule}`);
+          throw new Error("Produk tidak ditemukan");
         }
-      } catch (error) {
-        console.error("Error loading Produk:", error);
-        toast.error("Gagal memuat data Produk.");
-        router.push(`/${data.module}/${data.subModule}`);
+      } catch (error: any) {
+        console.error("Error loading product data:", error);
+        setErrorLoadingData(
+          error.message || "Gagal memuat data produk. Harap muat ulang halaman."
+        );
+        toast.error("Gagal memuat data produk.");
       } finally {
-        setIsLoading(false);
+        setIsLoadingData(false);
       }
     };
 
     fetchData();
-  }, [productId, router, data.module, data.subModule]);
+  }, [productId]);
 
   const validateForm = (): boolean => {
     const errors: ProductFormErrors = {};
 
     if (!formData.name.trim()) {
-      errors.name = "Product name is required";
+      errors.name = "Nama produk wajib diisi";
     } else if (formData.name.trim().length < 2) {
-      errors.name = "Product name must be at least 2 characters";
+      errors.name = "Nama produk minimal 2 karakter";
     }
 
     if (!formData.unit.trim()) {
-      errors.unit = "Unit is required";
+      errors.unit = "Satuan wajib diisi";
     }
 
     if (formData.price <= 0) {
-      errors.price = "Price must be greater than 0";
+      errors.price = "Harga jual harus lebih dari 0";
     }
 
     if (formData.cost < 0) {
@@ -150,19 +162,23 @@ export default function EditProductPage() {
     }
 
     if (formData.minStock < 0) {
-      errors.minStock = "Minimum stock cannot be negative";
+      errors.minStock = "Stok minimum tidak boleh negatif";
     }
 
     if (formData.currentStock < 0) {
-      errors.currentStock = "Current stock cannot be negative";
+      errors.currentStock = "Stok saat ini tidak boleh negatif";
     }
 
     if (!formData.categoryId) {
-      errors.categoryId = "Category is required";
+      errors.categoryId = "Kategori wajib dipilih";
     }
 
     if (formData.description && formData.description.length > 500) {
-      errors.description = "Description must not exceed 500 characters";
+      errors.description = "Deskripsi tidak boleh lebih dari 500 karakter";
+    }
+
+    if (formData.bottlesPerCrate !== null && formData.bottlesPerCrate <= 0) {
+      errors.bottlesPerCrate = "Jumlah botol per krat harus lebih dari 0 jika diisi";
     }
 
     setFormErrors(errors);
@@ -171,7 +187,7 @@ export default function EditProductPage() {
 
   const handleInputChange = (
     field: keyof ProductFormData,
-    value: string | boolean | number
+    value: string | boolean | number | null
   ) => {
     setFormData({ ...formData, [field]: value });
 
@@ -185,6 +201,7 @@ export default function EditProductPage() {
     e.preventDefault();
 
     if (!validateForm()) {
+      toast.warning("Harap periksa kembali data yang Anda masukkan.");
       return;
     }
 
@@ -202,74 +219,27 @@ export default function EditProductPage() {
         currentStock: formData.currentStock,
         isActive: formData.isActive,
         categoryId: formData.categoryId,
+        bottlesPerCrate: formData.bottlesPerCrate,
       });
 
       if (result.success) {
-        // Redirect to product list page
-
         toast.success("Produk berhasil diperbarui.");
         router.push(`/${data.module}/${data.subModule.toLowerCase()}`);
       } else {
-        // Handle server error
-        setFormErrors({
-          name: result.error || `Failed to update ${data.subModule}`,
-        });
+        const errorMessage = result.error || `Gagal memperbarui ${data.subModule}`;
+        toast.error(errorMessage);
       }
     } catch (error) {
       console.error(`Error updating ${data.subModule}:`, error);
-      setFormErrors({ name: "An unexpected error occurred" });
+      toast.error("Terjadi kesalahan yang tidak terduga");
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleToggleStatus = async () => {
-    if (!product) return;
-
-    try {
-      const result = await toggleProductStatus(productId);
-
-      if (result.success) {
-        setProduct({ ...product, isActive: !product.isActive });
-        setFormData({ ...formData, isActive: !product.isActive });
-      } else {
-        alert(result.error || "Failed to toggle product status");
-      }
-    } catch (error) {
-      console.error("Error toggling product status:", error);
-      alert("An unexpected error occurred");
-    }
-  };
-
-  const categoryOptions = categories.map((cat) => ({
-    value: cat.id,
-    label: cat.name,
-  }));
-
-  if (isLoading) {
-    return (
-      <div className="bg-white dark:bg-gray-950 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700">
-        <div className="p-6">
-          <div className="animate-pulse">
-            <div className="h-4 bg-gray-200 rounded w-1/4 mb-4"></div>
-            <div className="h-4 bg-gray-200 rounded w-1/2"></div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (!product) {
-    return (
-      <div className="bg-white dark:bg-gray-950 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700">
-        <div className="p-6">
-          <p className="text-red-600">Product not found.</p>
-        </div>
-      </div>
-    );
-  }
-  // --- [PERUBAHAN 3] Fungsi ini sekarang untuk Aksi Konfirmasi Hapus ---
   const handleConfirmDelete = async () => {
+    if (!product) return;
+    
     setIsDeleting(true);
 
     try {
@@ -279,21 +249,77 @@ export default function EditProductPage() {
         toast.success("Produk berhasil dihapus.");
         router.push(`/${data.module}/${data.subModule.toLowerCase()}`);
       } else {
-        toast.error(result.error || "Gagal menghapus Produk");
+        toast.error(result.error || "Gagal menghapus produk");
       }
     } catch (error) {
-      console.error("Error deleting category:", error);
+      console.error("Error deleting product:", error);
       toast.error("Terjadi kesalahan yang tidak terduga saat menghapus.");
     } finally {
       setIsDeleting(false);
-      setIsDeleteModalOpen(false); // Selalu tutup modal setelah aksi selesai
+      setIsDeleteModalOpen(false);
     }
   };
+
+  const categoryOptions = categories.map(cat => ({
+    value: cat.id,
+    label: cat.name,
+  }));
+
+  if (isLoadingData) {
+    return (
+      <div className="bg-white dark:bg-gray-950 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700">
+        <ManagementHeader
+          headerTittle={`Ubah ${data.subModule}`}
+          mainPageName={`/${data.module}/${data.subModule}`}
+          allowedRoles={data.allowedRole}
+        />
+        <div className="p-6">
+          <div className="flex items-center justify-center py-12">
+            <div className="text-gray-500 dark:text-gray-400">Memuat data produk...</div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (errorLoadingData) {
+    return (
+      <div className="bg-white dark:bg-gray-950 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700">
+        <ManagementHeader
+          headerTittle={`Ubah ${data.subModule}`}
+          mainPageName={`/${data.module}/${data.subModule}`}
+          allowedRoles={data.allowedRole}
+        />
+        <div className="p-6">
+          <div className="flex items-center justify-center py-12">
+            <div className="text-red-500 dark:text-red-400">{errorLoadingData}</div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!product) {
+    return (
+      <div className="bg-white dark:bg-gray-950 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700">
+        <ManagementHeader
+          headerTittle={`Ubah ${data.subModule}`}
+          mainPageName={`/${data.module}/${data.subModule}`}
+          allowedRoles={data.allowedRole}
+        />
+        <div className="p-6">
+          <div className="flex items-center justify-center py-12">
+            <div className="text-red-500 dark:text-red-400">Produk tidak ditemukan.</div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="bg-white dark:bg-gray-950 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700">
       <ManagementHeader
-        headerTittle={`Ubah ${data.subModule}`}
+        headerTittle={`Ubah ${data.subModule} - ${product.name}`}
         mainPageName={`/${data.module}/${data.subModule}`}
         allowedRoles={data.allowedRole}
       />
@@ -307,15 +333,16 @@ export default function EditProductPage() {
         handleDelete={() => setIsDeleteModalOpen(true)}
       >
         {/* ...existing code for form fields... */}
-        <FormField label="Kode Kategori" htmlFor="code" required>
+        <FormField label="Kode Produk" htmlFor="code" required>
           <Input
             type="text"
             name="code"
             value={formData.code}
-            readOnly // Kode digenerate otomatis, tidak bisa diubah manual
-            className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2 bg-gray-100 cursor-default dark:bg-gray-800 dark:border-gray-600 dark:text-gray-400"
+            readOnly
+            className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2 bg-gray-100 cursor-not-allowed dark:bg-gray-800 dark:border-gray-600 dark:text-gray-400"
           />
         </FormField>
+
         <FormField
           label="Nama Produk"
           htmlFor="name"
@@ -327,10 +354,11 @@ export default function EditProductPage() {
             name="name"
             placeholder="Masukkan nama produk"
             value={formData.name}
-            onChange={(e) => handleInputChange("name", e.target.value)}
+            onChange={e => handleInputChange("name", e.target.value)}
             maxLength={100}
           />
         </FormField>
+
         <FormField
           label="Deskripsi"
           htmlFor="description"
@@ -340,7 +368,7 @@ export default function EditProductPage() {
             name="description"
             value={formData.description}
             placeholder="Masukkan deskripsi produk (opsional)"
-            onChange={(e) => handleInputChange("description", e.target.value)}
+            onChange={e => handleInputChange("description", e.target.value)}
             maxLength={500}
             rows={4}
           />
@@ -348,6 +376,7 @@ export default function EditProductPage() {
             {formData.description.length}/500 karakter
           </p>
         </FormField>
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <FormField
             label="Satuan"
@@ -360,25 +389,43 @@ export default function EditProductPage() {
               name="unit"
               placeholder="contoh: pcs, kg, liter"
               value={formData.unit}
-              onChange={(e) => handleInputChange("unit", e.target.value)}
+              onChange={e => handleInputChange("unit", e.target.value)}
               maxLength={20}
             />
           </FormField>
+          
           <FormField
-            label="Kategori"
-            htmlFor="categoryId"
-            required
-            errorMessage={formErrors.categoryId}
+            label="Botol per Krat"
+            htmlFor="bottlesPerCrate"
+            errorMessage={formErrors.bottlesPerCrate}
           >
-            <Select
-              options={categoryOptions}
-              value={formData.categoryId}
-              onChange={(value) => handleInputChange("categoryId", value)}
-              placeholder="— Pilih Kategori —"
-              errorMessage={formErrors.categoryId}
+            <Input
+              type="number"
+              name="bottlesPerCrate"
+              placeholder="Jumlah botol per krat (opsional)"
+              value={formData.bottlesPerCrate?.toString() || ""}
+              onChange={e =>
+                handleInputChange("bottlesPerCrate", parseInt(e.target.value) || null)
+              }
+              min="1"
             />
           </FormField>
         </div>
+
+        <FormField
+          label="Kategori"
+          htmlFor="categoryId"
+          required
+          errorMessage={formErrors.categoryId}
+        >
+          <Select
+            options={categoryOptions}
+            value={formData.categoryId}
+            onChange={value => handleInputChange("categoryId", value)}
+            placeholder="— Pilih Kategori —"
+          />
+        </FormField>
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <FormField
             label="Harga Jual"
@@ -391,13 +438,14 @@ export default function EditProductPage() {
               type="number"
               name="price"
               value={formData.price.toString()}
-              onChange={(e) =>
+              onChange={e =>
                 handleInputChange("price", parseFloat(e.target.value) || 0)
               }
               min="0"
               step="0.01"
             />
           </FormField>
+          
           <FormField
             label="HPP (Harga Pokok Penjualan)"
             htmlFor="cost"
@@ -406,10 +454,10 @@ export default function EditProductPage() {
           >
             <Input
               format="rupiah"
-              type="text"
+              type="number"
               name="cost"
               value={formData.cost.toString()}
-              onChange={(e) =>
+              onChange={e =>
                 handleInputChange("cost", parseFloat(e.target.value) || 0)
               }
               min="0"
@@ -417,6 +465,7 @@ export default function EditProductPage() {
             />
           </FormField>
         </div>
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <FormField
             label="Stok Minimum"
@@ -429,31 +478,36 @@ export default function EditProductPage() {
               name="minStock"
               placeholder="0"
               value={formData.minStock.toString()}
-              onChange={(e) =>
+              onChange={e =>
                 handleInputChange("minStock", parseInt(e.target.value) || 0)
               }
               min="0"
             />
           </FormField>
+          
           <FormField
-            label="Stok awal (Tambahkan di modul management)"
+            label="Stok Saat Ini"
             htmlFor="currentStock"
-            required
             errorMessage={formErrors.currentStock}
           >
             <Input
               type="number"
               name="currentStock"
-              readOnly
               placeholder="0"
               value={formData.currentStock.toString()}
-              onChange={(e) =>
+              onChange={e =>
                 handleInputChange("currentStock", parseInt(e.target.value) || 0)
               }
               min="0"
+              readOnly
+              className="bg-gray-100 dark:bg-gray-800 cursor-not-allowed"
             />
+            <p className="text-xs text-gray-500 mt-1">
+              Stok dikelola melalui modul manajemen stok
+            </p>
           </FormField>
         </div>
+
         <FormField
           label="Status"
           htmlFor="isActive"
@@ -461,14 +515,14 @@ export default function EditProductPage() {
         >
           <InputCheckbox
             checked={formData.isActive}
-            onChange={(e) => handleInputChange("isActive", e.target.checked)}
+            onChange={e => handleInputChange("isActive", e.target.checked)}
             label="Aktif (produk akan tersedia untuk digunakan)"
           />
         </FormField>
       </ManagementForm>
 
       {/* Tabel Riwayat Pergerakan Stok */}
-      <StockMovementsTable data={stockMovements} />
+      <StockMovementsTable data={stockMovements} productName={formData.name} />
 
       {/* --- [PERUBAHAN 5] Render komponen modal konfirmasi --- */}
       <ConfirmationModal
@@ -479,7 +533,7 @@ export default function EditProductPage() {
         title="Konfirmasi Hapus Produk"
       >
         <p>
-          Apakah Anda yakin ingin menghapus Produk{" "}
+          Apakah Anda yakin ingin menghapus produk{" "}
           <strong>{formData.name}</strong>? Tindakan ini tidak dapat dibatalkan.
         </p>
       </ConfirmationModal>

@@ -21,12 +21,12 @@ import { seedCustomers } from "./seedCustomers";
 import { seedStores } from "./seedStores";
 import { seedTaxes } from "./seedTax";
 import { seedOrders } from "./seedOrders";
-import { seedPurchaseOrders } from "./seedPurchaseOrders";
-import { seedPurchaseOrderItems } from "./seedPurchaseOrderItems";
-import { seedInvoices } from "./seedInvoices";
-import { seedInvoiceItems } from "./seedInvoiceItems";
-import { seedDeliveryNotes } from "./seedDeliveryNotes";
-import { seedDeliveryNoteItems } from "./seedDeliveryNoteItems";
+// import { seedPurchaseOrders } from "./seedPurchaseOrders";
+// import { seedPurchaseOrderItems } from "./seedPurchaseOrderItems";
+// import { seedInvoices } from "./seedInvoices";
+// import { seedInvoiceItems } from "./seedInvoiceItems";
+// import { seedDeliveryNotes } from "./seedDeliveryNotes";
+// import { seedDeliveryNoteItems } from "./seedDeliveryNoteItems";
 import { seedPayments } from "./seedPayments";
 import { seedProductions } from "./seedProductions";
 import { seedExpenses } from "./expenses";
@@ -53,26 +53,30 @@ async function main() {
     // 2. Seed business flow data (orders -> purchase orders -> invoices)
     console.log("\n📋 Step 2: Seeding business flow data...");
     const orders = await seedOrders(prisma, customers, products, salesUser);
-    const purchaseOrders = await seedPurchaseOrders(prisma, users, orders);
-    await seedPurchaseOrderItems(prisma, products, purchaseOrders);
-    const invoices = await seedInvoices(
-      prisma,
-      users,
-      customers,
-      purchaseOrders
-    );
-    await seedInvoiceItems(prisma, products, invoices);
 
-    // 3. Seed operational data (delivery notes, payments, productions)
-    console.log("\n📋 Step 3: Seeding operational data...");
-    const deliveryNotes = await seedDeliveryNotes(
-      prisma,
-      users,
-      customers,
-      invoices
-    );
-    await seedDeliveryNoteItems(prisma, products, deliveryNotes, users);
-    await seedPayments(prisma, users, invoices);
+    // blockk=======================================
+    
+    // const purchaseOrders = await seedPurchaseOrders(prisma, users, orders);
+    // await seedPurchaseOrderItems(prisma, products, purchaseOrders);
+    // const invoices = await seedInvoices(
+    //   prisma,
+    //   users,
+    //   customers,
+    //   purchaseOrders
+    // );
+    // await seedInvoiceItems(prisma, products, invoices);
+
+    // // 3. Seed operational data (delivery notes, payments, productions)
+    // console.log("\n📋 Step 3: Seeding operational data...");
+    // const deliveryNotes = await seedDeliveryNotes(
+    //   prisma,
+    //   users,
+    //   customers,
+    //   invoices
+    // );
+    // await seedDeliveryNoteItems(prisma, products, deliveryNotes, users);
+    // await seedPayments(prisma, users, invoices);
+
     await seedProductions();
 
     // 4. Seed financial data (expenses)

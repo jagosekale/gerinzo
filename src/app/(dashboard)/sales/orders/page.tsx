@@ -10,6 +10,7 @@ import { useCurrentUser } from "@/hooks/useCurrentUser";
 import Loading from "@/components/ui/common/Loading";
 import { Button } from "@/components/ui/common";
 import { getProducts } from "@/lib/actions/products";
+import { formatRupiah } from "@/utils/formatRupiah";
 
 interface Store {
   id: string;
@@ -75,18 +76,29 @@ export default function OrdersPage() {
   // New form states for shipping, discount, and payment
   const [deliveryAddress, setDeliveryAddress] = useState("");
   const [orderDiscount, setOrderDiscount] = useState<number>(0);
-  const [orderDiscountUnit, setOrderDiscountUnit] = useState<"AMOUNT" | "PERCENTAGE">("AMOUNT");
+  const [orderDiscountUnit, setOrderDiscountUnit] = useState<
+    "AMOUNT" | "PERCENTAGE"
+  >("AMOUNT");
   const [shippingCost, setShippingCost] = useState<number>(0);
-  const [paymentType, setPaymentType] = useState<"IMMEDIATE" | "DEFERRED">("IMMEDIATE");
+  const [paymentType, setPaymentType] = useState<"IMMEDIATE" | "DEFERRED">(
+    "IMMEDIATE"
+  );
   const [paymentDeadline, setPaymentDeadline] = useState("");
 
   const [items, setItems] = useState<OrderItem[]>([
-    { productName: "", quantity: 1, price: 0, discount: 0, discountType: "AMOUNT", crates: 0 },
+    {
+      productName: "",
+      quantity: 1,
+      price: 0,
+      discount: 0,
+      discountType: "AMOUNT",
+      crates: 0,
+    },
   ]);
 
   // Helper function to get bottles per crate from product data
   const getBottlesPerCrate = (productName: string): number => {
-    const product = products.find((p) => p.name === productName);
+    const product = products.find(p => p.name === productName);
     return product?.bottlesPerCrate || 24; // default to 24 if product not found
   };
 
@@ -125,7 +137,7 @@ export default function OrdersPage() {
   useEffect(() => {
     if (useExistingStore && selectedStore) {
       const selectedStoreData = stores.find(
-        (store) => store.id === selectedStore
+        store => store.id === selectedStore
       );
       if (selectedStoreData) {
         // Auto-populate customer information based on store
@@ -180,7 +192,7 @@ export default function OrdersPage() {
       setShowStoreDropdown(false);
     } else {
       const filtered = stores.filter(
-        (store) =>
+        store =>
           store.name.toLowerCase().includes(query.toLowerCase()) ||
           store.address.toLowerCase().includes(query.toLowerCase()) ||
           (store.city && store.city.toLowerCase().includes(query.toLowerCase()))
@@ -201,7 +213,7 @@ export default function OrdersPage() {
       // Clear selected store if it's not in the filtered results
       if (
         selectedStore &&
-        !filtered.find((store) => store.id === selectedStore)
+        !filtered.find(store => store.id === selectedStore)
       ) {
         setSelectedStore("");
       }
@@ -214,7 +226,7 @@ export default function OrdersPage() {
     setShowStoreDropdown(false);
 
     // Auto-populate customer info
-    const selectedStore = stores.find((store) => store.id === storeId);
+    const selectedStore = stores.find(store => store.id === storeId);
     if (selectedStore) {
       setCustomerName(selectedStore.name);
       setCustomerPhone(selectedStore.phone || "");
@@ -227,7 +239,14 @@ export default function OrdersPage() {
   const addItem = () => {
     setItems([
       ...items,
-      { productName: "", quantity: 1, price: 0, discount: 0, crates: 0 },
+      {
+        productName: "",
+        quantity: 1,
+        price: 0,
+        discount: 0,
+        discountType: "AMOUNT",
+        crates: 0,
+      },
     ]);
   };
 
@@ -269,48 +288,57 @@ export default function OrdersPage() {
 
   const calculateSubtotal = () => {
     return items.reduce((sum, item) => {
-      return sum + (item.quantity * item.price);
+      // Hitung harga setelah diskon item terlebih dahulu
+      let priceAfterDiscount = item.price;
+
+      if (item.discount && item.discount > 0) {
+        if (item.discountType === "PERCENTAGE") {
+          priceAfterDiscount = item.price - (item.price * item.discount) / 100;
+        } else {
+          priceAfterDiscount = item.price - item.discount;
+        }
+        priceAfterDiscount = Math.max(0, priceAfterDiscount);
+      }
+
+      // Krat dikali harga setelah diskon
+      return sum + (item.crates || 0) * priceAfterDiscount;
     }, 0);
   };
 
   const calculateItemDiscounts = () => {
+    // Karena subtotal sudah mengurangi diskon item,
+    // fungsi ini hanya untuk menampilkan total diskon item saja
     return items.reduce((totalDiscount, item) => {
       if (!item.discount || item.discount <= 0) return totalDiscount;
-      
-      const itemSubtotal = item.quantity * item.price;
-      let itemDiscount = 0;
-      
+
+      let discountPerUnit = 0;
       if (item.discountType === "PERCENTAGE") {
-        itemDiscount = (itemSubtotal * item.discount) / 100;
+        discountPerUnit = (item.price * item.discount) / 100;
       } else {
-        itemDiscount = item.discount;
+        discountPerUnit = item.discount;
       }
-      
-      return totalDiscount + itemDiscount;
+
+      return totalDiscount + (item.crates || 0) * discountPerUnit;
     }, 0);
   };
 
   const calculateOrderDiscount = () => {
     if (!orderDiscount || orderDiscount <= 0) return 0;
-    
-    const subtotal = calculateSubtotal();
-    const itemDiscounts = calculateItemDiscounts();
-    const subtotalAfterItemDiscounts = subtotal - itemDiscounts;
-    
+
+    const subtotal = calculateSubtotal(); // Subtotal sudah dikurangi diskon item
+
     if (orderDiscountUnit === "PERCENTAGE") {
-      return (subtotalAfterItemDiscounts * orderDiscount) / 100;
+      return (subtotal * orderDiscount) / 100;
     } else {
       return orderDiscount;
     }
   };
 
   const calculateTotal = () => {
-    const subtotal = calculateSubtotal();
-    const itemDiscounts = calculateItemDiscounts();
+    const subtotal = calculateSubtotal(); // Subtotal sudah dikurangi diskon item
     const orderDiscountAmount = calculateOrderDiscount();
-    const totalDiscounts = itemDiscounts + orderDiscountAmount;
-    
-    return subtotal - totalDiscounts + shippingCost;
+
+    return Math.round(subtotal - orderDiscountAmount + shippingCost);
   };
 
   const handleSubmitOrder = async () => {
@@ -367,7 +395,7 @@ export default function OrdersPage() {
 
     if (
       items.some(
-        (item) => !item.productName || item.quantity <= 0 || item.price <= 0
+        item => !item.productName || item.quantity <= 0 || item.price <= 0
       )
     ) {
       toast.error("Lengkapi semua item produk dengan benar.");
@@ -379,6 +407,20 @@ export default function OrdersPage() {
 
       startTransition(async () => {
         try {
+          console.log("=== SUBMITTING ORDER CREATE ===");
+          console.log(
+            "Items being sent to createOrder:",
+            items.map(item => ({
+              productName: item.productName,
+              quantity: item.quantity,
+              crates: item.crates,
+              price: item.price,
+              discount: item.discount,
+              discountType: item.discountType,
+            }))
+          );
+          console.log("=== END CREATE DEBUG ===");
+
           const result = await createOrder({
             salesId: user.id, // Use current user ID
             storeId: useExistingStore ? selectedStore : undefined,
@@ -589,7 +631,7 @@ export default function OrdersPage() {
                           ref={storeInputRef}
                           type="text"
                           value={storeSearchQuery}
-                          onChange={(e) => handleStoreSearch(e.target.value)}
+                          onChange={e => handleStoreSearch(e.target.value)}
                           onFocus={() => {
                             if (storeSearchQuery.trim() !== "") {
                               setShowStoreDropdown(true);
@@ -630,7 +672,7 @@ export default function OrdersPage() {
                             className="bg-white/95 dark:bg-gray-800/95 backdrop-blur-xl border border-blue-200/50 dark:border-blue-700/50 rounded-xl shadow-2xl max-h-64 overflow-auto"
                           >
                             {filteredStores.length > 0 ? (
-                              filteredStores.map((store) => (
+                              filteredStores.map(store => (
                                 <button
                                   key={store.id}
                                   type="button"
@@ -682,7 +724,7 @@ export default function OrdersPage() {
                         <input
                           type="text"
                           value={storeName}
-                          onChange={(e) => setStoreName(e.target.value)}
+                          onChange={e => setStoreName(e.target.value)}
                           placeholder="Masukkan nama toko"
                           className="block w-full px-4 py-4 text-base border-0 bg-white/80 dark:bg-gray-700/80 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent rounded-xl shadow-lg transition-all duration-200 hover:shadow-xl"
                         />
@@ -694,7 +736,7 @@ export default function OrdersPage() {
                         <input
                           type="text"
                           value={storeAddress}
-                          onChange={(e) => setStoreAddress(e.target.value)}
+                          onChange={e => setStoreAddress(e.target.value)}
                           placeholder="Masukkan alamat toko lengkap"
                           className="block w-full px-4 py-4 text-base border-0 bg-white/80 dark:bg-gray-700/80 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent rounded-xl shadow-lg transition-all duration-200 hover:shadow-xl"
                         />
@@ -706,7 +748,7 @@ export default function OrdersPage() {
                         <input
                           type="text"
                           value={storeCity}
-                          onChange={(e) => setStoreCity(e.target.value)}
+                          onChange={e => setStoreCity(e.target.value)}
                           placeholder="Masukkan nama kota"
                           className="block w-full px-4 py-4 text-base border-0 bg-white/80 dark:bg-gray-700/80 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent rounded-xl shadow-lg transition-all duration-200 hover:shadow-xl"
                         />
@@ -739,7 +781,7 @@ export default function OrdersPage() {
                       <input
                         type="text"
                         value={customerName}
-                        onChange={(e) => setCustomerName(e.target.value)}
+                        onChange={e => setCustomerName(e.target.value)}
                         placeholder="Masukkan nama customer"
                         className="block w-full px-4 py-4 text-sm sm:text-base border-0 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none rounded-xl shadow-lg transition-all duration-200 bg-white/80 dark:bg-gray-700/80 focus:ring-2 focus:ring-green-500 focus:border-transparent hover:shadow-xl"
                       />
@@ -752,7 +794,7 @@ export default function OrdersPage() {
                         <input
                           type="email"
                           value={customerEmail}
-                          onChange={(e) => setCustomerEmail(e.target.value)}
+                          onChange={e => setCustomerEmail(e.target.value)}
                           placeholder="email@customer.com"
                           className="block w-full px-4 py-4 text-sm sm:text-base border-0 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none rounded-xl shadow-lg transition-all duration-200 bg-white/80 dark:bg-gray-700/80 focus:ring-2 focus:ring-green-500 focus:border-transparent hover:shadow-xl"
                         />
@@ -764,7 +806,7 @@ export default function OrdersPage() {
                         <input
                           type="tel"
                           value={customerPhone}
-                          onChange={(e) => setCustomerPhone(e.target.value)}
+                          onChange={e => setCustomerPhone(e.target.value)}
                           placeholder="Contoh: 081234567890"
                           className="block w-full px-4 py-4 text-sm sm:text-base border-0 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none rounded-xl shadow-lg transition-all duration-200 bg-white/80 dark:bg-gray-700/80 focus:ring-2 focus:ring-green-500 focus:border-transparent hover:shadow-xl"
                         />
@@ -776,7 +818,7 @@ export default function OrdersPage() {
                         <input
                           type="text"
                           value={customerCity}
-                          onChange={(e) => setCustomerCity(e.target.value)}
+                          onChange={e => setCustomerCity(e.target.value)}
                           placeholder="Kota toko akan terisi otomatis"
                           disabled={useExistingStore && !!selectedStore}
                           className={`block w-full px-4 py-4 text-sm sm:text-base border-0 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none rounded-xl shadow-lg transition-all duration-200 ${
@@ -814,7 +856,7 @@ export default function OrdersPage() {
                       </label>
                       <textarea
                         value={deliveryAddress}
-                        onChange={(e) => setDeliveryAddress(e.target.value)}
+                        onChange={e => setDeliveryAddress(e.target.value)}
                         placeholder="Masukkan alamat lengkap pengiriman"
                         rows={3}
                         className="block w-full px-4 py-4 text-sm sm:text-base border-0 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none rounded-xl shadow-lg transition-all duration-200 resize-none bg-white/80 dark:bg-gray-700/80 focus:ring-2 focus:ring-purple-500 focus:border-transparent hover:shadow-xl"
@@ -828,21 +870,20 @@ export default function OrdersPage() {
                         </label>
                         <div className="relative">
                           <input
-                            type="number"
-                            value={shippingCost}
-                            onChange={(e) =>
-                              setShippingCost(Number(e.target.value))
+                            type="text"
+                            value={
+                              shippingCost > 0 ? formatRupiah(shippingCost) : ""
                             }
-                            placeholder="0"
-                            min="0"
-                            step="1000"
-                            className="block w-full pl-12 pr-4 py-4 text-sm sm:text-base border-0 bg-white/80 dark:bg-gray-700/80 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent rounded-xl shadow-lg transition-all duration-200 hover:shadow-xl"
+                            onChange={e => {
+                              const value = e.target.value.replace(
+                                /[^0-9]/g,
+                                ""
+                              );
+                              setShippingCost(Number(value) || 0);
+                            }}
+                            placeholder="Rp 0"
+                            className="block w-full px-4 py-4 text-sm sm:text-base border-0 bg-white/80 dark:bg-gray-700/80 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent rounded-xl shadow-lg transition-all duration-200 hover:shadow-xl"
                           />
-                          <div className="absolute inset-y-0 left-0 flex items-center pl-4">
-                            <span className="text-gray-500 text-sm font-medium">
-                              Rp
-                            </span>
-                          </div>
                         </div>
                       </div>
 
@@ -897,9 +938,7 @@ export default function OrdersPage() {
                             <input
                               type="date"
                               value={paymentDeadline}
-                              onChange={(e) =>
-                                setPaymentDeadline(e.target.value)
-                              }
+                              onChange={e => setPaymentDeadline(e.target.value)}
                               min={new Date().toISOString().split("T")[0]}
                               className="block w-full px-4 py-4 text-sm sm:text-base border-0 bg-white/80 dark:bg-gray-700/80 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent rounded-xl shadow-lg transition-all duration-200 hover:shadow-xl"
                             />
@@ -915,22 +954,48 @@ export default function OrdersPage() {
                       <div className="flex gap-2">
                         <div className="relative flex-1">
                           <input
-                            type="number"
-                            value={orderDiscount}
-                            onChange={(e) =>
-                              setOrderDiscount(Number(e.target.value))
+                            type={
+                              orderDiscountUnit === "PERCENTAGE"
+                                ? "number"
+                                : "text"
                             }
+                            value={
+                              orderDiscountUnit === "PERCENTAGE"
+                                ? orderDiscount
+                                : orderDiscount > 0
+                                ? formatRupiah(orderDiscount)
+                                : ""
+                            }
+                            onChange={e => {
+                              if (orderDiscountUnit === "PERCENTAGE") {
+                                setOrderDiscount(Number(e.target.value));
+                              } else {
+                                const value = e.target.value.replace(
+                                  /[^0-9]/g,
+                                  ""
+                                );
+                                setOrderDiscount(Number(value) || 0);
+                              }
+                            }}
                             placeholder={`Masukkan diskon order ${
-                              orderDiscountUnit === "PERCENTAGE" ? "(%)" : "(Rp)"
+                              orderDiscountUnit === "PERCENTAGE"
+                                ? "(%)"
+                                : "(Rp)"
                             }`}
-                            min="0"
+                            min={
+                              orderDiscountUnit === "PERCENTAGE"
+                                ? "0"
+                                : undefined
+                            }
                             max={
                               orderDiscountUnit === "PERCENTAGE"
                                 ? "100"
                                 : undefined
                             }
                             step={
-                              orderDiscountUnit === "PERCENTAGE" ? "1" : "1000"
+                              orderDiscountUnit === "PERCENTAGE"
+                                ? "1"
+                                : undefined
                             }
                             className="block w-full pl-12 pr-28 py-4 text-sm sm:text-base border-0 bg-white/80 dark:bg-gray-700/80 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent rounded-xl shadow-lg transition-all duration-200 hover:shadow-xl"
                           />
@@ -942,7 +1007,9 @@ export default function OrdersPage() {
                         </div>
                         <select
                           value={orderDiscountUnit}
-                          onChange={(e) => setOrderDiscountUnit(e.target.value as any)}
+                          onChange={e =>
+                            setOrderDiscountUnit(e.target.value as any)
+                          }
                           className="w-32 py-4 px-3 bg-white/80 dark:bg-gray-700/80 backdrop-blur-sm text-gray-900 dark:text-white border-0 rounded-xl shadow-lg focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all duration-200 hover:shadow-xl"
                         >
                           <option value="AMOUNT">Rp</option>
@@ -988,9 +1055,9 @@ export default function OrdersPage() {
                             <div className="relative">
                               <select
                                 value={item.productName}
-                                onChange={(e) => {
+                                onChange={e => {
                                   const selectedProduct = products.find(
-                                    (p) => p.name === e.target.value
+                                    p => p.name === e.target.value
                                   );
                                   updateItem(
                                     index,
@@ -1013,11 +1080,17 @@ export default function OrdersPage() {
                                 <option value="">Pilih Produk</option>
                                 {products
                                   .filter(
-                                    (product) =>
+                                    product =>
                                       product.isActive &&
-                                      product.currentStock > 0
+                                      product.currentStock > 0 &&
+                                      // Exclude products already selected in other items
+                                      !items.some(
+                                        (otherItem, otherIndex) =>
+                                          otherIndex !== index &&
+                                          otherItem.productName === product.name
+                                      )
                                   )
-                                  .map((product) => (
+                                  .map(product => (
                                     <option
                                       key={product.id}
                                       value={product.name}
@@ -1056,7 +1129,7 @@ export default function OrdersPage() {
                               <input
                                 type="number"
                                 value={item.crates || 0}
-                                onChange={(e) =>
+                                onChange={e =>
                                   updateCrateAndQuantity(
                                     index,
                                     Number(e.target.value)
@@ -1079,7 +1152,7 @@ export default function OrdersPage() {
                               <input
                                 type="number"
                                 value={item.quantity}
-                                onChange={(e) =>
+                                onChange={e =>
                                   updateItem(index, "quantity", e.target.value)
                                 }
                                 placeholder="1"
@@ -1097,7 +1170,7 @@ export default function OrdersPage() {
                                 <input
                                   type="number"
                                   value={item.price}
-                                  onChange={(e) =>
+                                  onChange={e =>
                                     updateItem(index, "price", e.target.value)
                                   }
                                   placeholder="0"
@@ -1121,17 +1194,51 @@ export default function OrdersPage() {
                               <div className="flex gap-1">
                                 <div className="relative flex-1">
                                   <input
-                                    type="number"
-                                    value={item.discount || 0}
-                                    onChange={(e) =>
-                                      updateItem(index, "discount", e.target.value)
+                                    type={
+                                      item.discountType === "PERCENTAGE"
+                                        ? "number"
+                                        : "text"
                                     }
-                                    placeholder="0"
-                                    min="0"
+                                    value={
+                                      item.discountType === "PERCENTAGE"
+                                        ? item.discount || 0
+                                        : item.discount && item.discount > 0
+                                        ? formatRupiah(item.discount)
+                                        : ""
+                                    }
+                                    onChange={e => {
+                                      if (item.discountType === "PERCENTAGE") {
+                                        updateItem(
+                                          index,
+                                          "discount",
+                                          e.target.value
+                                        );
+                                      } else {
+                                        const value = e.target.value.replace(
+                                          /[^0-9]/g,
+                                          ""
+                                        );
+                                        updateItem(
+                                          index,
+                                          "discount",
+                                          Number(value) || 0
+                                        );
+                                      }
+                                    }}
+                                    placeholder={
+                                      item.discountType === "PERCENTAGE"
+                                        ? "0"
+                                        : "Rp 0"
+                                    }
+                                    min={
+                                      item.discountType === "PERCENTAGE"
+                                        ? "0"
+                                        : undefined
+                                    }
                                     step={
                                       item.discountType === "PERCENTAGE"
                                         ? "0.1"
-                                        : "100"
+                                        : undefined
                                     }
                                     max={
                                       item.discountType === "PERCENTAGE"
@@ -1143,7 +1250,7 @@ export default function OrdersPage() {
                                 </div>
                                 <select
                                   value={item.discountType || "AMOUNT"}
-                                  onChange={(e) =>
+                                  onChange={e =>
                                     updateItem(
                                       index,
                                       "discountType",
@@ -1165,18 +1272,29 @@ export default function OrdersPage() {
                               <div className="px-3 py-3 text-sm font-bold bg-gradient-to-r from-green-100 to-emerald-100 dark:from-green-900/30 dark:to-emerald-900/30 text-green-800 dark:text-green-200 rounded-lg text-center">
                                 Rp{" "}
                                 {(() => {
-                                  const itemSubtotal = item.quantity * item.price;
-                                  let itemDiscount = 0;
+                                  // Krat dikali harga terlebih dahulu
+                                  const itemSubtotal =
+                                    (item.crates || 0) * item.price;
+                                  let priceAfterDiscount = item.price;
 
                                   if (item.discount && item.discount > 0) {
                                     if (item.discountType === "PERCENTAGE") {
-                                      itemDiscount = (itemSubtotal * item.discount) / 100;
+                                      priceAfterDiscount =
+                                        item.price -
+                                        (item.price * item.discount) / 100;
                                     } else {
-                                      itemDiscount = item.discount;
+                                      priceAfterDiscount =
+                                        item.price - item.discount;
                                     }
                                   }
 
-                                  return (itemSubtotal - itemDiscount).toLocaleString("id-ID");
+                                  // Total = crates * harga setelah diskon
+                                  const finalTotal =
+                                    (item.crates || 0) *
+                                    Math.max(0, priceAfterDiscount);
+                                  return Math.round(finalTotal).toLocaleString(
+                                    "id-ID"
+                                  );
                                 })()}
                               </div>
                             </div>
@@ -1224,17 +1342,23 @@ export default function OrdersPage() {
                               Diskon Item:
                             </span>
                             <span className="font-bold text-red-600">
-                              -Rp {calculateItemDiscounts().toLocaleString("id-ID")}
+                              -Rp{" "}
+                              {calculateItemDiscounts().toLocaleString("id-ID")}
                             </span>
                           </div>
                         )}
                         {calculateOrderDiscount() > 0 && (
                           <div className="flex justify-between items-center text-sm">
                             <span className="text-gray-600 dark:text-gray-300 font-medium">
-                              Diskon Order {orderDiscountUnit === "PERCENTAGE" ? `(${orderDiscount}%)` : ""}:
+                              Diskon Order{" "}
+                              {orderDiscountUnit === "PERCENTAGE"
+                                ? `(${orderDiscount}%)`
+                                : ""}
+                              :
                             </span>
                             <span className="font-bold text-red-600">
-                              -Rp {calculateOrderDiscount().toLocaleString("id-ID")}
+                              -Rp{" "}
+                              {calculateOrderDiscount().toLocaleString("id-ID")}
                             </span>
                           </div>
                         )}
@@ -1279,7 +1403,7 @@ export default function OrdersPage() {
                   </label>
                   <textarea
                     value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
+                    onChange={e => setNotes(e.target.value)}
                     rows={3}
                     className="block w-full border-0 bg-white/80 dark:bg-gray-700/80 backdrop-blur-sm text-gray-900 dark:text-white rounded-xl px-4 py-4 text-sm placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-slate-500 focus:border-transparent shadow-lg transition-all duration-200 hover:shadow-xl resize-none"
                     placeholder="Catatan tambahan untuk order ini (opsional)..."

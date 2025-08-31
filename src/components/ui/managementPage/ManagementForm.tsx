@@ -2,7 +2,7 @@
 import React from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui";
-import { FaArrowLeft, FaSave, FaTrash } from "react-icons/fa";
+import { FaArrowLeft, FaSave, FaTrash, FaPrint } from "react-icons/fa";
 
 interface ManagementFormProps {
   children: React.ReactNode;
@@ -13,6 +13,9 @@ interface ManagementFormProps {
   // --- [PERBAIKAN] Ubah tipe data di sini ---
   handleDelete?: () => void;
   hideDeleteButton?: boolean;
+  handlePrint?: () => void;
+  hidePrintButton?: boolean;
+  disableSubmit?: boolean;
 }
 
 export default function ManagementForm({
@@ -23,6 +26,9 @@ export default function ManagementForm({
   handleFormSubmit,
   handleDelete,
   hideDeleteButton = true,
+  handlePrint,
+  hidePrintButton = true,
+  disableSubmit = false,
 }: ManagementFormProps) {
   const router = useRouter();
   const subModule = subModuleName.split(" ");
@@ -48,7 +54,18 @@ export default function ManagementForm({
             </Button>
 
             <div className="flex gap-4 ml-auto">
-              {/* Kontainer untuk Hapus dan Simpan, didorong ke kanan */}
+              {/* Kontainer untuk Print, Hapus dan Simpan, didorong ke kanan */}
+              {!hidePrintButton && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full max-w-[100px] flex items-center justify-center gap-2"
+                  onClick={handlePrint}
+                  disabled={isSubmitting}
+                >
+                  <FaPrint /> Print
+                </Button>
+              )}
               {!hideDeleteButton && (
                 <Button
                   type="button"
@@ -64,7 +81,7 @@ export default function ManagementForm({
               <Button
                 type="submit"
                 className="w-full max-w-[100px] flex items-center justify-center gap-2"
-                disabled={isSubmitting}
+                disabled={isSubmitting || disableSubmit}
               >
                 <FaSave /> Simpan
               </Button>

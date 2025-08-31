@@ -19,6 +19,11 @@ import { useSharedData } from "@/contexts/StaticData";
 import { toast } from "sonner";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { formatRupiah } from "@/utils/formatRupiah";
+import {
+  generateDeliveryNotePdf,
+  type DeliveryNoteData,
+  type DeliveryNoteItem,
+} from "@/utils/generateDeliveryNotePdf";
 
 interface DeliveryNoteFormData {
   code: string;
@@ -80,7 +85,7 @@ export default function CreateDeliveryNotePage() {
           code: newDeliveryNumber,
         }));
       } catch (error) {
-        console.error("Error fetching data:", error);
+        console.error("Kesalahan mengambil data:", error);
         setErrorLoadingData("Gagal memuat data. Silakan coba lagi.");
         toast.error("Gagal memuat data");
       } finally {
@@ -173,8 +178,117 @@ export default function CreateDeliveryNotePage() {
         toast.error(result.error || "Gagal membuat surat jalan");
       }
     } catch (error) {
-      console.error("Error creating delivery note:", error);
+      console.error("Kesalahan membuat surat jalan:", error);
       toast.error("Terjadi kesalahan saat membuat surat jalan");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  /**
+   * CREATE PAGE PRINT LOGIC:
+   * Since data doesn't exist in database yet, we need to:
+   * 1. Validate form data
+   * 2. Save data to database first (createDeliveryNote)
+   * 3. Generate PDF from the saved data
+   * 4. Redirect to list page
+   */
+  // Create Page: Save data first, then generate PDF
+  const handlePrintPdf = async () => {
+    if (!selectedInvoice) {
+      toast.error("Pilih invoice terlebih dahulu");
+      return;
+    }
+
+    if (!validateForm()) {
+      toast.error("Harap lengkapi semua field yang wajib diisi");
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      // STEP 1: Save the delivery note data to database first
+      const submitData = {
+        code: formData.code,
+        deliveryDate: new Date(formData.deliveryDate),
+        driverName: formData.driverName,
+        vehicleNumber: formData.vehicleNumber,
+        notes: formData.notes || undefined,
+        invoiceId: formData.invoiceId,
+        warehouseUserId: formData.warehouseUserId,
+      };
+
+      const result = await createDeliveryNote(submitData);
+
+      if (result.success) {
+        // STEP 2: After successful save, generate PDF from saved data
+        const items: DeliveryNoteItem[] =
+          selectedInvoice.invoiceItems?.map(item => ({
+            productName: item.products.name,
+            quantity: item.quantity,
+            price: item.price,
+            discount: item.discount,
+            discountType: item.discountType as "FIXED" | "PERCENTAGE",
+            totalPrice: item.totalPrice,
+          })) || [];
+
+        const pdfData: DeliveryNoteData = {
+          // Company Information
+          companyName: "CV HM JAYA BERKAH",
+          companyAddress:
+            "Jl. Raya Dumajah Timur, Kec. Tanah Merah, Kab. Bangkalan, Jawa Timur",
+          companyPhone: "087753833139",
+
+          // Delivery Note Information
+          deliveryNoteNo: formData.code,
+          deliveryDate: new Date(formData.deliveryDate).toLocaleDateString(
+            "id-ID"
+          ),
+          invoiceNo: selectedInvoice.code,
+          invoiceDate: new Date(selectedInvoice.invoiceDate).toLocaleDateString(
+            "id-ID"
+          ),
+
+          // Customer Information
+          customerName: selectedInvoice.customer.name,
+          customerAddress: selectedInvoice.customer.address || "",
+
+          // Delivery Information
+          driverName: formData.driverName,
+          vehicleNumber: formData.vehicleNumber,
+          notes: formData.notes,
+
+          // Items
+          items: items,
+
+          // Totals
+          subtotal: selectedInvoice.subtotal,
+          discount: selectedInvoice.discount,
+          tax: selectedInvoice.tax,
+          taxPercentage: selectedInvoice.taxPercentage,
+          totalAmount: selectedInvoice.totalAmount,
+
+          // Additional Info
+          warehouseStaff: user?.name || "",
+          createdBy: user?.name || "",
+        };
+
+        generateDeliveryNotePdf(pdfData);
+        toast.success(
+          "Surat jalan berhasil disimpan ke database dan PDF berhasil di-generate"
+        );
+        router.push(`/sales/surat-jalan`);
+      } else {
+        toast.error(result.error || "Gagal menyimpan surat jalan ke database");
+      }
+    } catch (error) {
+      console.error(
+        "Kesalahan menyimpan surat jalan dan menghasilkan PDF:",
+        error
+      );
+      toast.error(
+        "Terjadi kesalahan saat menyimpan surat jalan dan generate PDF"
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -193,8 +307,8 @@ export default function CreateDeliveryNotePage() {
             <div className="text-gray-500">Memuat data...</div>
           </div>
           <div className="text-xs text-gray-500 text-center mt-2">
-            Hanya invoice dengan fitur surat jalan (useDeliveryNote) yang
-            diaktifkan akan ditampilkan.
+            Hanya invoice dengan fitur surat jalan yang diaktifkan akan
+            ditampilkan.
           </div>
         </div>
       </div>
@@ -230,33 +344,41 @@ export default function CreateDeliveryNotePage() {
         moduleName="sales"
         isSubmitting={isSubmitting}
         handleFormSubmit={handleSubmit}
+        handlePrint={handlePrintPdf}
+        hidePrintButton={!selectedInvoice} // CREATE PAGE: Show print button only when invoice is selected
       >
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <FormField label="Nomor Surat Jalan" errorMessage={formErrors.code}>
-            <Input
-              name="code"
-              type="text"
-              value={formData.code}
-              readOnly
-              className="mt-1 block w-full bg-gray-100 cursor-default dark:bg-gray-800"
-            />
-          </FormField>
+        {/* Informasi Form Section */}
+        <div className="mb-6 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg">
+          <h3 className="font-medium mb-4 text-gray-700 dark:text-gray-300">
+            Informasi Surat Jalan
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <FormField label="Nomor Surat Jalan" errorMessage={formErrors.code}>
+              <Input
+                name="code"
+                type="text"
+                value={formData.code}
+                readOnly
+                className="mt-1 block w-full bg-gray-100 cursor-default dark:bg-gray-800"
+              />
+            </FormField>
 
-          <FormField
-            label="Tanggal Pengiriman"
-            errorMessage={formErrors.deliveryDate}
-          >
-            <InputDate
-              value={new Date(formData.deliveryDate)}
-              onChange={value =>
-                value &&
-                handleInputChange(
-                  "deliveryDate",
-                  value.toISOString().split("T")[0]
-                )
-              }
-            />
-          </FormField>
+            <FormField
+              label="Tanggal Pengiriman"
+              errorMessage={formErrors.deliveryDate}
+            >
+              <InputDate
+                value={new Date(formData.deliveryDate)}
+                onChange={value =>
+                  value &&
+                  handleInputChange(
+                    "deliveryDate",
+                    value.toISOString().split("T")[0]
+                  )
+                }
+              />
+            </FormField>
+          </div>
         </div>
 
         <FormField label="Pilih Invoice" errorMessage={formErrors.invoiceId}>
@@ -283,43 +405,73 @@ export default function CreateDeliveryNotePage() {
             <div className="bg-yellow-50 border border-yellow-100 rounded p-3 text-yellow-700 text-sm">
               Tidak ada invoice yang tersedia untuk dibuat surat jalan.
               <br />
-              Pastikan invoice telah ditandai dengan "useDeliveryNote = true"
+              Pastikan invoice telah dicentang dengan "Menggunakan surat jalan"
               saat pembuatan.
             </div>
           )}
         </FormField>
 
         {selectedInvoice && (
-          <div className="mt-6 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg">
-            <h3 className="font-medium mb-2 text-gray-700 dark:text-gray-300">
-              Informasi Invoice
-            </h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+          <div className="mt-6 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg dark:text-gray-300">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               <div>
-                <p>
-                  <strong>Kode:</strong> {selectedInvoice.code}
-                </p>
-                <p>
-                  <strong>Tanggal:</strong>{" "}
-                  {new Date(selectedInvoice.invoiceDate).toLocaleDateString(
-                    "id-ID"
-                  )}
-                </p>
+                <h3 className="font-medium mb-2 text-gray-700 dark:text-gray-300">
+                  Informasi Invoice
+                </h3>
+                <div className="space-y-1 text-sm">
+                  <p>
+                    <strong>Kode:</strong> {selectedInvoice.code}
+                  </p>
+                  <p>
+                    <strong>Tanggal:</strong>{" "}
+                    {new Date(selectedInvoice.invoiceDate).toLocaleDateString(
+                      "id-ID"
+                    )}
+                  </p>
+                  <p>
+                    <strong>Customer:</strong> {selectedInvoice.customer.name}
+                  </p>
+                </div>
               </div>
               <div>
-                <p>
-                  <strong>Customer:</strong> {selectedInvoice.customer.name}
-                </p>
+                <h3 className="font-medium mb-2 text-gray-700 dark:text-gray-300">
+                  Detail Invoice
+                </h3>
+                <div className="space-y-1 text-sm">
+                  <p>
+                    <strong>Subtotal:</strong>{" "}
+                    {formatRupiah(selectedInvoice.subtotal)}
+                  </p>
+                  <p>
+                    <strong>Potongan:</strong>{" "}
+                    {formatRupiah(selectedInvoice.discount)}
+                    {selectedInvoice.discountType === "PERCENTAGE" && " (%)"}
+                  </p>
+                  <p>
+                    <strong>Biaya Pengiriman:</strong>{" "}
+                    {formatRupiah(selectedInvoice.shippingCost || 0)}
+                  </p>
+                  <p>
+                    <strong>Pajak ({selectedInvoice.taxPercentage}%):</strong>{" "}
+                    {formatRupiah(selectedInvoice.tax)}
+                  </p>
+                  <p>
+                    <strong>Total:</strong>{" "}
+                    {formatRupiah(selectedInvoice.totalAmount)}
+                  </p>
+                </div>
               </div>
             </div>
 
             {/* Item Invoice */}
             {selectedInvoice.invoiceItems &&
               selectedInvoice.invoiceItems.length > 0 && (
-                <div className="mt-4">
-                  <h3 className="font-medium mb-2 text-gray-700 dark:text-gray-300">
-                    Item Invoice
-                  </h3>
+                <div className="mt-6">
+                  <div className="flex justify-between items-center mb-4">
+                    <h3 className="text-lg font-medium text-gray-900 dark:text-gray-300">
+                      Item Invoice
+                    </h3>
+                  </div>
                   <div className="overflow-x-auto shadow-sm">
                     <div className="min-w-[800px]">
                       <table className="w-full table-fixed border-collapse bg-white dark:bg-gray-900">
@@ -390,58 +542,12 @@ export default function CreateDeliveryNotePage() {
                       </table>
                     </div>
                   </div>
-
-                  {/* Financial Summary */}
-                  <div className="mt-4 bg-gray-50 dark:bg-gray-800 p-4 rounded-lg">
-                    <h4 className="font-medium mb-3 text-gray-800 dark:text-gray-200">
-                      Ringkasan Keuangan
-                    </h4>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="space-y-2">
-                        <div className="flex justify-between">
-                          <span className="text-gray-600 dark:text-gray-400">
-                            Subtotal:
-                          </span>
-                          <span className="font-medium">
-                            {formatRupiah(selectedInvoice.subtotal)}
-                          </span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-gray-600 dark:text-gray-400">
-                            Potongan:
-                          </span>
-                          <span className="font-medium text-red-600">
-                            {formatRupiah(selectedInvoice.discount)}
-                            {selectedInvoice.discountType === "PERCENTAGE" &&
-                              " (%)"}
-                          </span>
-                        </div>
-                      </div>
-                      <div className="space-y-2">
-                        <div className="flex justify-between">
-                          <span className="text-gray-600 dark:text-gray-400">
-                            Pajak ({selectedInvoice.taxPercentage}%):
-                          </span>
-                          <span className="font-medium">
-                            {formatRupiah(selectedInvoice.tax)}
-                          </span>
-                        </div>
-                        <div className="flex justify-between border-t pt-2 border-gray-300 dark:border-gray-600">
-                          <span className="font-semibold text-gray-800 dark:text-gray-200">
-                            Total Amount:
-                          </span>
-                          <span className="font-semibold text-lg text-blue-600 dark:text-blue-400">
-                            {formatRupiah(selectedInvoice.totalAmount)}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
                 </div>
               )}
           </div>
         )}
 
+        {/* Input Form Section */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <FormField
             label="Nama Driver"

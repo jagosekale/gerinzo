@@ -9,6 +9,7 @@ import {
   InvoiceType,
   PurchaseOrderStatus,
   DiscountValueType,
+  StockMovementType,
 } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 
@@ -63,6 +64,28 @@ export type InvoiceWithDetails = Invoices & {
     id: string;
     name: string;
   } | null;
+  deliveries?: {
+    id: string;
+    code: string;
+    status: string;
+    returnReason: string | null;
+    completedAt: Date | null;
+    deliveryDate: Date;
+    notes: string | null;
+    helper: {
+      name: string;
+    };
+  }[];
+  payments?: {
+    id: string;
+    paymentCode: string;
+    amount: number;
+    paymentDate: Date;
+    method: string;
+    reference: string | null;
+    status: string;
+    notes: string | null;
+  }[];
   invoiceItems: (InvoiceItems & {
     products: {
       id: string;
@@ -167,6 +190,40 @@ export async function getInvoiceById(
             name: true,
           },
         },
+        deliveries: {
+          select: {
+            id: true,
+            code: true,
+            status: true,
+            returnReason: true,
+            completedAt: true,
+            deliveryDate: true,
+            notes: true,
+            helper: {
+              select: {
+                name: true,
+              },
+            },
+          },
+          orderBy: {
+            createdAt: "desc",
+          },
+        },
+        payments: {
+          select: {
+            id: true,
+            paymentCode: true,
+            amount: true,
+            paymentDate: true,
+            method: true,
+            reference: true,
+            status: true,
+            notes: true,
+          },
+          orderBy: {
+            createdAt: "desc",
+          },
+        },
         invoiceItems: {
           include: {
             products: {
@@ -225,7 +282,7 @@ export async function getAvailablePurchaseOrders() {
           is: null, // Mencari PO yang tidak memiliki invoice
         },
         // PO status should be PROCESSING
-        status: PurchaseOrderStatus.PROCESSING,
+        status: PurchaseOrderStatus.PENDING,
         // Stock confirmation field removed - stock validation now done at PO creation
       },
       include: {
@@ -265,6 +322,69 @@ export async function getAvailablePurchaseOrders() {
     return purchaseOrders;
   } catch (error) {
     console.error("Error getting available purchase orders:", error);
+    throw new Error("Failed to fetch purchase orders");
+  }
+}
+
+// Get available purchase orders for editing (includes currently used PO)
+export async function getAvailablePurchaseOrdersForEdit(
+  currentInvoiceId?: string
+) {
+  try {
+    const purchaseOrders = await db.purchaseOrders.findMany({
+      where: {
+        OR: [
+          // PO should not already have an invoice
+          {
+            invoices: {
+              is: null,
+            },
+          },
+          // OR PO is used by current invoice being edited
+          ...(currentInvoiceId
+            ? [
+                {
+                  invoices: {
+                    id: currentInvoiceId,
+                  },
+                },
+              ]
+            : []),
+        ],
+        // PO status should be PROCESSING
+        status: PurchaseOrderStatus.PROCESSING,
+      },
+      include: {
+        items: {
+          include: {
+            product: {
+              select: {
+                id: true,
+                name: true,
+                unit: true,
+                price: true,
+              },
+            },
+          },
+        },
+        order: {
+          include: {
+            customer: {
+              select: {
+                name: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: {
+        createdAt: "desc",
+      },
+    });
+
+    return purchaseOrders;
+  } catch (error) {
+    console.error("Error getting available purchase orders for edit:", error);
     throw new Error("Failed to fetch purchase orders");
   }
 }
@@ -322,9 +442,295 @@ export async function getAvailableUsers() {
   }
 }
 
+// Get product stock information
+export async function getProductStock(productId: string) {
+  try {
+    const product = await db.products.findUnique({
+      where: { id: productId },
+      select: {
+        id: true,
+        name: true,
+        code: true,
+        currentStock: true,
+        minStock: true,
+        unit: true,
+      },
+    });
+
+    if (!product) {
+      throw new Error("Product not found");
+    }
+
+    return {
+      success: true,
+      data: {
+        ...product,
+        isLowStock: product.currentStock <= product.minStock,
+        stockStatus:
+          product.currentStock <= product.minStock
+            ? "low"
+            : product.currentStock <= product.minStock * 2
+            ? "medium"
+            : "high",
+      },
+    };
+  } catch (error) {
+    console.error("Error getting product stock:", error);
+    throw new Error("Failed to get product stock");
+  }
+}
+
+// Helper function to validate stock availability
+export async function validateStockAvailability(items: InvoiceItemFormData[]) {
+  const stockValidation = await Promise.all(
+    items.map(async item => {
+      const product = await db.products.findUnique({
+        where: { id: item.productId },
+        select: { id: true, name: true, currentStock: true, code: true },
+      });
+
+      if (!product) {
+        return {
+          productId: item.productId,
+          valid: false,
+          error: `Product not found`,
+        };
+      }
+
+      if (product.currentStock < item.quantity) {
+        return {
+          productId: item.productId,
+          productName: product.name,
+          productCode: product.code,
+          valid: false,
+          error: `Insufficient stock. Available: ${product.currentStock}, Required: ${item.quantity}`,
+          currentStock: product.currentStock,
+          requiredQuantity: item.quantity,
+        };
+      }
+
+      return {
+        productId: item.productId,
+        productName: product.name,
+        productCode: product.code,
+        valid: true,
+        currentStock: product.currentStock,
+        requiredQuantity: item.quantity,
+      };
+    })
+  );
+
+  const invalidItems = stockValidation.filter(item => !item.valid);
+
+  return {
+    isValid: invalidItems.length === 0,
+    invalidItems,
+    validationResults: stockValidation,
+  };
+}
+
+// Helper function to create stock movements for invoice items
+async function createStockMovements(
+  tx: any,
+  invoiceId: string,
+  items: InvoiceItemFormData[],
+  userId: string
+) {
+  const stockMovements = [];
+
+  for (const item of items) {
+    // Get current product stock
+    const product = await tx.products.findUnique({
+      where: { id: item.productId },
+      select: { currentStock: true },
+    });
+
+    if (!product) {
+      throw new Error(`Product ${item.productId} not found`);
+    }
+
+    const previousStock = product.currentStock;
+    const newStock = previousStock - item.quantity;
+
+    // Create stock movement record
+    const stockMovement = await tx.stockMovements.create({
+      data: {
+        type: StockMovementType.SALES_OUT,
+        quantity: item.quantity,
+        previousStock: previousStock,
+        newStock: newStock,
+        reference: `Invoice: ${invoiceId}`,
+        notes: `Pengurangan stok untuk pembuatan invoice`,
+        productId: item.productId,
+        userId: userId,
+      },
+    });
+
+    stockMovements.push(stockMovement);
+
+    // Update product stock
+    await tx.products.update({
+      where: { id: item.productId },
+      data: { currentStock: newStock },
+    });
+  }
+
+  return stockMovements;
+}
+
+// Helper function to reverse stock movements when deleting invoice
+async function reverseStockMovements(
+  tx: any,
+  invoiceId: string,
+  userId: string
+) {
+  // Find all stock movements related to this invoice
+  const invoiceStockMovements = await tx.stockMovements.findMany({
+    where: {
+      reference: `Invoice: ${invoiceId}`,
+      type: StockMovementType.SALES_OUT,
+    },
+    include: {
+      products: {
+        select: {
+          id: true,
+          currentStock: true,
+        },
+      },
+    },
+  });
+
+  const reversalMovements = [];
+
+  for (const movement of invoiceStockMovements) {
+    const product = movement.products;
+    const previousStock = product.currentStock;
+    const newStock = previousStock + movement.quantity; // Add back the quantity
+
+    // Create reversal stock movement
+    const reversalMovement = await tx.stockMovements.create({
+      data: {
+        type: StockMovementType.ADJUSTMENT_IN,
+        quantity: movement.quantity,
+        previousStock: previousStock,
+        newStock: newStock,
+        reference: `Invoice Deletion Reversal: ${invoiceId}`,
+        notes: `Stock restoration due to invoice deletion`,
+        productId: product.id,
+        userId: userId,
+      },
+    });
+
+    reversalMovements.push(reversalMovement);
+
+    // Update product stock
+    await tx.products.update({
+      where: { id: product.id },
+      data: { currentStock: newStock },
+    });
+  }
+
+  // Delete original stock movements
+  await tx.stockMovements.deleteMany({
+    where: {
+      reference: `Invoice: ${invoiceId}`,
+      type: StockMovementType.SALES_OUT,
+    },
+  });
+
+  return reversalMovements;
+}
+
+// Helper function to restore stock for invoice cancellation (without deleting original movements)
+async function restoreStockForCancellation(
+  tx: any,
+  invoiceId: string,
+  userId: string
+) {
+  // Find all stock movements related to this invoice
+  const invoiceStockMovements = await tx.stockMovements.findMany({
+    where: {
+      reference: `Invoice: ${invoiceId}`,
+      type: StockMovementType.SALES_OUT,
+    },
+    include: {
+      products: {
+        select: {
+          id: true,
+          currentStock: true,
+        },
+      },
+    },
+  });
+
+  const restorationMovements = [];
+
+  for (const movement of invoiceStockMovements) {
+    const product = movement.products;
+    const previousStock = product.currentStock;
+    const newStock = previousStock + movement.quantity; // Add back the quantity
+
+    // Create new stock movement for cancellation (don't delete original)
+    const restorationMovement = await tx.stockMovements.create({
+      data: {
+        type: StockMovementType.ADJUSTMENT_IN,
+        quantity: movement.quantity,
+        previousStock: previousStock,
+        newStock: newStock,
+        reference: `Pembatalan Invoice: ${invoiceId}`,
+        notes: `Pemulihan stok karena pembatalan invoice`,
+        productId: product.id,
+        userId: userId,
+      },
+    });
+
+    restorationMovements.push(restorationMovement);
+
+    // Update product stock
+    await tx.products.update({
+      where: { id: product.id },
+      data: { currentStock: newStock },
+    });
+  }
+
+  return restorationMovements;
+}
+
+// Helper function to update stock movements when invoice is updated
+async function updateStockMovements(
+  tx: any,
+  invoiceId: string,
+  oldItems: any[],
+  newItems: InvoiceItemFormData[],
+  userId: string
+) {
+  // First, reverse the old stock movements
+  await reverseStockMovements(tx, invoiceId, userId);
+
+  // Then create new stock movements with updated items
+  const newStockMovements = await createStockMovements(
+    tx,
+    invoiceId,
+    newItems,
+    userId
+  );
+
+  return newStockMovements;
+}
+
 // Create new invoice
 export async function createInvoice(data: InvoiceFormData) {
   try {
+    // First, validate stock availability
+    const stockValidation = await validateStockAvailability(data.items);
+
+    if (!stockValidation.isValid) {
+      const errorMessages = stockValidation.invalidItems
+        .map(item => item.error)
+        .join(", ");
+      throw new Error(`Stock validation failed: ${errorMessages}`);
+    }
+
     const remainingAmount = data.totalAmount - 0; // paidAmount starts at 0
 
     const result = await db.$transaction(async tx => {
@@ -333,7 +739,7 @@ export async function createInvoice(data: InvoiceFormData) {
         data: {
           code: data.code,
           invoiceDate: data.invoiceDate,
-          dueDate: data.dueDate || new Date(),
+          dueDate: data.dueDate,
           status: data.status,
           type: data.type,
           subtotal: data.subtotal,
@@ -370,10 +776,32 @@ export async function createInvoice(data: InvoiceFormData) {
         )
       );
 
-      return { invoice, invoiceItems };
+      // Create stock movements and update product stocks
+      const stockMovements = await createStockMovements(
+        tx,
+        invoice.id,
+        data.items,
+        data.createdBy
+      );
+
+      // Update Purchase Order status to PROCESSING if PO is selected
+      if (data.purchaseOrderId) {
+        await tx.purchaseOrders.update({
+          where: { id: data.purchaseOrderId },
+          data: {
+            status: PurchaseOrderStatus.PROCESSING,
+          },
+        });
+        console.log(
+          `[CREATE INVOICE] Purchase Order ${data.purchaseOrderId} status updated to PROCESSING (invoice created)`
+        );
+      }
+
+      return { invoice, invoiceItems, stockMovements };
     });
 
     revalidatePath("/sales/invoice");
+    revalidatePath("/purchasing/daftar-po"); // Refresh Purchase Orders list to show updated status
     return { success: true, data: result };
   } catch (error) {
     console.error("Error creating invoice:", error);
@@ -389,10 +817,21 @@ export async function updateInvoice(
 ) {
   try {
     const result = await db.$transaction(async tx => {
-      // Get current invoice to preserve paidAmount
+      // Get current invoice to preserve paidAmount and fetch existing items for stock reversal
       const currentInvoice = await tx.invoices.findUnique({
         where: { id },
-        select: { paidAmount: true },
+        include: {
+          invoiceItems: {
+            include: {
+              products: {
+                select: {
+                  id: true,
+                  name: true,
+                },
+              },
+            },
+          },
+        },
       });
 
       if (!currentInvoice) {
@@ -401,13 +840,51 @@ export async function updateInvoice(
 
       const remainingAmount = data.totalAmount - currentInvoice.paidAmount;
 
+      // Update stock movements if invoice items changed
+      const stockMovements = await updateStockMovements(
+        tx,
+        id,
+        currentInvoice.invoiceItems,
+        data.items,
+        updatedBy
+      );
+
+      // Handle Purchase Order status changes
+      if (currentInvoice.purchaseOrderId !== data.purchaseOrderId) {
+        // If Purchase Order changed, reset old PO status if it exists
+        if (currentInvoice.purchaseOrderId) {
+          await tx.purchaseOrders.update({
+            where: { id: currentInvoice.purchaseOrderId },
+            data: {
+              status: PurchaseOrderStatus.PENDING, // Reset to PENDING when invoice is unlinked
+            },
+          });
+          console.log(
+            `[UPDATE INVOICE] Previous Purchase Order ${currentInvoice.purchaseOrderId} status reset to PENDING (invoice unlinked)`
+          );
+        }
+
+        // If new Purchase Order is selected, set it to PROCESSING
+        if (data.purchaseOrderId) {
+          await tx.purchaseOrders.update({
+            where: { id: data.purchaseOrderId },
+            data: {
+              status: PurchaseOrderStatus.PROCESSING,
+            },
+          });
+          console.log(
+            `[UPDATE INVOICE] New Purchase Order ${data.purchaseOrderId} status updated to PROCESSING (invoice linked)`
+          );
+        }
+      }
+
       // Update invoice
       const invoice = await tx.invoices.update({
         where: { id },
         data: {
           code: data.code,
           invoiceDate: data.invoiceDate,
-          dueDate: data.dueDate || new Date(),
+          dueDate: data.dueDate,
           status: data.status,
           type: data.type,
           subtotal: data.subtotal,
@@ -433,8 +910,17 @@ export async function updateInvoice(
 
       // Create new invoice items - removed description field
       const invoiceItems = await Promise.all(
-        data.items.map(item =>
-          tx.invoiceItems.create({
+        data.items.map((item, index) => {
+          console.log(`Creating item ${index}:`, {
+            quantity: item.quantity,
+            price: item.price,
+            discount: item.discount,
+            discountType: item.discountType,
+            totalPrice: item.totalPrice,
+            productId: item.productId,
+          });
+
+          return tx.invoiceItems.create({
             data: {
               quantity: item.quantity,
               price: item.price,
@@ -444,15 +930,16 @@ export async function updateInvoice(
               invoiceId: invoice.id,
               productId: item.productId, // No longer nullable
             },
-          })
-        )
+          });
+        })
       );
 
-      return { invoice, invoiceItems };
+      return { invoice, invoiceItems, stockMovements };
     });
 
     revalidatePath("/sales/invoice");
     revalidatePath(`/sales/invoice/edit/${id}`);
+    revalidatePath("/purchasing/daftar-po"); // Refresh Purchase Orders list to show updated status
     return { success: true, data: result };
   } catch (error) {
     console.error("Error updating invoice:", error);
@@ -461,9 +948,22 @@ export async function updateInvoice(
 }
 
 // Delete invoice
-export async function deleteInvoice(id: string) {
+export async function deleteInvoice(id: string, deletedBy: string = "system") {
   try {
     await db.$transaction(async tx => {
+      // Get invoice details including Purchase Order ID
+      const invoiceToDelete = await tx.invoices.findUnique({
+        where: { id },
+        select: {
+          id: true,
+          purchaseOrderId: true,
+        },
+      });
+
+      if (!invoiceToDelete) {
+        throw new Error("Invoice not found");
+      }
+
       // Check if there are any payments for this invoice
       const existingPayments = await tx.payments.findMany({
         where: { invoiceId: id },
@@ -472,6 +972,33 @@ export async function deleteInvoice(id: string) {
       if (existingPayments.length > 0) {
         throw new Error(
           "Cannot delete invoice. Payment data already exists for this invoice."
+        );
+      }
+
+      // Check if there are any deliveries for this invoice
+      const existingDeliveries = await tx.deliveries.findMany({
+        where: { invoiceId: id },
+      });
+
+      if (existingDeliveries.length > 0) {
+        throw new Error(
+          "Cannot delete invoice. Delivery data already exists for this invoice."
+        );
+      }
+
+      // Reverse stock movements before deleting invoice
+      await reverseStockMovements(tx, id, deletedBy);
+
+      // Reset Purchase Order status to PENDING if it was linked to this invoice
+      if (invoiceToDelete.purchaseOrderId) {
+        await tx.purchaseOrders.update({
+          where: { id: invoiceToDelete.purchaseOrderId },
+          data: {
+            status: PurchaseOrderStatus.PENDING,
+          },
+        });
+        console.log(
+          `[DELETE INVOICE] Purchase Order ${invoiceToDelete.purchaseOrderId} status reset to PENDING (invoice deleted)`
         );
       }
 
@@ -487,12 +1014,14 @@ export async function deleteInvoice(id: string) {
     });
 
     revalidatePath("/sales/invoice");
+    revalidatePath("/purchasing/daftar-po"); // Refresh Purchase Orders list to show updated status
     return { success: true };
   } catch (error: any) {
     console.error("Error deleting invoice:", error);
     if (
       error.message &&
-      error.message.includes("Payment data already exists")
+      (error.message.includes("Payment data already exists") ||
+        error.message.includes("Delivery data already exists"))
     ) {
       throw error; // Re-throw the custom error
     }
@@ -546,5 +1075,398 @@ export async function getPurchaseOrderForInvoice(purchaseOrderId: string) {
   } catch (error) {
     console.error("Error getting purchase order for invoice:", error);
     throw new Error("Failed to fetch purchase order details");
+  }
+}
+
+// Update invoice status to SENT when printed (only if current status is DRAFT)
+export async function markInvoiceAsSent(invoiceId: string) {
+  try {
+    // First, check the current status of the invoice
+    const currentInvoice = await db.invoices.findUnique({
+      where: { id: invoiceId },
+      select: {
+        id: true,
+        code: true,
+        status: true,
+      },
+    });
+
+    if (!currentInvoice) {
+      return {
+        success: false,
+        error: "Invoice not found",
+      };
+    }
+
+    // Only update status to SENT if current status is DRAFT
+    if (currentInvoice.status !== InvoiceStatus.DRAFT) {
+      console.log(
+        `[INVOICE PRINT] Invoice ${currentInvoice.code} status is ${currentInvoice.status}, no status change needed`
+      );
+
+      return {
+        success: true,
+        invoice: currentInvoice,
+        message: "Invoice printed successfully, status unchanged",
+      };
+    }
+
+    // Update status to SENT only if current status is DRAFT
+    const invoice = await db.invoices.update({
+      where: { id: invoiceId },
+      data: {
+        status: InvoiceStatus.SENT,
+        updatedAt: new Date(),
+      },
+      select: {
+        id: true,
+        code: true,
+        status: true,
+      },
+    });
+
+    revalidatePath("/sales/invoice");
+    revalidatePath(`/sales/invoice/edit/${invoiceId}`);
+
+    return {
+      success: true,
+      invoice,
+      message: "Invoice printed and status updated to SENT",
+    };
+  } catch (error) {
+    console.error("Error updating invoice status to SENT:", error);
+    return {
+      success: false,
+      error: "Failed to update invoice status",
+    };
+  }
+}
+
+// ==================== INVOICE CANCELLATION FUNCTIONS ====================
+
+// Get invoices that can be canceled
+export async function getCancelableInvoices() {
+  try {
+    const invoices = await db.invoices.findMany({
+      where: {
+        isCanceled: false,
+        status: {
+          not: "COMPLETED", // Only exclude COMPLETED status
+        },
+      },
+      include: {
+        customer: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+          },
+        },
+        creator: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        payments: {
+          select: {
+            id: true,
+            amount: true,
+            status: true,
+            paymentDate: true,
+          },
+        },
+        deliveries: {
+          select: {
+            id: true,
+            status: true,
+            deliveryDate: true,
+          },
+          orderBy: {
+            createdAt: "desc",
+          },
+          take: 1, // Get the latest delivery only
+        },
+      },
+      orderBy: {
+        invoiceDate: "desc",
+      },
+    });
+
+    // Filter out invoices that have active deliveries (PENDING or IN_TRANSIT)
+    const cancelableInvoices = invoices.filter(invoice => {
+      const latestDelivery = invoice.deliveries[0]; // Get the latest delivery
+
+      // If no delivery exists, invoice can be canceled
+      if (!latestDelivery) {
+        return true;
+      }
+
+      // If latest delivery is PENDING or IN_TRANSIT, invoice cannot be canceled
+      if (
+        latestDelivery.status === "PENDING" ||
+        latestDelivery.status === "IN_TRANSIT"
+      ) {
+        return false;
+      }
+
+      // For other delivery statuses (DELIVERED, RETURNED, CANCELLED), invoice can be canceled
+      return true;
+    });
+
+    return cancelableInvoices;
+  } catch (error) {
+    console.error("Error fetching cancelable invoices:", error);
+    throw new Error("Gagal mengambil data invoice yang dapat dibatalkan");
+  }
+}
+
+// Get canceled invoices history
+export async function getCanceledInvoices() {
+  try {
+    const invoices = await db.invoices.findMany({
+      where: {
+        isCanceled: true,
+      },
+      include: {
+        customer: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+          },
+        },
+        creator: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        canceler: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+      },
+      orderBy: {
+        canceledAt: "desc",
+      },
+    });
+
+    return invoices;
+  } catch (error) {
+    console.error("Error fetching canceled invoices:", error);
+    throw new Error("Gagal mengambil data riwayat pembatalan invoice");
+  }
+}
+
+// Get invoice by ID for cancellation
+export async function getInvoiceForCancellation(id: string) {
+  try {
+    const invoice = await db.invoices.findUnique({
+      where: { id },
+      include: {
+        customer: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            phone: true,
+          },
+        },
+        creator: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        payments: {
+          select: {
+            id: true,
+            amount: true,
+            status: true,
+            paymentDate: true,
+            method: true,
+          },
+        },
+        invoiceItems: {
+          include: {
+            products: {
+              select: {
+                id: true,
+                name: true,
+                code: true,
+              },
+            },
+          },
+        },
+        purchaseOrder: {
+          select: {
+            id: true,
+            code: true,
+            status: true,
+          },
+        },
+        deliveries: {
+          select: {
+            id: true,
+            status: true,
+            deliveryDate: true,
+            code: true,
+          },
+          orderBy: {
+            createdAt: "desc",
+          },
+        },
+      },
+    });
+
+    return invoice;
+  } catch (error) {
+    console.error("Error fetching invoice for cancellation:", error);
+    throw new Error("Gagal mengambil data invoice");
+  }
+}
+
+// Cancel invoice
+export async function cancelInvoice(
+  invoiceId: string,
+  cancelReason: string,
+  canceledBy: string
+) {
+  try {
+    const result = await db.$transaction(async tx => {
+      // Get invoice details
+      const invoice = await tx.invoices.findUnique({
+        where: { id: invoiceId },
+        include: {
+          payments: true,
+          deliveries: {
+            orderBy: {
+              createdAt: "desc",
+            },
+            take: 1, // Get the latest delivery only
+          },
+          purchaseOrder: {
+            include: {
+              order: true, // Include the related order
+            },
+          },
+        },
+      });
+
+      if (!invoice) {
+        throw new Error("Invoice tidak ditemukan");
+      }
+
+      // Validate cancellation rules
+      if (invoice.isCanceled) {
+        throw new Error("Invoice sudah dibatalkan sebelumnya");
+      }
+
+      if (invoice.status === "COMPLETED") {
+        throw new Error("Invoice yang sudah selesai tidak dapat dibatalkan");
+      }
+
+      // Check if invoice has active delivery (PENDING or IN_TRANSIT)
+      const latestDelivery = invoice.deliveries[0];
+      if (
+        latestDelivery &&
+        (latestDelivery.status === "PENDING" ||
+          latestDelivery.status === "IN_TRANSIT")
+      ) {
+        throw new Error(
+          `Invoice tidak dapat dibatalkan karena sedang dalam proses pengiriman (Status: ${latestDelivery.status})`
+        );
+      }
+
+      // STOCK RESTORATION LOGIC:
+      // - For most statuses (DRAFT, SENT, PAID, DELIVERED): Restore stock because it was reduced when invoice was created
+      // - For RETURNED status: Do NOT restore stock because it was already restored during the return process
+      //
+      // When invoice is created → stock is reduced
+      // When goods are returned → stock is restored via return process
+      // If we cancel RETURNED invoice → stock should NOT be restored again (would be double restoration)
+      if (invoice.status !== "RETURNED") {
+        await restoreStockForCancellation(tx, invoiceId, canceledBy);
+        console.log(
+          `[CANCEL INVOICE] Stock restored for cancelled invoice ${invoice.code} (status: ${invoice.status})`
+        );
+      } else {
+        console.log(
+          `[CANCEL INVOICE] Stock NOT restored for invoice ${invoice.code} - status is RETURNED (stock already restored during return)`
+        );
+      }
+
+      // Cancel all related payments
+      if (invoice.payments.length > 0) {
+        await tx.payments.updateMany({
+          where: {
+            invoiceId: invoiceId,
+            status: {
+              in: ["PENDING", "CLEARED", "PARTIALLY_PAID"],
+            },
+          },
+          data: {
+            status: "CANCELED",
+          },
+        });
+      }
+
+      // Update invoice status to CANCELLED
+      const updatedInvoice = await tx.invoices.update({
+        where: { id: invoiceId },
+        data: {
+          isCanceled: true,
+          canceledAt: new Date(),
+          cancelReason: cancelReason,
+          canceledBy: canceledBy,
+          status: "CANCELLED",
+          paymentStatus: "UNPAID",
+        },
+      });
+
+      // Cancel related purchase order if exists
+      if (invoice.purchaseOrderId && invoice.purchaseOrder) {
+        await tx.purchaseOrders.update({
+          where: { id: invoice.purchaseOrderId },
+          data: {
+            status: "CANCELLED",
+          },
+        });
+
+        // Cancel the related order if exists
+        if (invoice.purchaseOrder.order) {
+          await tx.orders.update({
+            where: { id: invoice.purchaseOrder.order.id },
+            data: {
+              status: "CANCELLED",
+              canceledAt: new Date(),
+            },
+          });
+        }
+      }
+
+      return updatedInvoice;
+    });
+
+    revalidatePath("/sales/invoice-cancellation");
+    revalidatePath("/sales/invoice");
+    revalidatePath("/purchasing/pembayaran");
+    revalidatePath("/sales/orders");
+    revalidatePath("/purchasing/daftar-po");
+
+    return {
+      success: true,
+      data: result,
+    };
+  } catch (error) {
+    console.error("Error canceling invoice:", error);
+    return {
+      success: false,
+      error:
+        error instanceof Error ? error.message : "Gagal membatalkan invoice",
+    };
   }
 }

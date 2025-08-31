@@ -21,35 +21,12 @@ const columns = [
     accessor: "customers.name",
   },
   {
-    header: "Status",
-    accessor: "status",
-    cell: (info: { getValue: () => string }) => {
-      const value = info.getValue();
-      const statusColors = {
-        PENDING: "text-yellow-500 bg-yellow-50 dark:bg-yellow-900/20",
-        IN_TRANSIT: "text-blue-500 bg-blue-50 dark:bg-blue-900/20",
-        DELIVERED: "text-green-500 bg-green-50 dark:bg-green-900/20",
-        CANCELLED: "text-red-500 bg-red-50 dark:bg-red-900/20",
-      };
-      return (
-        <span
-          className={`px-2 py-1 rounded-full text-xs font-medium ${
-            statusColors[value as keyof typeof statusColors] ||
-            "text-gray-500 bg-gray-50"
-          }`}
-        >
-          {value === "PENDING"
-            ? "Menunggu"
-            : value === "IN_TRANSIT"
-            ? "Dalam Perjalanan"
-            : value === "DELIVERED"
-            ? "Terkirim"
-            : value === "CANCELLED"
-            ? "Dibatalkan"
-            : value}
-        </span>
-      );
-    },
+    header: "Driver",
+    accessor: "driverName",
+  },
+  {
+    header: "Kendaraan",
+    accessor: "vehicleNumber",
   },
   //   {
   //     header: "Driver",

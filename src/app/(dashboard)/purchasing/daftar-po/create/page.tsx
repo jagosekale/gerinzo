@@ -210,7 +210,7 @@ export default function CreatePurchaseOrderPage() {
           creatorId: user.id,
         }));
       } catch (error) {
-        console.error("Error fetching data:", error);
+        console.error("Kesalahan mengambil data:", error);
         toast.error("Gagal memuat data");
       } finally {
         setIsLoading(false);
@@ -222,7 +222,7 @@ export default function CreatePurchaseOrderPage() {
 
   // Memoized calculations to prevent unnecessary recalculations
   const calculations = React.useMemo(() => {
-    // Hitung total potongan item
+    // Hitung total potongan item (untuk tampilan saja)
     const totalItemDiscount = formData.items.reduce((sum, item) => {
       const itemDiscountAmount = calculateItemDiscount(
         item.price || 0,
@@ -232,32 +232,33 @@ export default function CreatePurchaseOrderPage() {
       return sum + itemDiscountAmount * (item.quantity || 0);
     }, 0);
 
-    // Subtotal dari item (total price sudah termasuk pengurangan diskon per item)
+    // Subtotal dari item (totalPrice sudah dikurangi diskon per item)
     const subtotal = formData.items.reduce(
       (sum, item) => sum + (item.totalPrice || 0),
       0
     );
 
-    // Hitung potongan order level berdasarkan subtotal setelah diskon item
-    const subtotalAfterItemDiscount = subtotal;
+    // Hitung potongan order level berdasarkan subtotal (yang sudah dikurangi diskon item)
     const orderLevelDiscountAmount = calculateOrderLevelDiscount(
-      subtotalAfterItemDiscount,
+      subtotal,
       formData.orderLevelDiscount || 0,
       formData.orderLevelDiscountType || "AMOUNT"
     );
 
-    // Total diskon keseluruhan (item + order level)
+    // Total diskon keseluruhan (item + order level) - untuk tampilan saja
     const totalDiscount = totalItemDiscount + orderLevelDiscountAmount;
 
-    // Taxable amount adalah subtotal dikurangi order level discount
-    const taxableAmount = subtotal - totalDiscount;
+    // Taxable amount adalah subtotal dikurangi order level discount saja
+    // (diskon item sudah dikurangi di subtotal)
+    const taxableAmount = subtotal - orderLevelDiscountAmount;
 
     const totalTax = Math.max(
       0,
       (taxableAmount * (formData.taxPercentage || 0)) / 100
     );
 
-    // Total pembayaran
+    // Total pembayaran: subtotal - order level discount + tax + shipping
+    // (diskon item sudah dikurangi di subtotal)
     const totalPayment =
       subtotal -
       orderLevelDiscountAmount +
@@ -325,7 +326,7 @@ export default function CreatePurchaseOrderPage() {
         const itemError: { [key: string]: string } = {};
         if (!item.productId) itemError.productId = "Produk wajib dipilih";
         if (!item.quantity || item.quantity <= 0)
-          itemError.quantity = "Quantity harus lebih dari 0";
+          itemError.quantity = "Jumlah harus lebih dari 0";
         if (!item.price || item.price < 0)
           itemError.price = "Harga tidak boleh negatif";
 
@@ -552,7 +553,7 @@ export default function CreatePurchaseOrderPage() {
         toast.error(result.error || "Gagal membuat Purchase Order");
       }
     } catch (error) {
-      console.error("Error submitting form:", error);
+      console.error("Kesalahan mengirim form:", error);
       toast.error("Terjadi kesalahan saat menyimpan data");
     } finally {
       setIsSubmitting(false);
@@ -717,7 +718,7 @@ export default function CreatePurchaseOrderPage() {
                         Qty
                       </th>
                       <th className="border border-gray-200 dark:border-gray-600 px-2 py-2 text-left text-m font-medium text-gray-700 dark:text-gray-300 w-[140px]">
-                        Harga
+                        Harga Per Krat
                       </th>
                       <th className="border border-gray-200 dark:border-gray-600 px-2 py-2 text-left text-m font-medium text-gray-700 dark:text-gray-300 w-[160px]">
                         Potongan
@@ -920,12 +921,12 @@ export default function CreatePurchaseOrderPage() {
                     })}
                     <tr className="border-t border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-800">
                       <td
-                        className="border border-gray-200 dark:border-gray-600 px-2 py-2 font-bold text-xl"
+                        className="border border-gray-200 dark:border-gray-600 px-2 py-2 font-bold text-xl dark:text-gray-100"
                         colSpan={5}
                       >
                         Subtotal:
                       </td>
-                      <td className="font-bold border border-gray-200 dark:border-gray-600 px-2 py-2 text-m text-right">
+                      <td className="font-bold border border-gray-200 dark:border-gray-600 dark:text-gray-100 px-2 py-2 text-m text-right">
                         {formatRupiah(formData.totalAmount)}
                       </td>
                       <td></td>
@@ -1002,28 +1003,27 @@ export default function CreatePurchaseOrderPage() {
                         -{formatRupiah(calculations.orderLevelDiscountAmount)}
                       </span>
                     </div>
+                    <div className="flex justify-between text-sm border-t pt-2 border-gray-200 dark:border-gray-600">
+                      <span className="text-gray-700 dark:text-gray-300 font-medium">
+                        Total Potongan:
+                      </span>
+                      <span className="font-medium text-red-600 dark:text-red-400">
+                        -{formatRupiah(calculations.totalDiscount)}
+                      </span>
+                    </div>
                   </div>
                 </div>
               </div>
               <div className="space-y-3">
-                <div className="flex justify-between">
-                  <span className="text-gray-700 dark:text-gray-300">
-                    Total Potongan:
-                  </span>
-                  <span className="font-medium text-red-600 dark:text-red-400">
-                    -{formatRupiah(calculations.totalDiscount)}
-                  </span>
-                </div>
                 {/* Sub setelah potongan */}
                 <div className="flex justify-between">
                   <span className="text-gray-700 dark:text-gray-300">
-                    Total Setelah potongan:
+                    Setelah potongan Keseluruhan:
                   </span>
                   <span className="font-medium text-gray-900 dark:text-gray-100">
                     {formatRupiah(
                       calculations.subtotal -
-                        (calculations.orderLevelDiscountAmount +
-                          calculations.totalItemDiscount)
+                        calculations.orderLevelDiscountAmount
                     )}
                   </span>
                 </div>
