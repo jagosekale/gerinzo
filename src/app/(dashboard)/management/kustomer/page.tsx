@@ -64,12 +64,25 @@ const columns = [
 export default function KustomerPage() {
   const data = useSharedData();
   const { user } = useCurrentUser();
+  const [filteredData, setFilteredData] = useState<any[]>([]);
 
   // Memoize the status mapping to prevent re-creation on every render
   const statusMapping = React.useMemo(() => ({
     true: "Aktif",
     false: "Tidak Aktif",
   }), []);
+
+  // Initialize filteredData when data changes
+  useEffect(() => {
+    if (data?.data) {
+      setFilteredData(data.data);
+    }
+  }, [data?.data]);
+
+  // Memoize the callback to prevent infinite re-renders
+  const handleFilteredDataChange = useCallback((newFilteredData: any[]) => {
+    setFilteredData(newFilteredData);
+  }, []);
 
   // Check if user has permission
   const hasPermission =
