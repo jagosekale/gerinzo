@@ -815,7 +815,6 @@ export default function CreateInvoicePage() {
               options={[
                 { value: "DRAFT", label: "Draft" },
                 { value: "SENT", label: "Terkirim" },
-                { value: "CANCELLED", label: "Dibatalkan" },
               ]}
             />
           </FormField>

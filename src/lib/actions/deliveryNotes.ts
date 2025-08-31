@@ -36,6 +36,7 @@ export type DeliveryNoteWithDetails = DeliveryNotes & {
     discount: number;
     discountType: string;
     totalAmount: number;
+    shippingCost: number;
     invoiceItems?: {
       id: string;
       quantity: number;
@@ -86,6 +87,7 @@ export type EligibleInvoice = {
   discount: number;
   discountType: string;
   totalAmount: number;
+  shippingCost: number;
   customer: {
     id: string;
     name: string;
@@ -139,6 +141,7 @@ export async function getDeliveryNotes(): Promise<DeliveryNoteWithDetails[]> {
             discount: true,
             discountType: true,
             totalAmount: true,
+            shippingCost: true,
           },
         },
         users: {
@@ -199,6 +202,7 @@ export async function getDeliveryNoteById(
             discount: true,
             discountType: true,
             totalAmount: true,
+            shippingCost: true,
             invoiceItems: {
               include: {
                 products: {
@@ -248,13 +252,8 @@ export async function getEligibleInvoices(): Promise<EligibleInvoice[]> {
     const invoices = await db.invoices.findMany({
       where: {
         type: InvoiceType.PRODUCT,
-        // paymentStatus: PaymentStatus.PAID,
-        // statusPreparation field removed - all paid invoices are eligible for delivery
         useDeliveryNote: true,
         status: "SENT",
-        purchaseOrder: {
-          isNot: null,
-        },
       },
       select: {
         id: true,
@@ -266,6 +265,7 @@ export async function getEligibleInvoices(): Promise<EligibleInvoice[]> {
         discount: true,
         discountType: true,
         totalAmount: true,
+        shippingCost: true,
         customer: {
           select: {
             id: true,

@@ -422,7 +422,10 @@ export default function EditInvoicePage() {
     // Total pembayaran: subtotal - order level discount + tax + shipping
     // (diskon item sudah dikurangi di subtotal)
     const totalAmount =
-      subtotal - orderLevelDiscountAmount + totalTax + (formData.shippingCost || 0);
+      subtotal -
+      orderLevelDiscountAmount +
+      totalTax +
+      (formData.shippingCost || 0);
 
     return {
       subtotal,
@@ -554,15 +557,15 @@ export default function EditInvoicePage() {
     try {
       const result = await approveRedelivery(invoiceData.id, user.id);
       if (result.success) {
-        toast.success(result.message || "Re-delivery berhasil disetujui!");
+        toast.success(result.message || "Pengiriman ulang berhasil disetujui!");
         // Reload invoice data to update allowRedelivery status
         setInvoiceData((prev: any) => ({ ...prev, allowRedelivery: true }));
       } else {
-        toast.error(result.error || "Gagal menyetujui re-delivery");
+        toast.error(result.error || "Gagal menyetujui Pengiriman ulang");
       }
     } catch (error: any) {
-      console.error("Error approving re-delivery:", error);
-      toast.error("Gagal menyetujui re-delivery");
+      console.error("Error approving Pengiriman ulang:", error);
+      toast.error("Gagal menyetujui Pengiriman ulang");
     } finally {
       setIsApprovingRedelivery(false);
     }
@@ -579,16 +582,18 @@ export default function EditInvoicePage() {
       );
       if (result.success) {
         toast.success(
-          result.message || "Persetujuan re-delivery berhasil dicabut!"
+          result.message || "Persetujuan Pengiriman ulang berhasil dicabut!"
         );
         // Reload invoice data to update allowRedelivery status
         setInvoiceData((prev: any) => ({ ...prev, allowRedelivery: false }));
       } else {
-        toast.error(result.error || "Gagal mencabut persetujuan re-delivery");
+        toast.error(
+          result.error || "Gagal mencabut persetujuan Pengiriman ulang"
+        );
       }
     } catch (error: any) {
-      console.error("Error revoking re-delivery approval:", error);
-      toast.error("Gagal mencabut persetujuan re-delivery");
+      console.error("Error revoking Pengiriman ulang approval:", error);
+      toast.error("Gagal mencabut persetujuan Pengiriman ulang");
     } finally {
       setIsApprovingRedelivery(false);
     }
@@ -601,15 +606,19 @@ export default function EditInvoicePage() {
     }
 
     try {
-      // Update invoice status to SENT when printing
+      // Update invoice status to SENT when printing (only if status is DRAFT)
       const statusUpdate = await markInvoiceAsSent(invoiceId);
       if (statusUpdate.success) {
-        // Update the form data to reflect the new status
-        setFormData(prev => ({ ...prev, status: "SENT" }));
-        // Update invoice data if it exists
-        if (invoiceData) {
-          setInvoiceData((prev: any) => ({ ...prev, status: "SENT" }));
+        // Check if status was actually changed
+        if (statusUpdate.message?.includes("status updated")) {
+          // Status was changed from DRAFT to SENT
+          setFormData(prev => ({ ...prev, status: "SENT" }));
+          // Update invoice data if it exists
+          if (invoiceData) {
+            setInvoiceData((prev: any) => ({ ...prev, status: "SENT" }));
+          }
         }
+        // If status wasn't changed, no need to update local state
       } else {
         console.warn(
           "Failed to update invoice status to SENT:",
@@ -673,7 +682,19 @@ export default function EditInvoicePage() {
       };
 
       generateInvoicePdf(pdfData);
-      toast.success("Status invoice diubah ke SENT dan PDF berhasil dibuat");
+
+      // Show appropriate toast message based on status update result
+      if (statusUpdate.success) {
+        if (statusUpdate.message?.includes("status updated")) {
+          toast.success(
+            "Status invoice diubah ke SENT dan PDF berhasil dibuat"
+          );
+        } else {
+          toast.success("PDF berhasil dibuat");
+        }
+      } else {
+        toast.success("PDF berhasil dibuat");
+      }
     } catch (error) {
       console.error("Error generating PDF:", error);
       toast.error("Gagal membuat PDF");
@@ -942,17 +963,27 @@ export default function EditInvoicePage() {
         isSubmitting={isSubmitting}
         handleFormSubmit={handleSubmit}
         handleDelete={() => setShowDeleteModal(true)}
-        hideDeleteButton={["PAID", "DELIVERED", "COMPLETED"].includes(
-          formData.status
-        )}
+        hideDeleteButton={[
+          "PAID",
+          "DELIVERED",
+          "COMPLETED",
+          "CANCELLED",
+          "RETURNED",
+        ].includes(formData.status)}
         handlePrint={handlePrintPdf}
         hidePrintButton={false}
-        disableSubmit={["PAID", "DELIVERED", "COMPLETED"].includes(
-          formData.status
-        )}
+        disableSubmit={[
+          "PAID",
+          "DELIVERED",
+          "COMPLETED",
+          "CANCELLED",
+          "RETURNED",
+        ].includes(formData.status)}
       >
         {/* Banner untuk Invoice yang tidak dapat diedit */}
-        {["PAID", "DELIVERED", "COMPLETED"].includes(formData.status) && (
+        {["PAID", "DELIVERED", "COMPLETED", "CANCELLED", "RETURNED"].includes(
+          formData.status
+        ) && (
           <div className="mt-4 mb-6 bg-yellow-50 border border-yellow-200 rounded-lg p-4 dark:bg-yellow-900/20 dark:border-yellow-800">
             <div className="flex items-center">
               <div className="flex-shrink-0">
@@ -981,6 +1012,10 @@ export default function EditInvoicePage() {
                       ? "Terkirim"
                       : formData.status === "COMPLETED"
                       ? "Selesai"
+                      : formData.status === "CANCELLED"
+                      ? "Dibatalkan"
+                      : formData.status === "RETURNED"
+                      ? "Diretur"
                       : formData.status}
                     " tidak dapat diedit atau dihapus.
                   </p>
@@ -994,7 +1029,9 @@ export default function EditInvoicePage() {
         {invoiceData &&
           (invoiceData.payments?.length > 0 ||
             invoiceData.deliveries?.length > 0) &&
-          !["PAID", "DELIVERED", "COMPLETED"].includes(formData.status) && (
+          !["PAID", "DELIVERED", "COMPLETED", "CANCELLED", "RETURNED"].includes(
+            formData.status
+          ) && (
             <div className="mt-4 mb-6 bg-blue-50 border border-blue-200 rounded-lg p-4 dark:bg-blue-900/20 dark:border-blue-800">
               <div className="flex items-center">
                 <div className="flex-shrink-0">
@@ -1109,6 +1146,7 @@ export default function EditInvoicePage() {
                 { value: "PAID", label: "Dibayar" },
                 { value: "OVERDUE", label: "Jatuh Tempo" },
                 { value: "CANCELLED", label: "Dibatalkan" },
+                { value: "COMPLETED", label: "Selesai" },
               ]}
             />
           </FormField>
@@ -1370,12 +1408,12 @@ export default function EditInvoicePage() {
                       >
                         {isApprovingRedelivery
                           ? "Memproses..."
-                          : "Setujui Re-delivery"}
+                          : "Setujui Pengiriman ulang"}
                       </button>
                     ) : (
                       <div className="flex items-center gap-3">
                         <span className="text-sm text-green-600 dark:text-green-400 font-medium">
-                          ✓ Re-delivery sudah disetujui
+                          ✓ Pengiriman ulang sudah disetujui
                         </span>
                         <button
                           type="button"
@@ -1400,8 +1438,8 @@ export default function EditInvoicePage() {
                   <div className="mt-3 text-sm text-yellow-700 dark:text-yellow-300">
                     <p>
                       💡 <strong>Info:</strong> Invoice ini memiliki riwayat
-                      pengiriman yang gagal. Admin dapat menyetujui re-delivery
-                      untuk memungkinkan pengiriman ulang.
+                      pengiriman yang gagal. Admin dapat menyetujui Pengiriman
+                      ulang untuk memungkinkan pengiriman ulang.
                     </p>
                   </div>
                 )}

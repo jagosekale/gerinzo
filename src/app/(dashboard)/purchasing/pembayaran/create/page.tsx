@@ -353,7 +353,7 @@ export default function CreatePaymentPage() {
                 <span className="text-gray-600 dark:text-gray-400">
                   Pelanggan:
                 </span>
-                <p className="font-medium">
+                <p className="font-medium dark:text-gray-300">
                   {selectedInvoice.customer?.name || "No Customer"}
                 </p>
               </div>
@@ -361,7 +361,7 @@ export default function CreatePaymentPage() {
                 <span className="text-gray-600 dark:text-gray-400">
                   Total Invoice:
                 </span>
-                <p className="font-medium">
+                <p className="font-medium dark:text-gray-300">
                   {formatRupiah(selectedInvoice.totalAmount)}
                 </p>
               </div>

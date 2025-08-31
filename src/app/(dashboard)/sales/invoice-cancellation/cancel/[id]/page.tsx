@@ -98,12 +98,6 @@ export default function CancelInvoicePage() {
           return;
         }
 
-        if (invoiceData.paymentStatus === "PAID") {
-          toast.error("Invoice yang sudah lunas tidak dapat dibatalkan");
-          router.push("/sales/invoice-cancellation");
-          return;
-        }
-
         // Transform the invoice data to match our interface
         const transformedInvoice = {
           ...invoiceData,

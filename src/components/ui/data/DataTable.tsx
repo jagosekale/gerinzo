@@ -585,6 +585,8 @@ const DataTable: React.FC<TableProps> = ({
                       <th
                         key={index}
                         className={`px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider ${
+                          index === 0 ? "w-[150px]" : ""
+                        } ${
                           enableSorting && column.sortable !== false
                             ? "cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800"
                             : ""
@@ -626,7 +628,7 @@ const DataTable: React.FC<TableProps> = ({
                         // Jika ini kolom pertama dan ada linkPath, buat menjadi link
                         if (linkPath && colIndex === 0) {
                           return (
-                            <td key={colIndex} className="px-3 py-3">
+                            <td key={colIndex} className="px-3 py-3 w-[150px]">
                               <a
                                 href={linkPath(row)}
                                 onClick={e => {
@@ -645,7 +647,9 @@ const DataTable: React.FC<TableProps> = ({
                         return (
                           <td
                             key={colIndex}
-                            className="px-3 py-3 text-sm text-gray-900 dark:text-gray-100 break-words"
+                            className={`px-3 py-3 text-sm text-gray-900 dark:text-gray-100 break-words ${
+                              colIndex === 0 ? "w-[150px]" : ""
+                            }`}
                           >
                             {cellContent}
                           </td>

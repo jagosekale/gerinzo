@@ -350,6 +350,7 @@ export async function createPayment(data: PaymentFormData) {
 
     revalidatePath("/purchasing/pembayaran");
     revalidatePath("/sales/orders"); // Refresh orders list to show updated status
+    revalidatePath("/sales/invoice"); // Refresh orders list to show updated status
     revalidatePath("/purchasing/daftar-po"); // Refresh purchase orders list to show updated status
     return { success: true, data: result };
   } catch (error) {

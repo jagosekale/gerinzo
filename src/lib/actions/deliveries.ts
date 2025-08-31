@@ -163,7 +163,7 @@ export async function getAvailableInvoicesForDelivery() {
                     },
                   },
                   {
-                    allowRedelivery: true, // Admin has approved re-delivery
+                    allowRedelivery: true, // Admin has approved Pengiriman ulang
                   },
                 ],
               },
@@ -491,14 +491,14 @@ export async function updateDeliveryStatus(
       } else if (status === "CANCELLED") {
         // When delivery is cancelled, update invoice status to CANCELLED
         invoiceStatusUpdate = {
-          status: InvoiceStatus.CANCELLED,
-          allowRedelivery: false, // Reset re-delivery approval when cancelled
+          status: InvoiceStatus.RETURNED,
+          allowRedelivery: false, // Reset Pengiriman ulang approval when cancelled
         };
       } else if (status === "RETURNED") {
         // When delivery is returned, update invoice status to RETURNED
         invoiceStatusUpdate = {
           status: InvoiceStatus.RETURNED,
-          allowRedelivery: false, // Reset re-delivery approval when returned
+          allowRedelivery: false, // Reset Pengiriman ulang approval when returned
         };
       }
 
@@ -666,7 +666,7 @@ export async function deleteDelivery(id: string) {
   }
 }
 
-// Admin function to approve re-delivery for an invoice
+// Admin function to approve Pengiriman ulang for an invoice
 export async function approveRedelivery(
   invoiceId: string,
   userId: string = "system"
@@ -702,7 +702,7 @@ export async function approveRedelivery(
         throw new Error("Invoice not found");
       }
 
-      // Validate that the latest delivery is in a failed state before allowing re-delivery
+      // Validate that the latest delivery is in a failed state before allowing Pengiriman ulang
       if (invoice.deliveries.length > 0) {
         const latestDelivery = invoice.deliveries[0];
         if (
@@ -710,17 +710,19 @@ export async function approveRedelivery(
           latestDelivery.status !== "CANCELLED"
         ) {
           throw new Error(
-            `Cannot approve re-delivery. Latest delivery status is ${latestDelivery.status}. Only RETURNED or CANCELLED deliveries can be re-approved.`
+            `Cannot approve Pengiriman ulang. Latest delivery status is ${latestDelivery.status}. Only RETURNED or CANCELLED deliveries can be re-approved.`
           );
         }
       }
 
-      // Validate that re-delivery is not already approved
+      // Validate that Pengiriman ulang is not already approved
       if (invoice.allowRedelivery === true) {
-        throw new Error("Re-delivery is already approved for this invoice");
+        throw new Error(
+          "Pengiriman ulang is already approved for this invoice"
+        );
       }
 
-      // Update invoice to allow re-delivery and reset status to SENT
+      // Update invoice to allow Pengiriman ulang and reset status to SENT
       console.log(
         `[APPROVE REDELIVERY] Setting allowRedelivery to true for invoice ${invoiceId}`
       );
@@ -728,17 +730,17 @@ export async function approveRedelivery(
         where: { id: invoiceId },
         data: {
           allowRedelivery: true,
-          status: InvoiceStatus.SENT, // Reset status back to SENT for re-delivery
+          status: InvoiceStatus.SENT, // Reset status back to SENT for Pengiriman ulang
         },
       });
 
-      // Create stock movements for re-delivery (items going out again)
+      // Create stock movements for Pengiriman ulang (items going out again)
       const stockMovements = [];
 
       for (const item of invoice.invoiceItems) {
         const product = item.products;
         const previousStock = product.currentStock;
-        const newStock = previousStock - item.quantity; // Subtract stock for re-delivery
+        const newStock = previousStock - item.quantity; // Subtract stock for Pengiriman ulang
 
         if (newStock < 0) {
           throw new Error(
@@ -746,15 +748,15 @@ export async function approveRedelivery(
           );
         }
 
-        // Create stock movement record for re-delivery
+        // Create stock movement record for Pengiriman ulang
         const stockMovement = await tx.stockMovements.create({
           data: {
             type: StockMovementType.SALES_OUT,
             quantity: item.quantity,
             previousStock: previousStock,
             newStock: newStock,
-            reference: `Re-delivery approved: ${invoice.code}`,
-            notes: `Re-delivery approval for invoice ${invoice.code}`,
+            reference: `Pengiriman Ulang disetujui: ${invoice.code}`,
+            notes: `Pengiriman Ulang Untuk Invoice ${invoice.code}`,
             productId: product.id,
             userId: userId,
           },
@@ -780,28 +782,26 @@ export async function approveRedelivery(
     revalidatePath("/sales/invoice");
     return {
       success: true,
-      message: `Re-delivery approved for invoice ${result.invoice.code} (${
-        result.customer?.name || "Unknown Customer"
-      }). ${result.stockMovements.length} stock movements created.`,
+      message: `Pengiriman ulang disetujui untuk invoice ${result.invoice.code} `,
       stockMovements: result.stockMovements,
     };
   } catch (error: any) {
-    console.error("Error approving re-delivery:", error);
+    console.error("Error approving Pengiriman ulang:", error);
     return {
       success: false,
-      error: error.message || "Failed to approve re-delivery",
+      error: error.message || "Failed to approve Pengiriman ulang",
     };
   }
 }
 
-// Admin function to revoke re-delivery approval for an invoice
+// Admin function to revoke Pengiriman ulang approval for an invoice
 export async function revokeRedeliveryApproval(
   invoiceId: string,
   userId: string = "system"
 ) {
   try {
     const result = await db.$transaction(async tx => {
-      // Get invoice with items to restore stock
+      // Ambil invoice dengan item untuk mengembalikan stok
       const invoice = await tx.invoices.findUnique({
         where: { id: invoiceId },
         include: {
@@ -823,33 +823,33 @@ export async function revokeRedeliveryApproval(
       });
 
       if (!invoice) {
-        throw new Error("Invoice not found");
+        throw new Error("Invoice tidak ditemukan");
       }
 
-      // Validate that re-delivery was previously approved
+      // Validasi bahwa pengiriman ulang sudah disetujui sebelumnya
       if (invoice.allowRedelivery !== true) {
         throw new Error(
-          "Re-delivery was not previously approved for this invoice"
+          "Pengiriman ulang belum pernah disetujui untuk invoice ini"
         );
       }
 
-      // Restore stock by adding back the quantities that were subtracted during re-delivery approval
+      // Kembalikan stok dengan menambahkan kembali jumlah yang dikurangi saat persetujuan pengiriman ulang
       const stockMovements = [];
 
       for (const item of invoice.invoiceItems) {
         const product = item.products;
         const previousStock = product.currentStock;
-        const newStock = previousStock + item.quantity; // Add back the stock
+        const newStock = previousStock + item.quantity; // Tambahkan kembali stok
 
-        // Create stock movement record for re-delivery cancellation
+        // Buat catatan pergerakan stok untuk pembatalan pengiriman ulang
         const stockMovement = await tx.stockMovements.create({
           data: {
             type: StockMovementType.RETURN_IN,
             quantity: item.quantity,
             previousStock: previousStock,
             newStock: newStock,
-            reference: `Re-delivery approval revoked: ${invoice.code}`,
-            notes: `Stock restored due to re-delivery approval cancellation for invoice ${invoice.code}`,
+            reference: `Persetujuan pengiriman ulang dicabut: ${invoice.code}`,
+            notes: `Stok dikembalikan karena pencabutan persetujuan pengiriman ulang untuk invoice ${invoice.code}`,
             productId: product.id,
             userId: userId,
           },
@@ -857,14 +857,14 @@ export async function revokeRedeliveryApproval(
 
         stockMovements.push(stockMovement);
 
-        // Update product stock
+        // Update stok produk
         await tx.products.update({
           where: { id: product.id },
           data: { currentStock: newStock },
         });
       }
 
-      // Update invoice to revoke re-delivery approval
+      // Update invoice untuk mencabut persetujuan pengiriman ulang
       const updatedInvoice = await tx.invoices.update({
         where: { id: invoiceId },
         data: { allowRedelivery: false },
@@ -881,30 +881,26 @@ export async function revokeRedeliveryApproval(
     revalidatePath("/sales/invoice");
     return {
       success: true,
-      message: `Re-delivery approval revoked for invoice ${
-        result.invoice.code
-      } (${result.customer?.name || "Unknown Customer"}). Stock restored for ${
-        result.stockMovements.length
-      } items.`,
+      message: `Persetujuan pengiriman ulang dicabut untuk invoice ${result.invoice.code}`,
       stockMovements: result.stockMovements,
     };
   } catch (error: any) {
-    console.error("Error revoking re-delivery approval:", error);
+    console.error("Error mencabut persetujuan pengiriman ulang:", error);
     return {
       success: false,
-      error: error.message || "Failed to revoke re-delivery approval",
+      error: error.message || "Gagal mencabut persetujuan pengiriman ulang",
     };
   }
 }
 
-// Get invoices that have failed deliveries and need admin approval for re-delivery
+// Get invoices that have failed deliveries and need admin approval for Pengiriman ulang
 export async function getInvoicesNeedingRedeliveryApproval() {
   try {
     const invoices = await db.invoices.findMany({
       where: {
         OR: [
           {
-            // SENT invoices with failed deliveries
+            // Invoice SENT dengan pengiriman yang gagal
             status: InvoiceStatus.SENT,
             deliveries: {
               some: {
@@ -913,12 +909,12 @@ export async function getInvoicesNeedingRedeliveryApproval() {
                 },
               },
             },
-            allowRedelivery: false, // Not yet approved for re-delivery
+            allowRedelivery: false, // Belum disetujui untuk pengiriman ulang
           },
           {
-            // CANCELLED invoices that could potentially be re-delivered
+            // Invoice CANCELLED yang berpotensi dikirim ulang
             status: InvoiceStatus.CANCELLED,
-            allowRedelivery: false, // Not yet approved for re-delivery
+            allowRedelivery: false, // Belum disetujui untuk pengiriman ulang
           },
         ],
       },
@@ -940,7 +936,7 @@ export async function getInvoicesNeedingRedeliveryApproval() {
           orderBy: {
             createdAt: "desc",
           },
-          take: 1, // Get the latest failed delivery
+          take: 1, // Ambil pengiriman gagal terakhir
           include: {
             helper: {
               select: {
@@ -968,10 +964,12 @@ export async function getInvoicesNeedingRedeliveryApproval() {
     return invoices;
   } catch (error) {
     console.error(
-      "Error fetching invoices needing re-delivery approval:",
+      "Error mengambil invoice yang memerlukan persetujuan pengiriman ulang:",
       error
     );
-    throw new Error("Failed to fetch invoices needing re-delivery approval");
+    throw new Error(
+      "Gagal mengambil invoice yang memerlukan persetujuan pengiriman ulang"
+    );
   }
 }
 

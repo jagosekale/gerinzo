@@ -560,7 +560,7 @@ async function createStockMovements(
         previousStock: previousStock,
         newStock: newStock,
         reference: `Invoice: ${invoiceId}`,
-        notes: `Stock reduction for invoice creation`,
+        notes: `Pengurangan stok untuk pembuatan invoice`,
         productId: item.productId,
         userId: userId,
       },
@@ -641,6 +641,61 @@ async function reverseStockMovements(
   return reversalMovements;
 }
 
+// Helper function to restore stock for invoice cancellation (without deleting original movements)
+async function restoreStockForCancellation(
+  tx: any,
+  invoiceId: string,
+  userId: string
+) {
+  // Find all stock movements related to this invoice
+  const invoiceStockMovements = await tx.stockMovements.findMany({
+    where: {
+      reference: `Invoice: ${invoiceId}`,
+      type: StockMovementType.SALES_OUT,
+    },
+    include: {
+      products: {
+        select: {
+          id: true,
+          currentStock: true,
+        },
+      },
+    },
+  });
+
+  const restorationMovements = [];
+
+  for (const movement of invoiceStockMovements) {
+    const product = movement.products;
+    const previousStock = product.currentStock;
+    const newStock = previousStock + movement.quantity; // Add back the quantity
+
+    // Create new stock movement for cancellation (don't delete original)
+    const restorationMovement = await tx.stockMovements.create({
+      data: {
+        type: StockMovementType.ADJUSTMENT_IN,
+        quantity: movement.quantity,
+        previousStock: previousStock,
+        newStock: newStock,
+        reference: `Pembatalan Invoice: ${invoiceId}`,
+        notes: `Pemulihan stok karena pembatalan invoice`,
+        productId: product.id,
+        userId: userId,
+      },
+    });
+
+    restorationMovements.push(restorationMovement);
+
+    // Update product stock
+    await tx.products.update({
+      where: { id: product.id },
+      data: { currentStock: newStock },
+    });
+  }
+
+  return restorationMovements;
+}
+
 // Helper function to update stock movements when invoice is updated
 async function updateStockMovements(
   tx: any,
@@ -684,7 +739,7 @@ export async function createInvoice(data: InvoiceFormData) {
         data: {
           code: data.code,
           invoiceDate: data.invoiceDate,
-          dueDate: data.dueDate || new Date(),
+          dueDate: data.dueDate,
           status: data.status,
           type: data.type,
           subtotal: data.subtotal,
@@ -1023,9 +1078,40 @@ export async function getPurchaseOrderForInvoice(purchaseOrderId: string) {
   }
 }
 
-// Update invoice status to SENT when printed
+// Update invoice status to SENT when printed (only if current status is DRAFT)
 export async function markInvoiceAsSent(invoiceId: string) {
   try {
+    // First, check the current status of the invoice
+    const currentInvoice = await db.invoices.findUnique({
+      where: { id: invoiceId },
+      select: {
+        id: true,
+        code: true,
+        status: true,
+      },
+    });
+
+    if (!currentInvoice) {
+      return {
+        success: false,
+        error: "Invoice not found",
+      };
+    }
+
+    // Only update status to SENT if current status is DRAFT
+    if (currentInvoice.status !== InvoiceStatus.DRAFT) {
+      console.log(
+        `[INVOICE PRINT] Invoice ${currentInvoice.code} status is ${currentInvoice.status}, no status change needed`
+      );
+
+      return {
+        success: true,
+        invoice: currentInvoice,
+        message: "Invoice printed successfully, status unchanged",
+      };
+    }
+
+    // Update status to SENT only if current status is DRAFT
     const invoice = await db.invoices.update({
       where: { id: invoiceId },
       data: {
@@ -1042,13 +1128,10 @@ export async function markInvoiceAsSent(invoiceId: string) {
     revalidatePath("/sales/invoice");
     revalidatePath(`/sales/invoice/edit/${invoiceId}`);
 
-    console.log(
-      `[INVOICE PRINT] Invoice ${invoice.code} status updated to SENT`
-    );
-
     return {
       success: true,
       invoice,
+      message: "Invoice printed and status updated to SENT",
     };
   } catch (error) {
     console.error("Error updating invoice status to SENT:", error);
@@ -1068,10 +1151,7 @@ export async function getCancelableInvoices() {
       where: {
         isCanceled: false,
         status: {
-          in: ["DRAFT", "SENT"],
-        },
-        paymentStatus: {
-          in: ["UNPAID", "PARTIALLY_PAID"],
+          not: "COMPLETED", // Only exclude COMPLETED status
         },
       },
       include: {
@@ -1240,8 +1320,22 @@ export async function cancelInvoice(
         throw new Error("Invoice yang sudah selesai tidak dapat dibatalkan");
       }
 
-      if (invoice.paymentStatus === "PAID") {
-        throw new Error("Invoice yang sudah lunas tidak dapat dibatalkan");
+      // STOCK RESTORATION LOGIC:
+      // - For most statuses (DRAFT, SENT, PAID, DELIVERED): Restore stock because it was reduced when invoice was created
+      // - For RETURNED status: Do NOT restore stock because it was already restored during the return process
+      //
+      // When invoice is created → stock is reduced
+      // When goods are returned → stock is restored via return process
+      // If we cancel RETURNED invoice → stock should NOT be restored again (would be double restoration)
+      if (invoice.status !== "RETURNED") {
+        await restoreStockForCancellation(tx, invoiceId, canceledBy);
+        console.log(
+          `[CANCEL INVOICE] Stock restored for cancelled invoice ${invoice.code} (status: ${invoice.status})`
+        );
+      } else {
+        console.log(
+          `[CANCEL INVOICE] Stock NOT restored for invoice ${invoice.code} - status is RETURNED (stock already restored during return)`
+        );
       }
 
       // Cancel all related payments

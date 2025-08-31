@@ -39,6 +39,7 @@ interface Invoice {
   taxPercentage: number;
   discount: number;
   discountType: string;
+  shippingCost: number;
   invoiceDate: Date;
   status: string;
   customer: {
@@ -464,6 +465,14 @@ export default function CreateDeliveryPage() {
                                 ({selectedInvoice.discount}%)
                               </span>
                             )}
+                          </span>
+                        </div>
+                        <div className="flex justify-between items-center py-2">
+                          <span className="text-gray-700 dark:text-gray-300 font-medium">
+                            Biaya Pengiriman:
+                          </span>
+                          <span className="font-semibold text-gray-900 dark:text-gray-100">
+                            {formatRupiah(selectedInvoice.shippingCost || 0)}
                           </span>
                         </div>
                       </div>

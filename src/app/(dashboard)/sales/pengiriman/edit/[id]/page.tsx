@@ -514,6 +514,14 @@ Alasan: ${returnReason}`,
                         )}
                       </span>
                     </div>
+                    <div className="flex justify-between items-center py-2">
+                      <span className="text-gray-700 dark:text-gray-300 font-medium">
+                        Biaya Pengiriman:
+                      </span>
+                      <span className="font-semibold text-gray-900 dark:text-gray-100">
+                        {formatRupiah(delivery.invoice.shippingCost || 0)}
+                      </span>
+                    </div>
                   </div>
                   <div className="space-y-3">
                     <div className="flex justify-between items-center py-2 border-b border-blue-200/50 dark:border-blue-700/50">
@@ -637,7 +645,7 @@ Alasan: ${returnReason}`,
                     type="button"
                     variant="outline"
                     className="text-gray-600 border-gray-300 hover:bg-gray-50 dark:text-gray-400 dark:border-gray-600 dark:hover:bg-gray-900/20"
-                    onClick={() => handleStatusUpdate("CANCELLED")}
+                    onClick={() => handleStatusUpdate("RETURNED")}
                     disabled={isUpdatingStatus || !returnReason.trim()}
                   >
                     ✗ Dibatalkan
@@ -688,15 +696,10 @@ Alasan: ${returnReason}`,
                 />
                 <div className="mt-2 space-y-1">
                   <p className="text-xs text-gray-500 dark:text-gray-400">
-                    <strong>Contoh alasan pengembalian:</strong> Alamat tidak
-                    ditemukan, customer tidak ada di lokasi, barang rusak/cacat,
-                    salah pencet "Berhasil Dikirim", customer komplain setelah
-                    terima barang.
-                  </p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">
-                    <strong>Contoh alasan pembatalan:</strong> Customer
-                    membatalkan pesanan, tidak ada yang terima, cuaca buruk,
-                    kendaraan bermasalah.
+                    <strong>Contoh alasan pengembalian/Pembatalan:</strong>{" "}
+                    Alamat tidak ditemukan, customer tidak ada di lokasi, barang
+                    rusak/cacat, salah pencet "Berhasil Dikirim", customer
+                    komplain setelah terima barang.
                   </p>
                   <p className="text-xs text-blue-600 dark:text-blue-400">
                     💡 <strong>Tips:</strong> Untuk status "Berhasil Dikirim",
@@ -707,18 +710,6 @@ Alasan: ${returnReason}`,
             </div>
           </FormField>
         )}
-
-        {/* Show info if not HELPER
-        {delivery.status === "PENDING" && user?.role !== "HELPER" && (
-          <FormField label="Status Pengiriman">
-            <div className="bg-yellow-50 dark:bg-yellow-900/20 p-4 rounded-lg border border-yellow-200 dark:border-yellow-800">
-              <p className="text-sm text-yellow-800 dark:text-yellow-200">
-                Hanya helper yang dapat mengubah status pengiriman menjadi
-                "Berhasil Dikirim" atau "Dikembalikan".
-              </p>
-            </div>
-          </FormField>
-        )} */}
 
         {/* Display return reason if status is RETURNED or CANCELLED */}
         {(delivery.status === "RETURNED" || delivery.status === "CANCELLED") &&

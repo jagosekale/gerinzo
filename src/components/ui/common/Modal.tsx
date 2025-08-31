@@ -79,7 +79,7 @@ const Modal: React.FC<ModalProps> = ({
         <div
           ref={modalRef}
           className={`
-            relative w-full transform rounded-lg 
+            relative transform rounded-lg 
             bg-white dark:bg-gray-800 
             text-left align-middle shadow-xl transition-all
             ${sizeClasses[size]}

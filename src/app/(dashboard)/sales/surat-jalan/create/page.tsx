@@ -448,6 +448,10 @@ export default function CreateDeliveryNotePage() {
                     {selectedInvoice.discountType === "PERCENTAGE" && " (%)"}
                   </p>
                   <p>
+                    <strong>Biaya Pengiriman:</strong>{" "}
+                    {formatRupiah(selectedInvoice.shippingCost || 0)}
+                  </p>
+                  <p>
                     <strong>Pajak ({selectedInvoice.taxPercentage}%):</strong>{" "}
                     {formatRupiah(selectedInvoice.tax)}
                   </p>
