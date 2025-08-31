@@ -84,10 +84,18 @@ export async function createCustomer(data: CustomerFormData) {
       },
     });
 
-    revalidatePath("/management/customer");
+    revalidatePath("/management/kustomer");
     return { success: true, data: customer };
   } catch (error) {
     console.error("Error creating customer:", error);
+
+    // Handle unique constraint error for code
+    if (error instanceof Error && error.message.includes("Unique constraint")) {
+      return {
+        success: false,
+        error: "Kode customer sudah digunakan",
+      };
+    }
 
     return {
       success: false,
@@ -115,11 +123,20 @@ export async function updateCustomer(id: string, data: CustomerFormData) {
       },
     });
 
-    revalidatePath("/management/customer");
-    revalidatePath(`/management/customer/edit/${id}`);
+    revalidatePath("/management/kustomer");
+    revalidatePath(`/management/kustomer/edit/${id}`);
     return { success: true, data: customer };
   } catch (error) {
     console.error("Error updating customer:", error);
+
+    // Handle unique constraint error for code
+    if (error instanceof Error && error.message.includes("Unique constraint")) {
+      return {
+        success: false,
+        error: "Kode customer sudah digunakan",
+      };
+    }
+
     return { success: false, error: "Failed to update customer" };
   }
 }
@@ -156,7 +173,7 @@ export async function deleteCustomer(id: string) {
       where: { id },
     });
 
-    revalidatePath("/management/customer");
+    revalidatePath("/management/kustomer");
     return { success: true };
   } catch (error) {
     console.error("Error deleting customer:", error);
@@ -182,7 +199,7 @@ export async function toggleCustomerStatus(id: string) {
       },
     });
 
-    revalidatePath("/management/customer");
+    revalidatePath("/management/kustomer");
     return { success: true, data: updatedCustomer };
   } catch (error) {
     console.error("Error toggling customer status:", error);

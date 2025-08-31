@@ -52,7 +52,7 @@ interface InvoiceFormData {
   type: InvoiceType;
   subtotal: number;
   tax: number;
-  taxPercentage: number;
+  taxPercentage: number | undefined; // Allow undefined for initial state
   discount: number;
   discountType: "AMOUNT" | "PERCENTAGE";
   shippingCost: number;
@@ -117,8 +117,9 @@ export default function CreateInvoicePage() {
   );
   const [availableProducts, setAvailableProducts] = useState<Product[]>([]);
   const [availableUsers, setAvailableUsers] = useState<User[]>([]);
-  const [isLoadingData, setIsLoadingData] = useState(true);
+  const [isLoadingData, setIsLoadingData] = useState(false); // Start with false, will be set to true only when needed
   const [errorLoadingData, setErrorLoadingData] = useState<string | null>(null);
+  const [isDataLoaded, setIsDataLoaded] = useState(false); // Flag to prevent re-loading
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(
     null
   );
@@ -131,7 +132,7 @@ export default function CreateInvoicePage() {
     type: InvoiceType.PRODUCT, // Always PRODUCT type
     subtotal: 0,
     tax: 0,
-    taxPercentage: 0,
+    taxPercentage: undefined, // Changed from 0 to undefined to show "Pilih pajak" by default
     discount: 0,
     discountType: "AMOUNT",
     shippingCost: 0,
@@ -158,6 +159,11 @@ export default function CreateInvoicePage() {
   const [formErrors, setFormErrors] = useState<InvoiceFormErrors>({});
 
   useEffect(() => {
+    // Only fetch data if not already loaded and user is available
+    if (isDataLoaded || !user?.id) {
+      return;
+    }
+
     const fetchDataAndCode = async () => {
       try {
         setIsLoadingData(true);
@@ -182,6 +188,7 @@ export default function CreateInvoicePage() {
           code: newCode,
           createdBy: user?.id || "",
         }));
+        setIsDataLoaded(true); // Mark data as loaded
       } catch (error: any) {
         console.error(
           "Kesalahan mengambil data awal atau menghasilkan kode:",
@@ -199,7 +206,17 @@ export default function CreateInvoicePage() {
     };
 
     fetchDataAndCode();
-  }, [user]);
+  }, [user?.id, isDataLoaded]); // Only depend on user ID, not the entire user object
+
+  // Separate useEffect to update createdBy when user is available (without reloading all data)
+  useEffect(() => {
+    if (user?.id && isDataLoaded && formData.createdBy !== user.id) {
+      setFormData(prevData => ({
+        ...prevData,
+        createdBy: user.id,
+      }));
+    }
+  }, [user?.id, isDataLoaded, formData.createdBy]);
 
   // Fungsi untuk menghitung potongan keseluruhan - sama dengan PO
   const calculateOrderLevelDiscount = React.useCallback(
@@ -355,9 +372,9 @@ export default function CreateInvoicePage() {
     //   errors.dueDate = "Tanggal jatuh tempo wajib diisi";
     // }
 
-    // if (!formData.customerId) {
-    //   errors.customerId = "Customer wajib dipilih";
-    // }
+    if (!formData.customerId) {
+      errors.customerId = "Customer wajib dipilih";
+    }
 
     // Tax percentage validation - allow 0 as valid value
     if (
@@ -500,7 +517,7 @@ export default function CreateInvoicePage() {
         type: formData.type,
         subtotal: formData.subtotal,
         tax: formData.tax,
-        taxPercentage: formData.taxPercentage,
+        taxPercentage: formData.taxPercentage ?? 0, // Use 0 if undefined
         discount: formData.discount,
         discountType: formData.discountType,
         shippingCost: formData.shippingCost,
@@ -549,7 +566,7 @@ export default function CreateInvoicePage() {
         type: formData.type,
         subtotal: formData.subtotal,
         tax: formData.tax,
-        taxPercentage: formData.taxPercentage,
+        taxPercentage: formData.taxPercentage ?? 0, // Use 0 if undefined
         discount: formData.discount,
         discountType: formData.discountType,
         shippingCost: formData.shippingCost,
@@ -621,7 +638,7 @@ export default function CreateInvoicePage() {
           discount: formData.discount,
           discountType: formData.discountType,
           tax: formData.tax,
-          taxPercentage: formData.taxPercentage,
+          taxPercentage: formData.taxPercentage ?? 0, // Use 0 if undefined
           shippingCost: formData.shippingCost,
           totalAmount: formData.totalAmount,
 
@@ -647,7 +664,8 @@ export default function CreateInvoicePage() {
     }
   };
 
-  if (isLoadingData) {
+  // Show loading if we're actually loading data OR if user is not available yet
+  if ((isLoadingData && !isDataLoaded) || (!user?.id && !isDataLoaded)) {
     return (
       <div className="bg-white dark:bg-gray-950 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700">
         <ManagementHeader
@@ -776,9 +794,14 @@ export default function CreateInvoicePage() {
           </FormField>
 
           {/* Customer */}
-          <FormField label="Customer" errorMessage={formErrors.customerId}>
+          <FormField
+            label="Customer"
+            required
+            errorMessage={formErrors.customerId}
+          >
             {!!formData.purchaseOrderId ? (
               <Input
+                required
                 type="text"
                 name="customerDisplay"
                 value={

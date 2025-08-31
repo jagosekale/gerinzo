@@ -1176,13 +1176,45 @@ export async function getCancelableInvoices() {
             paymentDate: true,
           },
         },
+        deliveries: {
+          select: {
+            id: true,
+            status: true,
+            deliveryDate: true,
+          },
+          orderBy: {
+            createdAt: "desc",
+          },
+          take: 1, // Get the latest delivery only
+        },
       },
       orderBy: {
         invoiceDate: "desc",
       },
     });
 
-    return invoices;
+    // Filter out invoices that have active deliveries (PENDING or IN_TRANSIT)
+    const cancelableInvoices = invoices.filter(invoice => {
+      const latestDelivery = invoice.deliveries[0]; // Get the latest delivery
+
+      // If no delivery exists, invoice can be canceled
+      if (!latestDelivery) {
+        return true;
+      }
+
+      // If latest delivery is PENDING or IN_TRANSIT, invoice cannot be canceled
+      if (
+        latestDelivery.status === "PENDING" ||
+        latestDelivery.status === "IN_TRANSIT"
+      ) {
+        return false;
+      }
+
+      // For other delivery statuses (DELIVERED, RETURNED, CANCELLED), invoice can be canceled
+      return true;
+    });
+
+    return cancelableInvoices;
   } catch (error) {
     console.error("Error fetching cancelable invoices:", error);
     throw new Error("Gagal mengambil data invoice yang dapat dibatalkan");
@@ -1276,6 +1308,17 @@ export async function getInvoiceForCancellation(id: string) {
             status: true,
           },
         },
+        deliveries: {
+          select: {
+            id: true,
+            status: true,
+            deliveryDate: true,
+            code: true,
+          },
+          orderBy: {
+            createdAt: "desc",
+          },
+        },
       },
     });
 
@@ -1299,6 +1342,12 @@ export async function cancelInvoice(
         where: { id: invoiceId },
         include: {
           payments: true,
+          deliveries: {
+            orderBy: {
+              createdAt: "desc",
+            },
+            take: 1, // Get the latest delivery only
+          },
           purchaseOrder: {
             include: {
               order: true, // Include the related order
@@ -1318,6 +1367,18 @@ export async function cancelInvoice(
 
       if (invoice.status === "COMPLETED") {
         throw new Error("Invoice yang sudah selesai tidak dapat dibatalkan");
+      }
+
+      // Check if invoice has active delivery (PENDING or IN_TRANSIT)
+      const latestDelivery = invoice.deliveries[0];
+      if (
+        latestDelivery &&
+        (latestDelivery.status === "PENDING" ||
+          latestDelivery.status === "IN_TRANSIT")
+      ) {
+        throw new Error(
+          `Invoice tidak dapat dibatalkan karena sedang dalam proses pengiriman (Status: ${latestDelivery.status})`
+        );
       }
 
       // STOCK RESTORATION LOGIC:

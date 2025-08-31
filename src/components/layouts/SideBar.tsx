@@ -463,6 +463,14 @@ export default function SideBar({
             roles: ["ADMIN", "OWNER"],
           },
           {
+            id: "kustomer",
+            label: "Kustomer",
+            icon: "👥",
+            href: "/management/kustomer",
+            children: [],
+            roles: ["ADMIN", "OWNER"],
+          },
+          {
             id: "pajak",
             label: "Pajak",
             icon: "💰",

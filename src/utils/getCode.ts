@@ -75,18 +75,18 @@ async function getLastCodeForCurrentMonth(
         lastCode = lastCategory?.code || null;
         break;
 
-      // case "Customers":
-      //   const lastCustomer = await db.customers.findFirst({
-      //     where: {
-      //       code: {
-      //         startsWith: codePrefix,
-      //       },
-      //     },
-      //     orderBy: { code: "desc" },
-      //     select: { code: true },
-      //   });
-      //   lastCode = lastCustomer?.code || null;
-      //   break;
+      case "Customers":
+        const lastCustomer = await db.customers.findFirst({
+          where: {
+            code: {
+              startsWith: codePrefix,
+            },
+          },
+          orderBy: { code: "desc" },
+          select: { code: true },
+        });
+        lastCode = lastCustomer?.code || null;
+        break;
 
       case "Products":
         const lastProduct = await db.products.findFirst({

@@ -60,7 +60,7 @@ interface InvoiceFormData {
   type: InvoiceType;
   subtotal: number;
   tax: number;
-  taxPercentage: number;
+  taxPercentage: number | undefined; // Allow undefined for initial state
   discount: number;
   discountType: "AMOUNT" | "PERCENTAGE";
   discountDetail?: string;
@@ -171,7 +171,7 @@ export default function EditInvoicePage() {
     type: InvoiceType.PRODUCT, // Always PRODUCT type
     subtotal: 0,
     tax: 0,
-    taxPercentage: 0,
+    taxPercentage: undefined, // Changed from 0 to undefined to show "Pilih pajak" by default
     discount: 0,
     discountType: "AMOUNT",
     shippingCost: 0,
@@ -467,6 +467,10 @@ export default function EditInvoicePage() {
       errors.invoiceDate = "Tanggal invoice wajib diisi";
     }
 
+    if (!formData.customerId) {
+      errors.customerId = "Customer wajib dipilih";
+    }
+
     // Tax percentage validation - allow 0 as valid value
     if (
       formData.taxPercentage === undefined ||
@@ -504,7 +508,7 @@ export default function EditInvoicePage() {
         type: formData.type,
         subtotal: formData.subtotal,
         tax: formData.tax,
-        taxPercentage: formData.taxPercentage,
+        taxPercentage: formData.taxPercentage ?? 0, // Use 0 if undefined
         discount: formData.discount,
         discountType: formData.discountType,
         shippingCost: formData.shippingCost,
@@ -669,7 +673,7 @@ export default function EditInvoicePage() {
         discount: formData.discount,
         discountType: formData.discountType,
         tax: formData.tax,
-        taxPercentage: formData.taxPercentage,
+        taxPercentage: formData.taxPercentage ?? 0, // Use 0 if undefined
         shippingCost: formData.shippingCost,
         totalAmount: formData.totalAmount,
 

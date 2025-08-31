@@ -377,10 +377,12 @@ Alasan: ${returnReason}`,
             </div>
             <div>
               <p>
-                <strong>Customer:</strong> {delivery.invoice.customer.name}
+                <strong>Customer:</strong>{" "}
+                {delivery.invoice.customer?.name || "Tidak tersedia"}
               </p>
               <p>
-                <strong>Alamat:</strong> {delivery.invoice.customer.address}
+                <strong>Alamat:</strong>{" "}
+                {delivery.invoice.customer?.address || "Tidak tersedia"}
               </p>
             </div>
           </div>
