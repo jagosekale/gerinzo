@@ -20,7 +20,7 @@ import { useSharedData } from "@/contexts/StaticData";
 import { toast } from "sonner";
 import { formatRupiah } from "@/utils/formatRupiah";
 import { Trash2, Plus } from "lucide-react";
-import { generateCodeByTable } from "@/utils/getCode"; // Pastikan path ini benar
+// generateCodeByTable import removed - no longer needed in frontend
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 
 interface ProductionLogItemFormData {
@@ -31,7 +31,7 @@ interface ProductionLogItemFormData {
 }
 
 interface ProductionLogFormData {
-  code: string; // [PERUBAHAN] Tambahkan 'code' ke interface
+  // code removed - now auto-generated in server
   productionDate: string;
   notes: string;
   producedById: string;
@@ -89,58 +89,48 @@ export default function CreateProductionLogPage() {
 
   const [formErrors, setFormErrors] = useState<ProductionLogFormErrors>({});
 
-  // [PERUBAHAN] useEffect untuk fetch data dan generate code
+  // useEffect untuk fetch data
   useEffect(() => {
-    const fetchDataAndCode = async () => {
+    const fetchData = async () => {
       try {
         setIsLoadingData(true);
         setErrorLoadingData(null); // Reset error
 
-        // [PERUBAHAN] Lakukan Promise.all untuk mengambil semua data yang dibutuhkan
-        // Termasuk generate code, pastikan nama model 'Productions' sesuai schema.prisma
-        const [products, newCode] = await Promise.all([
-          getAvailableProducts(),
-          generateCodeByTable("Productions"), // [PERUBAHAN] Panggil generateCodeByTable di sini
-        ]);
+        // Fetch products data only
+        const products = await getAvailableProducts();
 
         setAvailableProducts(products);
         setFormData((prevData) => ({
           ...prevData,
-          code: newCode, // Set kode yang digenerate
           producedById: user?.id || prevData.producedById,
         }));
       } catch (error: any) {
-        // Tangkap error dengan tipe 'any' untuk mengakses 'message'
-        console.error("Error fetching initial data or generating code:", error);
+        console.error("Error fetching initial data:", error);
         setErrorLoadingData(
-          error.message || "Gagal memuat data awal atau menghasilkan kode."
+          error.message || "Gagal memuat data awal."
         );
         toast.error(
-          error.message || "Gagal memuat data awal atau menghasilkan kode."
+          error.message || "Gagal memuat data awal."
         );
-        // Opsi: Reset form atau atur nilai default jika terjadi error fatal
+        // Reset form on error
         setFormData({
-          code: "",
           productionDate: new Date().toISOString().split("T")[0],
           notes: "",
           producedById: "",
           items: [{ productId: "", quantity: 0, notes: "" }],
         });
       } finally {
-        setIsLoadingData(false); // Selesai loading
+        setIsLoadingData(false);
       }
     };
 
-    fetchDataAndCode();
-  }, [user]); // Array dependensi dengan user agar berjalan saat komponen mount dan saat user berubah
+    fetchData();
+  }, [user]);
 
   const validateForm = (): boolean => {
     const errors: ProductionLogFormErrors = {};
 
-    // [PERUBAHAN] Validasi untuk code
-    if (!formData.code.trim()) {
-      errors.code = "Kode produksi wajib diisi.";
-    }
+    // Code validation removed - auto-generated in server
 
     if (!formData.productionDate) {
       errors.productionDate = "Tanggal produksi wajib diisi";
@@ -261,7 +251,7 @@ export default function CreateProductionLogPage() {
 
     try {
       const result = await createProductionLog({
-        code: formData.code, // [PERUBAHAN] Kirimkan kode yang sudah digenerate
+        // code removed - auto-generated in server
         productionDate: new Date(formData.productionDate),
         notes: formData.notes || undefined,
         producedById: formData.producedById,
@@ -279,13 +269,10 @@ export default function CreateProductionLogPage() {
       } else {
         const errorMessage = result.error || "Gagal membuat production log";
         toast.error(errorMessage);
-        // Mungkin set error ke field code jika ada konflik kode?
+        // Set general error for form validation
         setFormErrors((prevErrors) => ({
           ...prevErrors,
-          code: result.error?.includes("duplicate")
-            ? "Kode ini sudah ada. Harap coba lagi."
-            : undefined,
-          // Fallback error message for general form errors
+          // Remove code error handling since code is auto-generated
           producedById: result.error, // Example if producedById is causing an error
         }));
       }
@@ -301,12 +288,11 @@ export default function CreateProductionLogPage() {
     }
   };
 
-  // [PERUBAHAN] Conditional rendering untuk loading atau error data/kode
   if (isLoadingData) {
     return (
       <div className="flex justify-center items-center p-8 bg-white dark:bg-gray-950 rounded-lg shadow-sm">
         <div className="text-gray-500 dark:text-gray-400">
-          Memuat data dan menghasilkan kode...
+          Memuat data produk...
         </div>
       </div>
     );
@@ -337,22 +323,7 @@ export default function CreateProductionLogPage() {
         handleFormSubmit={handleFormSubmit}
       >
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* [BARU] Field Kode Produksi */}
-          <FormField
-            label="Kode Produksi"
-            htmlFor="code"
-            required
-            errorMessage={formErrors.code}
-          >
-            <Input
-              type="text"
-              name="code"
-              value={formData.code}
-              readOnly // Kode digenerate otomatis, tidak bisa diubah manual
-              className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2 bg-gray-100 cursor-default dark:bg-gray-800 dark:border-gray-600 dark:text-gray-300"
-            />
-          </FormField>
-
+          {/* Code field removed - now auto-generated in server */}
           <FormField
             label="Tanggal Produksi"
             errorMessage={formErrors.productionDate}
