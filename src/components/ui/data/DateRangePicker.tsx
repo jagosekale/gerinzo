@@ -32,33 +32,91 @@ const DateRangePicker: React.FC<DateRangePickerProps> = ({
   const [tempStartDate, setTempStartDate] = useState(startDate);
   const [tempEndDate, setTempEndDate] = useState(endDate);
 
-  // Default presets
+  // Default presets - Monthly selection in Indonesian
   const defaultPresets: DateRangePreset[] = [
-    { label: "All Time", range: [new Date(0), new Date()] },
+    { label: "Semua Waktu", range: [new Date(0), new Date()] },
     {
-      label: "Last 7 Days",
-      range: [new Date(Date.now() - 7 * 24 * 60 * 60 * 1000), new Date()],
-    },
-    {
-      label: "Last 30 Days",
-      range: [new Date(Date.now() - 30 * 24 * 60 * 60 * 1000), new Date()],
-    },
-    {
-      label: "Last 90 Days",
-      range: [new Date(Date.now() - 90 * 24 * 60 * 60 * 1000), new Date()],
-    },
-    {
-      label: "This Month",
+      label: "Januari",
       range: [
-        new Date(new Date().getFullYear(), new Date().getMonth(), 1),
-        new Date(),
+        new Date(new Date().getFullYear(), 0, 1), // January 1st
+        new Date(new Date().getFullYear(), 0, 31, 23, 59, 59, 999), // January 31st
       ],
     },
     {
-      label: "Last Month",
+      label: "Februari",
       range: [
-        new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1),
-        new Date(new Date().getFullYear(), new Date().getMonth(), 0),
+        new Date(new Date().getFullYear(), 1, 1), // February 1st
+        new Date(new Date().getFullYear(), 1 + 1, 0, 23, 59, 59, 999), // Last day of February
+      ],
+    },
+    {
+      label: "Maret",
+      range: [
+        new Date(new Date().getFullYear(), 2, 1), // March 1st
+        new Date(new Date().getFullYear(), 2, 31, 23, 59, 59, 999), // March 31st
+      ],
+    },
+    {
+      label: "April",
+      range: [
+        new Date(new Date().getFullYear(), 3, 1), // April 1st
+        new Date(new Date().getFullYear(), 3, 30, 23, 59, 59, 999), // April 30th
+      ],
+    },
+    {
+      label: "Mei",
+      range: [
+        new Date(new Date().getFullYear(), 4, 1), // May 1st
+        new Date(new Date().getFullYear(), 4, 31, 23, 59, 59, 999), // May 31st
+      ],
+    },
+    {
+      label: "Juni",
+      range: [
+        new Date(new Date().getFullYear(), 5, 1), // June 1st
+        new Date(new Date().getFullYear(), 5, 30, 23, 59, 59, 999), // June 30th
+      ],
+    },
+    {
+      label: "Juli",
+      range: [
+        new Date(new Date().getFullYear(), 6, 1), // July 1st
+        new Date(new Date().getFullYear(), 6, 31, 23, 59, 59, 999), // July 31st
+      ],
+    },
+    {
+      label: "Agustus",
+      range: [
+        new Date(new Date().getFullYear(), 7, 1), // August 1st
+        new Date(new Date().getFullYear(), 7, 31, 23, 59, 59, 999), // August 31st
+      ],
+    },
+    {
+      label: "September",
+      range: [
+        new Date(new Date().getFullYear(), 8, 1), // September 1st
+        new Date(new Date().getFullYear(), 8, 30, 23, 59, 59, 999), // September 30th
+      ],
+    },
+    {
+      label: "Oktober",
+      range: [
+        new Date(new Date().getFullYear(), 9, 1), // October 1st
+        new Date(new Date().getFullYear(), 9, 31, 23, 59, 59, 999), // October 31st
+      ],
+    },
+    {
+      label: "November",
+      range: [
+        new Date(new Date().getFullYear(), 10, 1), // November 1st
+        new Date(new Date().getFullYear(), 10, 30, 23, 59, 59, 999), // November 30th
+      ],
+    },
+    {
+      label: "Desember",
+      range: [
+        new Date(new Date().getFullYear(), 11, 1), // December 1st
+        new Date(new Date().getFullYear(), 11, 31, 23, 59, 59, 999), // December 31st
       ],
     },
   ];
@@ -70,7 +128,7 @@ const DateRangePicker: React.FC<DateRangePickerProps> = ({
       startDate.getTime() === 0 &&
       endDate.getTime() === new Date().getTime()
     ) {
-      return "All Time";
+      return "Semua Waktu";
     }
     return `${formatDate(tempStartDate)} - ${formatDate(tempEndDate)}`; // Use Indonesia format
   };
@@ -97,7 +155,7 @@ const DateRangePicker: React.FC<DateRangePickerProps> = ({
   };
 
   const handleClear = () => {
-    const allTimeRange = [new Date(0), new Date()]; // Default to All Time
+    const allTimeRange = [new Date(0), new Date()]; // Default to Semua Waktu
     setTempStartDate(allTimeRange[0]);
     setTempEndDate(allTimeRange[1]);
     onDatesChange({ startDate: allTimeRange[0], endDate: allTimeRange[1] }); // Notify parent component
@@ -105,13 +163,19 @@ const DateRangePicker: React.FC<DateRangePickerProps> = ({
   };
 
   const renderPresets = () => (
-    <div className={`${isMobile ? "grid grid-cols-2 gap-2" : "space-y-2"}`}>
+    <div
+      className={`${
+        isMobile
+          ? "grid grid-cols-2 gap-2 max-h-60 overflow-y-auto"
+          : "space-y-1 h-full overflow-y-auto scrollbar-thin scrollbar-thumb-gray-300 dark:scrollbar-thumb-gray-600 scrollbar-track-transparent pr-1"
+      }`}
+    >
       {allPresets.map((preset, index) => (
         <Button
           key={index}
           variant="outline"
-          size={isMobile ? "small" : "medium"}
-          className="w-full text-xs md:text-sm"
+          size="small"
+          className="w-full text-xs flex-shrink-0 py-1 px-2"
           onClick={() => handlePresetClick(preset)}
         >
           {preset.label}
@@ -128,7 +192,7 @@ const DateRangePicker: React.FC<DateRangePickerProps> = ({
         onClick={handleClear} // Clear button added
         className="flex-1"
       >
-        Clear
+        Hapus
       </Button>
       <Button
         variant="outline"
@@ -136,14 +200,14 @@ const DateRangePicker: React.FC<DateRangePickerProps> = ({
         onClick={handleCancel}
         className="flex-1"
       >
-        Cancel
+        Batal
       </Button>
       <Button
         size={isMobile ? "small" : "medium"}
         onClick={handleApply}
         className="flex-1"
       >
-        Apply
+        Terapkan
       </Button>
     </div>
   );
@@ -163,19 +227,23 @@ const DateRangePicker: React.FC<DateRangePickerProps> = ({
       <Modal
         isOpen={isOpen}
         onClose={() => setIsOpen(false)}
-        title="Select Date Range"
+        title="Pilih Rentang Tanggal"
         size={isMobile ? "sm" : "lg"}
         footer={renderModalFooter()}
       >
-        <div className="flex flex-col md:flex-row">
-          <div className={`${isMobile ? "mb-4" : "w-1/4 pr-4 border-r"}`}>
-            <h3 className="text-sm font-medium text-gray-900 dark:text-white mb-3">
-              Quick Select
+        <div className="flex flex-col md:flex-row md:h-72">
+          <div
+            className={`${
+              isMobile ? "mb-4" : "w-1/5 pr-3 border-r flex flex-col"
+            }`}
+          >
+            <h3 className="text-xs font-medium text-gray-900 dark:text-white mb-2 flex-shrink-0">
+              Pilih Cepat
             </h3>
-            {renderPresets()}
+            <div className="flex-1 min-h-0">{renderPresets()}</div>
           </div>
 
-          <div className="flex-grow">
+          <div className="flex-grow md:pl-4">
             <Calendar
               startDate={tempStartDate}
               endDate={tempEndDate}
