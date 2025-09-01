@@ -1,6 +1,7 @@
 import jsPDF from "jspdf";
 
 export type DeliveryNoteItem = {
+  productCode: string;
   productName: string;
   quantity: number;
   price: number;
@@ -117,13 +118,28 @@ export function generateDeliveryNotePdf(data: DeliveryNoteData) {
   doc.setFont("helvetica", "bold").setFontSize(10);
   const tableStartY = y;
 
-  // Table headers
-  doc.text("No", left, y);
-  doc.text("Nama Produk", left + 40, y);
-  doc.text("Qty", left + 280, y);
-  doc.text("Harga", left + 330, y);
-  doc.text("Potongan", left + 400, y);
-  doc.text("Total", left + 480, y);
+  // Define column positions and widths for better spacing
+  const colPositions = {
+    no: left,
+    code: left + 30,
+    name: left + 130, // Moved right to give more space for code
+    qty: left + 370,
+    unit: left + 420
+  };
+
+  // Table headers with better spacing and centering
+  const headers = ["No", "Kode", "Nama Produk", "Qty", "Unit"];
+  const headerPositions = [colPositions.no, colPositions.code, colPositions.name, colPositions.qty, colPositions.unit];
+  const columnWidths = [25, 95, 235, 45, 45]; // Increased code column width from 65 to 95
+  
+  headers.forEach((header, index) => {
+    if (index === 2) { // Nama Produk - left aligned
+      doc.text(header, headerPositions[index], y);
+    } else { // Others - centered
+      const headerWidth = doc.getTextWidth(header);
+      doc.text(header, headerPositions[index] + (columnWidths[index] - headerWidth) / 2, y);
+    }
+  });
 
   // Header line
   doc.setLineWidth(0.5);
@@ -131,43 +147,70 @@ export function generateDeliveryNotePdf(data: DeliveryNoteData) {
 
   y += 20;
 
-  // Items
+  // Items with better text wrapping and positioning
   doc.setFont("helvetica", "normal");
   data.items.forEach((item, index) => {
-    doc.text(String(index + 1), left, y);
-    doc.text(item.productName, left + 40, y);
-    doc.text(String(item.quantity), left + 280, y);
-    doc.text(formatRupiah(item.price), left + 330, y);
+    // Number (centered)
+    const noText = String(index + 1);
+    const noWidth = doc.getTextWidth(noText);
+    doc.text(noText, colPositions.no + (25 - noWidth) / 2, y);
+    
+    // Product Code (centered with wider column)
+    const codeWidth = doc.getTextWidth(item.productCode);
+    doc.text(item.productCode, colPositions.code + (95 - codeWidth) / 2, y);
+    
+    // Product Name - handle long text
+    const productName = item.productName;
+    if (productName.length > 35) {
+      // Split long product names into multiple lines
+      const words = productName.split(' ');
+      let line1 = '';
+      let line2 = '';
+      
+      for (let i = 0; i < words.length; i++) {
+        if (line1.length + words[i].length < 35) {
+          line1 += (line1 ? ' ' : '') + words[i];
+        } else {
+          line2 += (line2 ? ' ' : '') + words[i];
+        }
+      }
+      
+      doc.text(line1, colPositions.name, y);
+      if (line2) {
+        doc.text(line2, colPositions.name, y + 12);
+      }
+    } else {
+      doc.text(productName, colPositions.name, y);
+    }
+    
+    // Quantity (centered)
+    const qtyText = String(item.quantity);
+    const qtyWidth = doc.getTextWidth(qtyText);
+    doc.text(qtyText, colPositions.qty + (45 - qtyWidth) / 2, y);
+    
+    // Unit (centered)
+    const unitWidth = doc.getTextWidth("PCS");
+    doc.text("PCS", colPositions.unit + (45 - unitWidth) / 2, y);
 
-    const discountText =
-      item.discountType === "PERCENTAGE"
-        ? `${item.discount}%`
-        : formatRupiah(item.discount);
-    doc.text(discountText, left + 400, y);
-    doc.text(formatRupiah(item.totalPrice), left + 480, y);
-
-    y += 16;
+    y += 18; // Increased spacing between rows
   });
 
   // Table footer line
   doc.setLineWidth(0.5);
   doc.line(left, y, pageWidth - 40, y);
+  
+  // Add vertical lines for table structure
+  const tableHeight = y - (tableStartY + 5);
+  
+  // Vertical lines
+  doc.line(left, tableStartY + 5, left, y); // Left border
+  doc.line(colPositions.code - 5, tableStartY + 5, colPositions.code - 5, y); // After No
+  doc.line(colPositions.name - 5, tableStartY + 5, colPositions.name - 5, y); // After Code
+  doc.line(colPositions.qty - 5, tableStartY + 5, colPositions.qty - 5, y); // After Name
+  doc.line(colPositions.unit - 5, tableStartY + 5, colPositions.unit - 5, y); // After Qty
+  doc.line(pageWidth - 40, tableStartY + 5, pageWidth - 40, y); // Right border
+  
   y += 20;
-
-  // Totals
-  doc.setFont("helvetica", "bold");
-  doc.text(`Subtotal: ${formatRupiah(data.subtotal)}`, left + 350, y);
-  y += 14;
-  doc.text(`Potongan: ${formatRupiah(data.discount)}`, left + 350, y);
-  y += 14;
-  doc.text(
-    `Pajak (${data.taxPercentage}%): ${formatRupiah(data.tax)}`,
-    left + 350,
-    y
-  );
-  y += 14;
-  doc.text(`Total: ${formatRupiah(data.totalAmount)}`, left + 350, y);
-  y += 30;
 
   // Notes
   if (data.notes) {

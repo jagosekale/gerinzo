@@ -11,9 +11,6 @@ export type CustomerFormData = {
   phone?: string;
   address: string;
   city: string;
-  latitude?: number;
-  longitude?: number;
-  creditLimit: number;
   isActive: boolean;
 };
 
@@ -77,9 +74,6 @@ export async function createCustomer(data: CustomerFormData) {
         phone: data.phone || null,
         address: data.address,
         city: data.city,
-        latitude: data.latitude || null,
-        longitude: data.longitude || null,
-        creditLimit: data.creditLimit,
         isActive: data.isActive,
       },
     });
@@ -116,9 +110,6 @@ export async function updateCustomer(id: string, data: CustomerFormData) {
         phone: data.phone || null,
         address: data.address,
         city: data.city,
-        latitude: data.latitude || null,
-        longitude: data.longitude || null,
-        creditLimit: data.creditLimit,
         isActive: data.isActive,
       },
     });

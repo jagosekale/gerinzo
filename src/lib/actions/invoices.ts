@@ -673,7 +673,7 @@ async function restoreStockForCancellation(
     // Create new stock movement for cancellation (don't delete original)
     const restorationMovement = await tx.stockMovements.create({
       data: {
-        type: StockMovementType.ADJUSTMENT_IN,
+        type: StockMovementType.RETURN_IN,
         quantity: movement.quantity,
         previousStock: previousStock,
         newStock: newStock,

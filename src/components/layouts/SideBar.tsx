@@ -454,6 +454,14 @@ export default function SideBar({
             children: [],
             roles: ["ADMIN", "OWNER"],
           },
+          {
+            id: "profil",
+            label: "Profil",
+            icon: "🏢",
+            href: "/management/profil",
+            children: [],
+            roles: ["ADMIN", "OWNER"],
+          },
           // {
           //   id: "me",
           //   label: "Me (Demo)",

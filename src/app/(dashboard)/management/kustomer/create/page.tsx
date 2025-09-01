@@ -22,9 +22,6 @@ interface CustomerFormData {
   phone: string;
   address: string;
   city: string;
-  latitude: string;
-  longitude: string;
-  creditLimit: string;
   isActive: boolean;
 }
 
@@ -35,9 +32,6 @@ interface CustomerFormErrors {
   phone?: string;
   address?: string;
   city?: string;
-  latitude?: string;
-  longitude?: string;
-  creditLimit?: string;
 }
 
 export default function CreateCustomerPage() {
@@ -55,9 +49,6 @@ export default function CreateCustomerPage() {
     phone: "",
     address: "",
     city: "",
-    latitude: "",
-    longitude: "",
-    creditLimit: "0",
     isActive: true,
   });
 
@@ -142,21 +133,6 @@ export default function CreateCustomerPage() {
       errors.email = "Format email tidak valid";
     }
 
-    if (formData.latitude && isNaN(Number(formData.latitude))) {
-      errors.latitude = "Latitude harus berupa angka";
-    }
-
-    if (formData.longitude && isNaN(Number(formData.longitude))) {
-      errors.longitude = "Longitude harus berupa angka";
-    }
-
-    if (
-      isNaN(Number(formData.creditLimit)) ||
-      Number(formData.creditLimit) < 0
-    ) {
-      errors.creditLimit = "Limit kredit harus berupa angka positif";
-    }
-
     setFormErrors(errors);
     return Object.keys(errors).length === 0;
   };
@@ -179,9 +155,6 @@ export default function CreateCustomerPage() {
         phone: formData.phone || undefined,
         address: formData.address,
         city: formData.city,
-        latitude: formData.latitude ? Number(formData.latitude) : undefined,
-        longitude: formData.longitude ? Number(formData.longitude) : undefined,
-        creditLimit: Number(formData.creditLimit),
         isActive: formData.isActive,
       };
 
@@ -234,65 +207,64 @@ export default function CreateCustomerPage() {
         handleFormSubmit={handleFormSubmit}
         disableSubmit={isSubmitting}
       >
-        {/* Kode Customer */}
-        <FormField
-          label="Kode Customer"
-          required
-          errorMessage={formErrors.code}
-        >
-          <Input
-            type="text"
-            name="code"
-            value={formData.code}
-            onChange={e => handleInputChange("code", e.target.value)}
-            placeholder="Kode customer"
-            disabled={isSubmitting}
-            className={formErrors.code ? "border-red-500" : ""}
-          />
-        </FormField>
+        {/* Kode Customer & Nama Customer */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <FormField label="Kode Customer" errorMessage={formErrors.code}>
+            <Input
+              readOnly
+              type="text"
+              name="code"
+              value={formData.code}
+              onChange={e => handleInputChange("code", e.target.value)}
+              placeholder="Kode customer"
+              disabled={isSubmitting}
+              className={formErrors.code ? "border-red-500" : ""}
+            />
+          </FormField>
 
-        {/* Nama Customer */}
-        <FormField
-          label="Nama Customer"
-          required
-          errorMessage={formErrors.name}
-        >
-          <Input
-            type="text"
-            name="name"
-            value={formData.name}
-            onChange={e => handleInputChange("name", e.target.value)}
-            placeholder="Nama customer"
-            disabled={isSubmitting}
-            className={formErrors.name ? "border-red-500" : ""}
-          />
-        </FormField>
+          <FormField
+            label="Nama Customer"
+            required
+            errorMessage={formErrors.name}
+          >
+            <Input
+              type="text"
+              name="name"
+              value={formData.name}
+              onChange={e => handleInputChange("name", e.target.value)}
+              placeholder="Nama customer"
+              disabled={isSubmitting}
+              className={formErrors.name ? "border-red-500" : ""}
+            />
+          </FormField>
+        </div>
 
-        {/* Email */}
-        <FormField label="Email" errorMessage={formErrors.email}>
-          <Input
-            type="email"
-            name="email"
-            value={formData.email}
-            onChange={e => handleInputChange("email", e.target.value)}
-            placeholder="email@example.com"
-            disabled={isSubmitting}
-            className={formErrors.email ? "border-red-500" : ""}
-          />
-        </FormField>
+        {/* Email & Telepon */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <FormField label="Email" errorMessage={formErrors.email}>
+            <Input
+              type="email"
+              name="email"
+              value={formData.email}
+              onChange={e => handleInputChange("email", e.target.value)}
+              placeholder="email@example.com"
+              disabled={isSubmitting}
+              className={formErrors.email ? "border-red-500" : ""}
+            />
+          </FormField>
 
-        {/* Telepon */}
-        <FormField label="Telepon" errorMessage={formErrors.phone}>
-          <Input
-            type="tel"
-            name="phone"
-            value={formData.phone}
-            onChange={e => handleInputChange("phone", e.target.value)}
-            placeholder="08xxxxxxxxxx"
-            disabled={isSubmitting}
-            className={formErrors.phone ? "border-red-500" : ""}
-          />
-        </FormField>
+          <FormField label="Telepon" required errorMessage={formErrors.phone}>
+            <Input
+              type="tel"
+              name="phone"
+              value={formData.phone}
+              onChange={e => handleInputChange("phone", e.target.value)}
+              placeholder="08xxxxxxxxxx"
+              disabled={isSubmitting}
+              className={formErrors.phone ? "border-red-500" : ""}
+            />
+          </FormField>
+        </div>
 
         {/* Alamat */}
         <FormField label="Alamat" required errorMessage={formErrors.address}>
@@ -307,82 +279,36 @@ export default function CreateCustomerPage() {
           />
         </FormField>
 
-        {/* Kota */}
-        <FormField label="Kota" required errorMessage={formErrors.city}>
-          <Input
-            type="text"
-            name="city"
-            value={formData.city}
-            onChange={e => handleInputChange("city", e.target.value)}
-            placeholder="Nama kota"
-            disabled={isSubmitting}
-            className={formErrors.city ? "border-red-500" : ""}
-          />
-        </FormField>
-
-        {/* Koordinat */}
+        {/* Kota & Status Aktif */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <FormField label="Latitude" errorMessage={formErrors.latitude}>
+          <FormField label="Kota" required errorMessage={formErrors.city}>
             <Input
-              type="number"
-              name="latitude"
-              step="any"
-              value={formData.latitude}
-              onChange={e => handleInputChange("latitude", e.target.value)}
-              placeholder="-6.2088"
+              type="text"
+              name="city"
+              value={formData.city}
+              onChange={e => handleInputChange("city", e.target.value)}
+              placeholder="Nama kota"
               disabled={isSubmitting}
-              className={formErrors.latitude ? "border-red-500" : ""}
+              className={formErrors.city ? "border-red-500" : ""}
             />
           </FormField>
 
-          <FormField label="Longitude" errorMessage={formErrors.longitude}>
-            <Input
-              type="number"
-              name="longitude"
-              step="any"
-              value={formData.longitude}
-              onChange={e => handleInputChange("longitude", e.target.value)}
-              placeholder="106.8456"
-              disabled={isSubmitting}
-              className={formErrors.longitude ? "border-red-500" : ""}
-            />
+          <FormField label="Status">
+            <div className="flex items-center space-x-2">
+              <input
+                type="checkbox"
+                id="isActive"
+                checked={formData.isActive}
+                onChange={e => handleInputChange("isActive", e.target.checked)}
+                disabled={isSubmitting}
+                className="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+              />
+              <label htmlFor="isActive" className="text-sm text-gray-700">
+                Customer Aktif
+              </label>
+            </div>
           </FormField>
         </div>
-
-        {/* Limit Kredit */}
-        <FormField
-          label="Limit Kredit"
-          required
-          errorMessage={formErrors.creditLimit}
-        >
-          <Input
-            type="number"
-            name="creditLimit"
-            min="0"
-            value={formData.creditLimit}
-            onChange={e => handleInputChange("creditLimit", e.target.value)}
-            placeholder="0"
-            disabled={isSubmitting}
-            className={formErrors.creditLimit ? "border-red-500" : ""}
-          />
-        </FormField>
-
-        {/* Status Aktif */}
-        <FormField label="Status">
-          <div className="flex items-center space-x-2">
-            <input
-              type="checkbox"
-              id="isActive"
-              checked={formData.isActive}
-              onChange={e => handleInputChange("isActive", e.target.checked)}
-              disabled={isSubmitting}
-              className="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-            />
-            <label htmlFor="isActive" className="text-sm text-gray-700">
-              Customer Aktif
-            </label>
-          </div>
-        </FormField>
       </ManagementForm>
     </div>
   );
