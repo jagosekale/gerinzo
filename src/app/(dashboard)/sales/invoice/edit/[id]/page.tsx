@@ -100,6 +100,7 @@ interface Product {
   unit: string;
   price: number;
   currentStock: number;
+  bottlesPerCrate: number; // Add bottlesPerCrate field
 }
 
 interface User {
@@ -642,14 +643,18 @@ export default function EditInvoicePage() {
         .filter(item => item.productId && item.quantity > 0)
         .map(item => {
           const product = availableProducts.find(p => p.id === item.productId);
+          const bottlesPerCrate = product?.bottlesPerCrate || 24; // Use from database, fallback to 24
+          const crates = item.quantity; // Quantity in form represents number of crates
+          const totalBottles = crates * bottlesPerCrate; // Calculate total bottles
           return {
-            productName: product?.name || "Unknown Product",
-            description: item.description,
-            quantity: item.quantity,
-            price: item.price,
-            discount: item.discount,
-            discountType: item.discountType,
-            totalPrice: item.totalPrice,
+            description: product?.name || "Unknown Product",
+            bottlesPerCrate: bottlesPerCrate,
+            crates: crates,
+            totalBottles: totalBottles,
+            pricePerCrate: item.price,
+            discount: item.discount || 0,
+            discountType: item.discountType || "AMOUNT",
+            total: item.totalPrice,
           };
         });
 
@@ -665,11 +670,16 @@ export default function EditInvoicePage() {
         dueDate: formData.dueDate
           ? formatDate(new Date(formData.dueDate))
           : undefined,
+        poNo: formData.purchaseOrderId
+          ? availablePurchaseOrders.find(
+              po => po.id === formData.purchaseOrderId
+            )?.code || formData.purchaseOrderId
+          : undefined,
+        quotationNo: undefined,
 
         // Customer Information
         customerName: selectedCustomer.name,
         customerAddress: selectedCustomer.address,
-        customerPhone: selectedCustomer.phone || undefined,
 
         // Items
         items: items,
@@ -679,18 +689,17 @@ export default function EditInvoicePage() {
         discount: formData.discount,
         discountType: formData.discountType,
         tax: formData.tax,
-        taxPercentage: formData.taxPercentage ?? 0, // Use 0 if undefined
+        taxPercentage: formData.taxPercentage,
         shippingCost: formData.shippingCost,
         totalAmount: formData.totalAmount,
 
-        // Additional Info
-        notes: formData.notes,
+        // Bank Info & Terms
         bankInfo: companyProfile?.bankAccountNumber
           ? `${companyProfile.accountType} ${companyProfile.bankAccountNumber} a.n. ${companyProfile.name}`
           : "BCA 1855999911 a.n. CV HM Jaya Berkah",
-        terms: "NET 7 DAYS",
+
+        // Representative
         representative: companyProfile?.owner || "LAILATUL QAMARIYAH",
-        createdBy: user?.name || "",
       };
 
       generateInvoicePdf(pdfData);
@@ -1516,7 +1525,7 @@ export default function EditInvoicePage() {
                         Harga Per Krat
                       </th>
                       <th className="border border-gray-200 dark:border-gray-600 px-2 py-2 text-left text-m font-medium text-gray-700 dark:text-gray-300 w-[160px]">
-                        Potongan
+                        Potonganongan
                       </th>
                       <th className="border border-gray-200 dark:border-gray-600 px-2 py-2 text-left text-m font-medium text-gray-700 dark:text-gray-300 w-[140px]">
                         Total

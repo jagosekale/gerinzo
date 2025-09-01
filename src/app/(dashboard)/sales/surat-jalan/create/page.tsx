@@ -242,11 +242,14 @@ export default function CreateDeliveryNotePage() {
           selectedInvoice.invoiceItems?.map(item => ({
             productCode: item.products.code,
             productName: item.products.name,
-            quantity: item.quantity,
+            quantity: item.quantity, // Number of crates
+            bottlesPerCrate: item.products.bottlesPerCrate || 24, // Use from database, fallback to 24
+            totalBottles: item.quantity * (item.products.bottlesPerCrate || 24), // Calculate total bottles
             price: item.price,
             discount: item.discount,
             discountType: item.discountType as "FIXED" | "PERCENTAGE",
             totalPrice: item.totalPrice,
+            notes: undefined, // No notes for individual items in this context
           })) || [];
 
         const pdfData: DeliveryNoteData = {
@@ -482,17 +485,20 @@ export default function CreateDeliveryNotePage() {
                       <table className="w-full table-fixed border-collapse bg-white dark:bg-gray-900">
                         <thead>
                           <tr className="bg-gray-50 dark:bg-gray-800">
+                            <th className="border border-gray-200 dark:border-gray-600 px-2 py-2 text-left text-m font-medium text-gray-700 dark:text-gray-300 w-[50px]">
+                              No
+                            </th>
                             <th className="border border-gray-200 dark:border-gray-600 px-2 py-2 text-left text-m font-medium text-gray-700 dark:text-gray-300 w-[120px]">
                               Kode
                             </th>
                             <th className="border border-gray-200 dark:border-gray-600 px-2 py-2 text-left text-m font-medium text-gray-700 dark:text-gray-300 w-[200px]">
-                              Produk
+                              Nama Produk
                             </th>
                             <th className="border border-gray-200 dark:border-gray-600 px-2 py-2 text-left text-m font-medium text-gray-700 dark:text-gray-300 w-[80px]">
-                              Qty
+                              Jumlah
                             </th>
                             <th className="border border-gray-200 dark:border-gray-600 px-2 py-2 text-left text-m font-medium text-gray-700 dark:text-gray-300 w-[80px]">
-                              Unit
+                              Krat
                             </th>
                           </tr>
                         </thead>
@@ -502,6 +508,13 @@ export default function CreateDeliveryNotePage() {
                               key={index}
                               className="border-t border-gray-200 dark:border-gray-600"
                             >
+                              {/* No */}
+                              <td className="border border-gray-200 dark:border-gray-600 px-2 py-2">
+                                <div className="text-m text-center text-gray-700 dark:text-gray-300">
+                                  {index + 1}
+                                </div>
+                              </td>
+
                               {/* Product Code */}
                               <td className="border border-gray-200 dark:border-gray-600 px-2 py-2">
                                 <div className="text-m text-gray-700 dark:text-gray-300">
@@ -509,24 +522,26 @@ export default function CreateDeliveryNotePage() {
                                 </div>
                               </td>
 
-                              {/* Product */}
+                              {/* Product Name */}
                               <td className="border border-gray-200 dark:border-gray-600 px-2 py-2">
                                 <div className="text-m text-gray-700 dark:text-gray-300">
                                   {item.products.name}
                                 </div>
                               </td>
 
-                              {/* Quantity */}
+                              {/* Total Bottles (Jumlah) */}
                               <td className="border border-gray-200 dark:border-gray-600 px-2 py-2">
                                 <div className="text-m text-center text-gray-700 dark:text-gray-300">
-                                  {item.quantity}
+                                  {item.quantity *
+                                    (item.products.bottlesPerCrate || 24)}{" "}
+                                  {/* Use from database, fallback to 24 */}
                                 </div>
                               </td>
 
-                              {/* Unit */}
+                              {/* Crates (Krat) */}
                               <td className="border border-gray-200 dark:border-gray-600 px-2 py-2">
                                 <div className="text-m text-center text-gray-700 dark:text-gray-300">
-                                  {item.products.unit}
+                                  {item.quantity}
                                 </div>
                               </td>
                             </tr>
