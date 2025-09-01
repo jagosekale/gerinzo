@@ -168,7 +168,7 @@ export async function getAvailableInvoices(): Promise<InvoiceOption[]> {
       },
     });
 
-    return invoices;
+    return invoices.reverse();
   } catch (error) {
     console.error("Error fetching available invoices:", error);
     throw new Error("Gagal mengambil data invoice yang tersedia");
