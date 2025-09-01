@@ -28,35 +28,6 @@ const columns = [
     header: "Kendaraan",
     accessor: "vehicleNumber",
   },
-  //   {
-  //     header: "Driver",
-  //     accessor: "driverName",
-  //   },
-  //   {
-  //     header: "Kendaraan",
-  //     accessor: "vehicleNumber",
-  //   },
-  //   {
-  //     header: "Dibuat Oleh",
-  //     accessor: "users.name",
-  //   },
-  //   {
-  //     header: "Catatan",
-  //     accessor: "notes",
-  //     cell: (info: { getValue: () => string }) => {
-  //       const value = info.getValue();
-  //       return value ? (
-  //         <span
-  //           className="text-sm text-gray-600 dark:text-gray-400 truncate max-w-xs"
-  //           title={value}
-  //         >
-  //           {value.length > 50 ? `${value.substring(0, 50)}...` : value}
-  //         </span>
-  //       ) : (
-  //         <span className="text-gray-400 italic">-</span>
-  //       );
-  //     },
-  //   },
 ];
 
 const excludedAccessors = ["deliveryDate", "status", "notes"];
