@@ -20,30 +20,25 @@ const columns = [
     accessor: "name",
     render: (value: string) => value || "-",
   },
-  {
-    header: "Email",
-    accessor: "email",
-    render: (value: string) => value || "-",
-  },
+  //   {
+  //     header: "Email",
+  //     accessor: "email",
+  //     render: (value: string) => value || "-",
+  //   },
   {
     header: "Telepon",
     accessor: "phone",
     render: (value: string) => value || "-",
   },
-  {
-    header: "Alamat",
-    accessor: "address",
-    render: (value: string) => value || "-",
-  },
+  //   {
+  //     header: "Alamat",
+  //     accessor: "address",
+  //     render: (value: string) => value || "-",
+  //   },
   {
     header: "Kota",
     accessor: "city",
     render: (value: string) => value || "-",
-  },
-  {
-    header: "Limit Kredit",
-    accessor: "creditLimit",
-    render: (value: number) => formatRupiah(value),
   },
   {
     header: "Status",
@@ -54,11 +49,6 @@ const columns = [
       </Badge>
     ),
   },
-  {
-    header: "Dibuat",
-    accessor: "createdAt",
-    render: (value: Date) => formatDate(value),
-  },
 ];
 
 export default function KustomerPage() {
@@ -67,10 +57,13 @@ export default function KustomerPage() {
   const [filteredData, setFilteredData] = useState<any[]>([]);
 
   // Memoize the status mapping to prevent re-creation on every render
-  const statusMapping = React.useMemo(() => ({
-    true: "Aktif",
-    false: "Tidak Aktif",
-  }), []);
+  const statusMapping = React.useMemo(
+    () => ({
+      true: "Aktif",
+      false: "Tidak Aktif",
+    }),
+    []
+  );
 
   // Initialize filteredData when data changes
   useEffect(() => {
@@ -112,7 +105,7 @@ export default function KustomerPage() {
         excludedAccessors={["id", "latitude", "longitude", "updatedAt"]}
         dateAccessor="createdAt"
         emptyMessage="Tidak ada data customer ditemukan"
-        linkPath="/management/kustomer/edit"
+        linkPath="/management/kustomer"
         onFilteredDataChange={handleFilteredDataChange}
         statusMapping={statusMapping}
       />

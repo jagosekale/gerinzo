@@ -14,11 +14,13 @@ import {
   generateDeliveryNumber,
   type EligibleInvoice,
 } from "@/lib/actions/deliveryNotes";
+import { getCompanyProfiles } from "@/lib/actions/company-profiles";
 import { useRouter } from "next/navigation";
 import { useSharedData } from "@/contexts/StaticData";
 import { toast } from "sonner";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { formatRupiah } from "@/utils/formatRupiah";
+import { formatDate } from "@/utils/formatDate";
 import {
   generateDeliveryNotePdf,
   type DeliveryNoteData,
@@ -55,6 +57,7 @@ export default function CreateDeliveryNotePage() {
   const [errorLoadingData, setErrorLoadingData] = useState<string | null>(null);
   const [selectedInvoice, setSelectedInvoice] =
     useState<EligibleInvoice | null>(null);
+  const [companyProfile, setCompanyProfile] = useState<any>(null);
 
   const [formData, setFormData] = useState<DeliveryNoteFormData>({
     code: "",
@@ -74,16 +77,22 @@ export default function CreateDeliveryNotePage() {
         setIsLoadingData(true);
         setErrorLoadingData(null);
 
-        const [invoices, newDeliveryNumber] = await Promise.all([
-          getEligibleInvoices(),
-          generateDeliveryNumber(),
-        ]);
+        const [invoices, newDeliveryNumber, companyProfiles] =
+          await Promise.all([
+            getEligibleInvoices(),
+            generateDeliveryNumber(),
+            getCompanyProfiles(),
+          ]);
 
         setEligibleInvoices(invoices);
         setFormData(prevData => ({
           ...prevData,
           code: newDeliveryNumber,
         }));
+
+        // Set the first active company profile
+        const activeProfile = companyProfiles.find(profile => profile.isActive);
+        setCompanyProfile(activeProfile || companyProfiles[0] || null);
       } catch (error) {
         console.error("Kesalahan mengambil data:", error);
         setErrorLoadingData("Gagal memuat data. Silakan coba lagi.");
@@ -221,9 +230,17 @@ export default function CreateDeliveryNotePage() {
       const result = await createDeliveryNote(submitData);
 
       if (result.success) {
-        // STEP 2: After successful save, generate PDF from saved data
+        // STEP 2: Get company profile data (use state if available, fallback to API call)
+        const companyProfileData =
+          companyProfile ||
+          (await getCompanyProfiles()).find(profile => profile.isActive) ||
+          (await getCompanyProfiles())[0] ||
+          null;
+
+        // STEP 3: After successful save, generate PDF from saved data
         const items: DeliveryNoteItem[] =
           selectedInvoice.invoiceItems?.map(item => ({
+            productCode: item.products.code,
             productName: item.products.name,
             quantity: item.quantity,
             price: item.price,
@@ -233,21 +250,16 @@ export default function CreateDeliveryNotePage() {
           })) || [];
 
         const pdfData: DeliveryNoteData = {
-          // Company Information
-          companyName: "CV HM JAYA BERKAH",
-          companyAddress:
-            "Jl. Raya Dumajah Timur, Kec. Tanah Merah, Kab. Bangkalan, Jawa Timur",
-          companyPhone: "087753833139",
+          // Company Information from profile
+          companyName: companyProfileData?.name || "CV HM JAYA BERKAH",
+          companyAddress: companyProfileData?.address || undefined,
+          companyPhone: companyProfileData?.phone || undefined,
 
           // Delivery Note Information
           deliveryNoteNo: formData.code,
-          deliveryDate: new Date(formData.deliveryDate).toLocaleDateString(
-            "id-ID"
-          ),
+          deliveryDate: formatDate(new Date(formData.deliveryDate)),
           invoiceNo: selectedInvoice.code,
-          invoiceDate: new Date(selectedInvoice.invoiceDate).toLocaleDateString(
-            "id-ID"
-          ),
+          invoiceDate: formatDate(selectedInvoice.invoiceDate),
 
           // Customer Information
           customerName: selectedInvoice.customer.name,
@@ -414,6 +426,27 @@ export default function CreateDeliveryNotePage() {
         {selectedInvoice && (
           <div className="mt-6 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg dark:text-gray-300">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {/* Company Profile Information */}
+              {companyProfile && (
+                <div>
+                  <h3 className="font-medium mb-2 text-gray-700 dark:text-gray-300">
+                    Profil Perusahaan
+                  </h3>
+                  <div className="space-y-1 text-sm">
+                    <p>
+                      <strong>Nama:</strong> {companyProfile.name}
+                    </p>
+                    <p>
+                      <strong>Alamat:</strong> {companyProfile.address}
+                    </p>
+                    {companyProfile.phone && (
+                      <p>
+                        <strong>Telepon:</strong> {companyProfile.phone}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
               <div>
                 <h3 className="font-medium mb-2 text-gray-700 dark:text-gray-300">
                   Informasi Invoice
@@ -433,34 +466,6 @@ export default function CreateDeliveryNotePage() {
                   </p>
                 </div>
               </div>
-              <div>
-                <h3 className="font-medium mb-2 text-gray-700 dark:text-gray-300">
-                  Detail Invoice
-                </h3>
-                <div className="space-y-1 text-sm">
-                  <p>
-                    <strong>Subtotal:</strong>{" "}
-                    {formatRupiah(selectedInvoice.subtotal)}
-                  </p>
-                  <p>
-                    <strong>Potongan:</strong>{" "}
-                    {formatRupiah(selectedInvoice.discount)}
-                    {selectedInvoice.discountType === "PERCENTAGE" && " (%)"}
-                  </p>
-                  <p>
-                    <strong>Biaya Pengiriman:</strong>{" "}
-                    {formatRupiah(selectedInvoice.shippingCost || 0)}
-                  </p>
-                  <p>
-                    <strong>Pajak ({selectedInvoice.taxPercentage}%):</strong>{" "}
-                    {formatRupiah(selectedInvoice.tax)}
-                  </p>
-                  <p>
-                    <strong>Total:</strong>{" "}
-                    {formatRupiah(selectedInvoice.totalAmount)}
-                  </p>
-                </div>
-              </div>
             </div>
 
             {/* Item Invoice */}
@@ -477,20 +482,17 @@ export default function CreateDeliveryNotePage() {
                       <table className="w-full table-fixed border-collapse bg-white dark:bg-gray-900">
                         <thead>
                           <tr className="bg-gray-50 dark:bg-gray-800">
+                            <th className="border border-gray-200 dark:border-gray-600 px-2 py-2 text-left text-m font-medium text-gray-700 dark:text-gray-300 w-[120px]">
+                              Kode
+                            </th>
                             <th className="border border-gray-200 dark:border-gray-600 px-2 py-2 text-left text-m font-medium text-gray-700 dark:text-gray-300 w-[200px]">
                               Produk
                             </th>
                             <th className="border border-gray-200 dark:border-gray-600 px-2 py-2 text-left text-m font-medium text-gray-700 dark:text-gray-300 w-[80px]">
                               Qty
                             </th>
-                            <th className="border border-gray-200 dark:border-gray-600 px-2 py-2 text-left text-m font-medium text-gray-700 dark:text-gray-300 w-[120px]">
-                              Harga
-                            </th>
-                            <th className="border border-gray-200 dark:border-gray-600 px-2 py-2 text-left text-m font-medium text-gray-700 dark:text-gray-300 w-[120px]">
-                              Potongan
-                            </th>
-                            <th className="border border-gray-200 dark:border-gray-600 px-2 py-2 text-left text-m font-medium text-gray-700 dark:text-gray-300 w-[140px]">
-                              Total
+                            <th className="border border-gray-200 dark:border-gray-600 px-2 py-2 text-left text-m font-medium text-gray-700 dark:text-gray-300 w-[80px]">
+                              Unit
                             </th>
                           </tr>
                         </thead>
@@ -500,6 +502,13 @@ export default function CreateDeliveryNotePage() {
                               key={index}
                               className="border-t border-gray-200 dark:border-gray-600"
                             >
+                              {/* Product Code */}
+                              <td className="border border-gray-200 dark:border-gray-600 px-2 py-2">
+                                <div className="text-m text-gray-700 dark:text-gray-300">
+                                  {item.products.code}
+                                </div>
+                              </td>
+
                               {/* Product */}
                               <td className="border border-gray-200 dark:border-gray-600 px-2 py-2">
                                 <div className="text-m text-gray-700 dark:text-gray-300">
@@ -514,26 +523,10 @@ export default function CreateDeliveryNotePage() {
                                 </div>
                               </td>
 
-                              {/* Price */}
+                              {/* Unit */}
                               <td className="border border-gray-200 dark:border-gray-600 px-2 py-2">
-                                <div className="text-m text-right text-gray-700 dark:text-gray-300">
-                                  {formatRupiah(item.price)}
-                                </div>
-                              </td>
-
-                              {/* Discount */}
-                              <td className="border border-gray-200 dark:border-gray-600 px-2 py-2">
-                                <div className="text-m text-right text-gray-700 dark:text-gray-300">
-                                  {item.discountType === "PERCENTAGE"
-                                    ? `${item.discount}%`
-                                    : formatRupiah(item.discount)}
-                                </div>
-                              </td>
-
-                              {/* Total Price */}
-                              <td className="border border-gray-200 dark:border-gray-600 px-2 py-2">
-                                <div className="font-medium text-gray-900 dark:text-gray-100 text-right text-m truncate">
-                                  {formatRupiah(item.totalPrice)}
+                                <div className="text-m text-center text-gray-700 dark:text-gray-300">
+                                  {item.products.unit}
                                 </div>
                               </td>
                             </tr>

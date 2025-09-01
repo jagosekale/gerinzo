@@ -23,6 +23,7 @@ import {
   deleteInvoice,
   markInvoiceAsSent,
 } from "@/lib/actions/invoices";
+import { getCompanyProfiles } from "@/lib/actions/company-profiles";
 import {
   approveRedelivery,
   revokeRedeliveryApproval,
@@ -33,6 +34,7 @@ import { useSharedData } from "@/contexts/StaticData";
 import { toast } from "sonner";
 import { formatRupiah } from "@/utils/formatRupiah";
 import { formatInputRupiah, parseInputRupiah } from "@/utils/formatInput";
+import { formatDate } from "@/utils/formatDate";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { DiscountType, InvoiceType } from "@prisma/client";
 import { Plus, Trash2, Eye, Truck } from "lucide-react";
@@ -610,6 +612,11 @@ export default function EditInvoicePage() {
     }
 
     try {
+      // Get company profile data
+      const companyProfiles = await getCompanyProfiles();
+      const companyProfile =
+        companyProfiles.length > 0 ? companyProfiles[0] : null;
+
       // Update invoice status to SENT when printing (only if status is DRAFT)
       const statusUpdate = await markInvoiceAsSent(invoiceId);
       if (statusUpdate.success) {
@@ -647,17 +654,16 @@ export default function EditInvoicePage() {
         });
 
       const pdfData: InvoiceData = {
-        // Company Information
-        companyName: "CV HM JAYA BERKAH",
-        companyAddress:
-          "Jl. Raya Dumajah Timur, Kec. Tanah Merah, Kab. Bangkalan, Jawa Timur",
-        companyPhone: "087753833139",
+        // Company Information from profile
+        companyName: companyProfile?.name || "CV HM JAYA BERKAH",
+        companyAddress: companyProfile?.address || undefined,
+        companyPhone: companyProfile?.phone || undefined,
 
         // Invoice Information
         invoiceNo: formData.code,
-        invoiceDate: new Date(formData.invoiceDate).toLocaleDateString("id-ID"),
+        invoiceDate: formatDate(new Date(formData.invoiceDate)),
         dueDate: formData.dueDate
-          ? new Date(formData.dueDate).toLocaleDateString("id-ID")
+          ? formatDate(new Date(formData.dueDate))
           : undefined,
 
         // Customer Information
@@ -679,9 +685,11 @@ export default function EditInvoicePage() {
 
         // Additional Info
         notes: formData.notes,
-        bankInfo: "BCA 1855999911 a.n. CV HM Jaya Berkah",
+        bankInfo: companyProfile?.bankAccountNumber
+          ? `${companyProfile.accountType} ${companyProfile.bankAccountNumber} a.n. ${companyProfile.name}`
+          : "BCA 1855999911 a.n. CV HM Jaya Berkah",
         terms: "NET 7 DAYS",
-        representative: "LAILATUL QAMARIYAH",
+        representative: companyProfile?.owner || "LAILATUL QAMARIYAH",
         createdBy: user?.name || "",
       };
 

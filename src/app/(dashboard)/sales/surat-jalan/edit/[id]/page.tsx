@@ -8,6 +8,13 @@ import {
   deleteDeliveryNote,
   type DeliveryNoteWithDetails,
 } from "@/lib/actions/deliveryNotes";
+import { getCompanyProfiles } from "@/lib/actions/company-profiles";
+import {
+  generateDeliveryNotePdf,
+  type DeliveryNoteData,
+  type DeliveryNoteItem,
+} from "@/utils/generateDeliveryNotePdf";
+import { formatDate } from "@/utils/formatDate";
 import { useRouter, useParams } from "next/navigation";
 import { useSharedData } from "@/contexts/StaticData";
 import { toast } from "sonner";
@@ -40,6 +47,7 @@ export default function EditDeliveryNotePage() {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [deliveryNote, setDeliveryNote] =
     useState<DeliveryNoteWithDetails | null>(null);
+  const [companyProfile, setCompanyProfile] = useState<any>(null);
 
   const [formData, setFormData] = useState<DeliveryNoteFormData>({
     deliveryDate: "",
@@ -61,7 +69,11 @@ export default function EditDeliveryNotePage() {
           throw new Error("ID tidak ditemukan");
         }
 
-        const data = await getDeliveryNoteById(id);
+        const [data, companyProfiles] = await Promise.all([
+          getDeliveryNoteById(id),
+          getCompanyProfiles(),
+        ]);
+
         if (!data) {
           throw new Error("Surat jalan tidak ditemukan");
         }
@@ -73,6 +85,10 @@ export default function EditDeliveryNotePage() {
           vehicleNumber: data.vehicleNumber,
           notes: data.notes || "",
         });
+
+        // Set the first active company profile
+        const activeProfile = companyProfiles.find(profile => profile.isActive);
+        setCompanyProfile(activeProfile || companyProfiles[0] || null);
       } catch (error) {
         console.error("Kesalahan mengambil surat jalan:", error);
         setErrorLoadingData("Gagal memuat data surat jalan.");
@@ -175,6 +191,72 @@ export default function EditDeliveryNotePage() {
     }
   };
 
+  const handlePrint = async () => {
+    if (!deliveryNote) {
+      toast.error("Data surat jalan tidak tersedia");
+      return;
+    }
+
+    try {
+      // Get company profile data
+      const companyProfiles = await getCompanyProfiles();
+      const companyProfile =
+        companyProfiles.length > 0 ? companyProfiles[0] : null;
+
+      // Prepare delivery note data for PDF
+      const deliveryNoteData = {
+        // Company Information from profile
+        companyName: companyProfile?.name || "CV HM JAYA BERKAH",
+        companyAddress: companyProfile?.address || undefined,
+        companyPhone: companyProfile?.phone || undefined,
+
+        // Delivery Note Information
+        deliveryNoteNo: deliveryNote.code,
+        deliveryDate: formatDate(deliveryNote.deliveryDate),
+        invoiceNo: deliveryNote.invoices.code,
+
+        // Customer Information
+        customerName: deliveryNote.customers.name,
+        customerAddress: deliveryNote.customers.address,
+
+        // Delivery Information
+        driverName: deliveryNote.driverName,
+        vehicleNumber: deliveryNote.vehicleNumber,
+        notes: deliveryNote.notes || undefined,
+
+        // Items from delivery note items
+        items:
+          deliveryNote.delivery_note_items?.map(item => ({
+            productCode: item.products.code,
+            productName: item.products.name,
+            quantity: item.quantity,
+            price: item.products.price,
+            discount: 0, // Default since delivery note items don't have discount
+            discountType: "FIXED" as const,
+            totalPrice: item.quantity * item.products.price,
+          })) || [],
+
+        // Totals from invoice
+        subtotal: deliveryNote.invoices.subtotal,
+        discount: deliveryNote.invoices.discount,
+        tax: deliveryNote.invoices.tax,
+        taxPercentage: deliveryNote.invoices.taxPercentage,
+        totalAmount: deliveryNote.invoices.totalAmount,
+
+        // Additional Info
+        warehouseStaff: deliveryNote.users.name,
+        createdBy: user?.name,
+      };
+
+      // Generate and download PDF
+      generateDeliveryNotePdf(deliveryNoteData);
+      toast.success("PDF surat jalan berhasil diunduh");
+    } catch (error) {
+      console.error("Error generating PDF:", error);
+      toast.error("Gagal membuat PDF surat jalan");
+    }
+  };
+
   if (isLoadingData) {
     return (
       <div className="bg-white dark:bg-gray-950 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700">
@@ -225,6 +307,8 @@ export default function EditDeliveryNotePage() {
         handleFormSubmit={handleSubmit}
         hideDeleteButton={false}
         handleDelete={() => setIsDeleteModalOpen(true)}
+        hidePrintButton={false}
+        handlePrint={handlePrint}
       >
         {/* Informasi Form Section */}
         <div className="mb-6 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg">
@@ -282,37 +366,6 @@ export default function EditDeliveryNotePage() {
                 </p>
               </div>
             </div>
-            <div>
-              <h3 className="font-medium mb-2 text-gray-700 dark:text-gray-300">
-                Detail Invoice
-              </h3>
-              <div className="space-y-1 text-sm">
-                <p>
-                  <strong>Subtotal:</strong>{" "}
-                  {formatRupiah(deliveryNote.invoices.subtotal)}
-                </p>
-                <p>
-                  <strong>Potongan:</strong>{" "}
-                  {formatRupiah(deliveryNote.invoices.discount)}
-                  {deliveryNote.invoices.discountType === "PERCENTAGE" &&
-                    " (%)"}
-                </p>
-                <p>
-                  <strong>Biaya Pengiriman:</strong>{" "}
-                  {formatRupiah(deliveryNote.invoices.shippingCost || 0)}
-                </p>
-                <p>
-                  <strong>
-                    Pajak ({deliveryNote.invoices.taxPercentage}%):
-                  </strong>{" "}
-                  {formatRupiah(deliveryNote.invoices.tax)}
-                </p>
-                <p>
-                  <strong>Total:</strong>{" "}
-                  {formatRupiah(deliveryNote.invoices.totalAmount)}
-                </p>
-              </div>
-            </div>
           </div>
 
           {/* Item Invoice */}
@@ -329,6 +382,9 @@ export default function EditDeliveryNotePage() {
                     <table className="w-full table-fixed border-collapse bg-white dark:bg-gray-900">
                       <thead>
                         <tr className="bg-gray-50 dark:bg-gray-800">
+                          <th className="border border-gray-200 dark:border-gray-600 px-2 py-2 text-left text-m font-medium text-gray-700 dark:text-gray-300 w-[120px]">
+                            Kode
+                          </th>
                           <th className="border border-gray-200 dark:border-gray-600 px-2 py-2 text-left text-m font-medium text-gray-700 dark:text-gray-300 w-[200px]">
                             Produk
                           </th>
@@ -338,11 +394,8 @@ export default function EditDeliveryNotePage() {
                           <th className="border border-gray-200 dark:border-gray-600 px-2 py-2 text-left text-m font-medium text-gray-700 dark:text-gray-300 w-[80px]">
                             Terkirim
                           </th>
-                          <th className="border border-gray-200 dark:border-gray-600 px-2 py-2 text-left text-m font-medium text-gray-700 dark:text-gray-300 w-[120px]">
-                            Harga
-                          </th>
-                          <th className="border border-gray-200 dark:border-gray-600 px-2 py-2 text-left text-m font-medium text-gray-700 dark:text-gray-300 w-[140px]">
-                            Total
+                          <th className="border border-gray-200 dark:border-gray-600 px-2 py-2 text-left text-m font-medium text-gray-700 dark:text-gray-300 w-[80px]">
+                            Unit
                           </th>
                         </tr>
                       </thead>
@@ -352,6 +405,13 @@ export default function EditDeliveryNotePage() {
                             key={index}
                             className="border-t border-gray-200 dark:border-gray-600"
                           >
+                            {/* Product Code */}
+                            <td className="border border-gray-200 dark:border-gray-600 px-2 py-2">
+                              <div className="text-m text-gray-700 dark:text-gray-300">
+                                {item.products.code}
+                              </div>
+                            </td>
+
                             {/* Product */}
                             <td className="border border-gray-200 dark:border-gray-600 px-2 py-2">
                               <div className="text-m text-gray-700 dark:text-gray-300">
@@ -373,19 +433,10 @@ export default function EditDeliveryNotePage() {
                               </div>
                             </td>
 
-                            {/* Price */}
+                            {/* Unit */}
                             <td className="border border-gray-200 dark:border-gray-600 px-2 py-2">
-                              <div className="text-m text-right text-gray-700 dark:text-gray-300">
-                                {formatRupiah(item.products.price)}
-                              </div>
-                            </td>
-
-                            {/* Total Price */}
-                            <td className="border border-gray-200 dark:border-gray-600 px-2 py-2">
-                              <div className="font-medium text-gray-900 dark:text-gray-100 text-right text-m truncate">
-                                {formatRupiah(
-                                  item.quantity * item.products.price
-                                )}
+                              <div className="text-m text-center text-gray-700 dark:text-gray-300">
+                                {item.products.unit}
                               </div>
                             </td>
                           </tr>

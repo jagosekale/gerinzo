@@ -39,6 +39,7 @@ interface ProductFormData {
 }
 
 interface ProductFormErrors {
+  code?: string;
   name?: string;
   description?: string;
   unit?: string;
@@ -71,7 +72,7 @@ export default function EditProductPage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [stockMovements, setStockMovements] = useState<any[]>([]);
-  
+
   const [formData, setFormData] = useState<ProductFormData>({
     code: "",
     name: "",
@@ -121,7 +122,9 @@ export default function EditProductPage() {
             bottlesPerCrate: productData.bottlesPerCrate,
           });
           // Fetch stock movements for this product
-          const stockMovementsRes = await getStockMovements(1, 100, { productId: productData.id });
+          const stockMovementsRes = await getStockMovements(1, 100, {
+            productId: productData.id,
+          });
           setStockMovements(stockMovementsRes.data || []);
         } else {
           throw new Error("Produk tidak ditemukan");
@@ -142,6 +145,10 @@ export default function EditProductPage() {
 
   const validateForm = (): boolean => {
     const errors: ProductFormErrors = {};
+
+    if (!formData.code.trim()) {
+      errors.code = "Kode produk tidak boleh kosong.";
+    }
 
     if (!formData.name.trim()) {
       errors.name = "Nama produk wajib diisi";
@@ -178,7 +185,8 @@ export default function EditProductPage() {
     }
 
     if (formData.bottlesPerCrate !== null && formData.bottlesPerCrate <= 0) {
-      errors.bottlesPerCrate = "Jumlah botol per krat harus lebih dari 0 jika diisi";
+      errors.bottlesPerCrate =
+        "Jumlah botol per krat harus lebih dari 0 jika diisi";
     }
 
     setFormErrors(errors);
@@ -226,7 +234,8 @@ export default function EditProductPage() {
         toast.success("Produk berhasil diperbarui.");
         router.push(`/${data.module}/${data.subModule.toLowerCase()}`);
       } else {
-        const errorMessage = result.error || `Gagal memperbarui ${data.subModule}`;
+        const errorMessage =
+          result.error || `Gagal memperbarui ${data.subModule}`;
         toast.error(errorMessage);
       }
     } catch (error) {
@@ -239,7 +248,7 @@ export default function EditProductPage() {
 
   const handleConfirmDelete = async () => {
     if (!product) return;
-    
+
     setIsDeleting(true);
 
     try {
@@ -275,7 +284,9 @@ export default function EditProductPage() {
         />
         <div className="p-6">
           <div className="flex items-center justify-center py-12">
-            <div className="text-gray-500 dark:text-gray-400">Memuat data produk...</div>
+            <div className="text-gray-500 dark:text-gray-400">
+              Memuat data produk...
+            </div>
           </div>
         </div>
       </div>
@@ -292,7 +303,9 @@ export default function EditProductPage() {
         />
         <div className="p-6">
           <div className="flex items-center justify-center py-12">
-            <div className="text-red-500 dark:text-red-400">{errorLoadingData}</div>
+            <div className="text-red-500 dark:text-red-400">
+              {errorLoadingData}
+            </div>
           </div>
         </div>
       </div>
@@ -309,7 +322,9 @@ export default function EditProductPage() {
         />
         <div className="p-6">
           <div className="flex items-center justify-center py-12">
-            <div className="text-red-500 dark:text-red-400">Produk tidak ditemukan.</div>
+            <div className="text-red-500 dark:text-red-400">
+              Produk tidak ditemukan.
+            </div>
           </div>
         </div>
       </div>
@@ -333,13 +348,20 @@ export default function EditProductPage() {
         handleDelete={() => setIsDeleteModalOpen(true)}
       >
         {/* ...existing code for form fields... */}
-        <FormField label="Kode Produk" htmlFor="code" required>
+        <FormField
+          label="Kode Produk"
+          htmlFor="code"
+          required
+          errorMessage={formErrors.code}
+        >
           <Input
             type="text"
             name="code"
+            placeholder="Masukkan kode produk"
             value={formData.code}
-            readOnly
-            className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2 bg-gray-100 cursor-not-allowed dark:bg-gray-800 dark:border-gray-600 dark:text-gray-400"
+            onChange={e => handleInputChange("code", e.target.value)}
+            disabled={isSubmitting}
+            className={formErrors.code ? "border-red-500" : ""}
           />
         </FormField>
 
@@ -393,7 +415,7 @@ export default function EditProductPage() {
               maxLength={20}
             />
           </FormField>
-          
+
           <FormField
             label="Botol per Krat"
             htmlFor="bottlesPerCrate"
@@ -405,7 +427,10 @@ export default function EditProductPage() {
               placeholder="Jumlah botol per krat (opsional)"
               value={formData.bottlesPerCrate?.toString() || ""}
               onChange={e =>
-                handleInputChange("bottlesPerCrate", parseInt(e.target.value) || null)
+                handleInputChange(
+                  "bottlesPerCrate",
+                  parseInt(e.target.value) || null
+                )
               }
               min="1"
             />
@@ -445,7 +470,7 @@ export default function EditProductPage() {
               step="0.01"
             />
           </FormField>
-          
+
           <FormField
             label="HPP (Harga Pokok Penjualan)"
             htmlFor="cost"
@@ -484,7 +509,7 @@ export default function EditProductPage() {
               min="0"
             />
           </FormField>
-          
+
           <FormField
             label="Stok Saat Ini"
             htmlFor="currentStock"

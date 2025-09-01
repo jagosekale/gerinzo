@@ -15,7 +15,6 @@ import { getActiveCategories } from "@/lib/actions/categories";
 import { useRouter } from "next/navigation";
 import { useSharedData } from "@/contexts/StaticData";
 import { toast } from "sonner";
-import { generateCodeByTable } from "@/utils/getCode";
 
 interface ProductFormData {
   code: string;
@@ -90,21 +89,14 @@ export default function CreateProductPage() {
         }));
         setCategories(mappedCategories);
 
-        // Generate Code
-        const newCode = await generateCodeByTable("Products");
-        setFormData(prevData => ({
-          ...prevData,
-          code: newCode,
-        }));
+        // Tidak generate kode otomatis, biarkan user input manual
       } catch (error: any) {
         console.error("Kesalahan memuat data awal:", error);
         setErrorLoadingData(
           error.message ||
             "Gagal memuat data initial. Harap muat ulang halaman."
         );
-        toast.error(
-          "Gagal memuat data kategori atau menghasilkan kode produk."
-        );
+        toast.error("Gagal memuat data kategori.");
       } finally {
         setIsLoadingData(false);
       }
@@ -231,7 +223,7 @@ export default function CreateProductPage() {
         <div className="p-6">
           <div className="flex items-center justify-center py-12">
             <div className="text-gray-500 dark:text-gray-400">
-              Memuat formulir... Sedang menghasilkan kode produk...
+              Memuat formulir...
             </div>
           </div>
         </div>
@@ -281,9 +273,11 @@ export default function CreateProductPage() {
           <Input
             type="text"
             name="code"
+            placeholder="Masukkan kode produk"
             value={formData.code}
-            readOnly
-            className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2 bg-gray-100 cursor-not-allowed dark:bg-gray-800 dark:border-gray-600 dark:text-gray-400"
+            onChange={e => handleInputChange("code", e.target.value)}
+            disabled={isSubmitting}
+            className={formErrors.code ? "border-red-500" : ""}
           />
         </FormField>
 

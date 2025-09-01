@@ -47,6 +47,7 @@ export type DeliveryNoteWithDetails = DeliveryNotes & {
       productId: string;
       products: {
         id: string;
+        code: string;
         name: string;
         unit: string;
         price: number;
@@ -73,6 +74,7 @@ export type DeliveryNoteWithDetails = DeliveryNotes & {
       name: string;
       unit: string;
       price: number;
+      code: string;
     };
   }[];
 };
@@ -111,6 +113,7 @@ export type EligibleInvoice = {
     productId: string;
     products: {
       id: string;
+      code: string;
       name: string;
       unit: string;
       price: number;
@@ -156,6 +159,7 @@ export async function getDeliveryNotes(): Promise<DeliveryNoteWithDetails[]> {
             products: {
               select: {
                 id: true,
+                code: true,
                 name: true,
                 unit: true,
                 price: true,
@@ -208,6 +212,7 @@ export async function getDeliveryNoteById(
                 products: {
                   select: {
                     id: true,
+                    code: true,
                     name: true,
                     unit: true,
                     price: true,
@@ -229,6 +234,7 @@ export async function getDeliveryNoteById(
             products: {
               select: {
                 id: true,
+                code: true,
                 name: true,
                 unit: true,
                 price: true,
@@ -290,6 +296,7 @@ export async function getEligibleInvoices(): Promise<EligibleInvoice[]> {
             products: {
               select: {
                 id: true,
+                code: true,
                 name: true,
                 unit: true,
                 price: true,
