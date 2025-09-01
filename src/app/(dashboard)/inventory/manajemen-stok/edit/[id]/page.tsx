@@ -430,9 +430,6 @@ export default function EditManagementStockPage() {
               <option value={ManagementStockStatus.OUT}>
                 Adjustment Out (Mengurangi Stok)
               </option>
-              <option value={ManagementStockStatus.OPNAME_ADJUSTMENT}>
-                Opname Adjustment (Penyesuaian Stok Opname)
-              </option>
             </select>
           </FormField>
 

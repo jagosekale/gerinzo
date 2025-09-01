@@ -234,6 +234,8 @@ export default function CreateDeliveryPage() {
       >
         <FormField label="Invoice" errorMessage={formErrors.invoiceId} required>
           <Select
+            searchable={true}
+            searchPlaceholder="Cari order..."
             value={formData.invoiceId}
             onChange={value => handleInputChange("invoiceId", value)}
             placeholder="Pilih Invoice"

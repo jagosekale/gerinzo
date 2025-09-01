@@ -529,12 +529,97 @@ export async function validateStockAvailability(items: InvoiceItemFormData[]) {
   };
 }
 
+// Helper function to validate stock availability for update invoice
+export async function validateStockAvailabilityForUpdate(
+  invoiceId: string,
+  newItems: InvoiceItemFormData[]
+) {
+  // Get current invoice items to calculate current stock usage
+  const currentInvoice = await db.invoices.findUnique({
+    where: { id: invoiceId },
+    include: {
+      invoiceItems: {
+        include: {
+          products: {
+            select: {
+              id: true,
+              name: true,
+              code: true,
+              currentStock: true,
+            },
+          },
+        },
+      },
+    },
+  });
+
+  if (!currentInvoice) {
+    throw new Error("Invoice not found");
+  }
+
+  const stockValidation = await Promise.all(
+    newItems.map(async newItem => {
+      const product = await db.products.findUnique({
+        where: { id: newItem.productId },
+        select: { id: true, name: true, currentStock: true, code: true },
+      });
+
+      if (!product) {
+        return {
+          productId: newItem.productId,
+          valid: false,
+          error: `Product not found`,
+        };
+      }
+
+      // Find current usage of this product in this invoice
+      const currentItem = currentInvoice.invoiceItems.find(
+        item => item.productId === newItem.productId
+      );
+      const currentUsage = currentItem ? currentItem.quantity : 0;
+
+      // Calculate available stock (current stock + what will be returned from current invoice)
+      const availableStock = product.currentStock + currentUsage;
+
+      if (availableStock < newItem.quantity) {
+        return {
+          productId: newItem.productId,
+          productName: product.name,
+          productCode: product.code,
+          valid: false,
+          error: `Insufficient stock. Available: ${availableStock}, Required: ${newItem.quantity}`,
+          availableStock: availableStock,
+          requiredQuantity: newItem.quantity,
+        };
+      }
+
+      return {
+        productId: newItem.productId,
+        productName: product.name,
+        productCode: product.code,
+        valid: true,
+        availableStock: availableStock,
+        requiredQuantity: newItem.quantity,
+      };
+    })
+  );
+
+  const invalidItems = stockValidation.filter(item => !item.valid);
+
+  return {
+    isValid: invalidItems.length === 0,
+    invalidItems,
+    validationResults: stockValidation,
+  };
+}
+
 // Helper function to create stock movements for invoice items
 async function createStockMovements(
   tx: any,
   invoiceId: string,
   items: InvoiceItemFormData[],
-  userId: string
+  userId: string,
+  isUpdate: boolean = false
 ) {
   const stockMovements = [];
 
@@ -560,7 +645,9 @@ async function createStockMovements(
         previousStock: previousStock,
         newStock: newStock,
         reference: `Invoice: ${invoiceId}`,
-        notes: `Pengurangan stok untuk pembuatan invoice`,
+        notes: isUpdate
+          ? `Pengurangan stok untuk update invoice`
+          : `Pengurangan stok untuk pembuatan invoice`,
         productId: item.productId,
         userId: userId,
       },
@@ -610,12 +697,12 @@ async function reverseStockMovements(
     // Create reversal stock movement
     const reversalMovement = await tx.stockMovements.create({
       data: {
-        type: StockMovementType.ADJUSTMENT_IN,
+        type: StockMovementType.RETURN_IN,
         quantity: movement.quantity,
         previousStock: previousStock,
         newStock: newStock,
-        reference: `Invoice Deletion Reversal: ${invoiceId}`,
-        notes: `Stock restoration due to invoice deletion`,
+        reference: `Invoice Update Reversal: ${invoiceId}`,
+        notes: `Pemulihan stok karena update invoice`,
         productId: product.id,
         userId: userId,
       },
@@ -712,7 +799,8 @@ async function updateStockMovements(
     tx,
     invoiceId,
     newItems,
-    userId
+    userId,
+    true // isUpdate = true
   );
 
   return newStockMovements;
@@ -781,7 +869,8 @@ export async function createInvoice(data: InvoiceFormData) {
         tx,
         invoice.id,
         data.items,
-        data.createdBy
+        data.createdBy,
+        false // isUpdate = false for new invoice
       );
 
       // Update Purchase Order status to PROCESSING if PO is selected
@@ -816,6 +905,19 @@ export async function updateInvoice(
   updatedBy: string
 ) {
   try {
+    // First, validate stock availability for the new items (considering current stock will be returned)
+    const stockValidation = await validateStockAvailabilityForUpdate(
+      id,
+      data.items
+    );
+
+    if (!stockValidation.isValid) {
+      const errorMessages = stockValidation.invalidItems
+        .map((item: any) => item.error)
+        .join(", ");
+      throw new Error(`Stock validation failed: ${errorMessages}`);
+    }
+
     const result = await db.$transaction(async tx => {
       // Get current invoice to preserve paidAmount and fetch existing items for stock reversal
       const currentInvoice = await tx.invoices.findUnique({
@@ -1214,7 +1316,7 @@ export async function getCancelableInvoices() {
       return true;
     });
 
-    return cancelableInvoices;
+    return cancelableInvoices.reverse();
   } catch (error) {
     console.error("Error fetching cancelable invoices:", error);
     throw new Error("Gagal mengambil data invoice yang dapat dibatalkan");
