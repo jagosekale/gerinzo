@@ -98,7 +98,7 @@ export default function OrdersPage() {
 
   // Helper function to get bottles per crate from product data
   const getBottlesPerCrate = (productName: string): number => {
-    const product = products.find(p => p.name === productName);
+    const product = products.find((p) => p.name === productName);
     return product?.bottlesPerCrate || 24; // default to 24 if product not found
   };
 
@@ -137,7 +137,7 @@ export default function OrdersPage() {
   useEffect(() => {
     if (useExistingStore && selectedStore) {
       const selectedStoreData = stores.find(
-        store => store.id === selectedStore
+        (store) => store.id === selectedStore
       );
       if (selectedStoreData) {
         // Auto-populate customer information based on store
@@ -192,7 +192,7 @@ export default function OrdersPage() {
       setShowStoreDropdown(false);
     } else {
       const filtered = stores.filter(
-        store =>
+        (store) =>
           store.name.toLowerCase().includes(query.toLowerCase()) ||
           store.address.toLowerCase().includes(query.toLowerCase()) ||
           (store.city && store.city.toLowerCase().includes(query.toLowerCase()))
@@ -213,7 +213,7 @@ export default function OrdersPage() {
       // Clear selected store if it's not in the filtered results
       if (
         selectedStore &&
-        !filtered.find(store => store.id === selectedStore)
+        !filtered.find((store) => store.id === selectedStore)
       ) {
         setSelectedStore("");
       }
@@ -226,7 +226,7 @@ export default function OrdersPage() {
     setShowStoreDropdown(false);
 
     // Auto-populate customer info
-    const selectedStore = stores.find(store => store.id === storeId);
+    const selectedStore = stores.find((store) => store.id === storeId);
     if (selectedStore) {
       setCustomerName(selectedStore.name);
       setCustomerPhone(selectedStore.phone || "");
@@ -395,7 +395,7 @@ export default function OrdersPage() {
 
     if (
       items.some(
-        item => !item.productName || item.quantity <= 0 || item.price <= 0
+        (item) => !item.productName || item.quantity <= 0 || item.price <= 0
       )
     ) {
       toast.error("Lengkapi semua item produk dengan benar.");
@@ -410,7 +410,7 @@ export default function OrdersPage() {
           console.log("=== SUBMITTING ORDER CREATE ===");
           console.log(
             "Items being sent to createOrder:",
-            items.map(item => ({
+            items.map((item) => ({
               productName: item.productName,
               quantity: item.quantity,
               crates: item.crates,
@@ -631,7 +631,7 @@ export default function OrdersPage() {
                           ref={storeInputRef}
                           type="text"
                           value={storeSearchQuery}
-                          onChange={e => handleStoreSearch(e.target.value)}
+                          onChange={(e) => handleStoreSearch(e.target.value)}
                           onFocus={() => {
                             if (storeSearchQuery.trim() !== "") {
                               setShowStoreDropdown(true);
@@ -672,7 +672,7 @@ export default function OrdersPage() {
                             className="bg-white/95 dark:bg-gray-800/95 backdrop-blur-xl border border-blue-200/50 dark:border-blue-700/50 rounded-xl shadow-2xl max-h-64 overflow-auto"
                           >
                             {filteredStores.length > 0 ? (
-                              filteredStores.map(store => (
+                              filteredStores.map((store) => (
                                 <button
                                   key={store.id}
                                   type="button"
@@ -724,7 +724,7 @@ export default function OrdersPage() {
                         <input
                           type="text"
                           value={storeName}
-                          onChange={e => setStoreName(e.target.value)}
+                          onChange={(e) => setStoreName(e.target.value)}
                           placeholder="Masukkan nama toko"
                           className="block w-full px-4 py-4 text-base border-0 bg-white/80 dark:bg-gray-700/80 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent rounded-xl shadow-lg transition-all duration-200 hover:shadow-xl"
                         />
@@ -736,7 +736,7 @@ export default function OrdersPage() {
                         <input
                           type="text"
                           value={storeAddress}
-                          onChange={e => setStoreAddress(e.target.value)}
+                          onChange={(e) => setStoreAddress(e.target.value)}
                           placeholder="Masukkan alamat toko lengkap"
                           className="block w-full px-4 py-4 text-base border-0 bg-white/80 dark:bg-gray-700/80 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent rounded-xl shadow-lg transition-all duration-200 hover:shadow-xl"
                         />
@@ -748,7 +748,7 @@ export default function OrdersPage() {
                         <input
                           type="text"
                           value={storeCity}
-                          onChange={e => setStoreCity(e.target.value)}
+                          onChange={(e) => setStoreCity(e.target.value)}
                           placeholder="Masukkan nama kota"
                           className="block w-full px-4 py-4 text-base border-0 bg-white/80 dark:bg-gray-700/80 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent rounded-xl shadow-lg transition-all duration-200 hover:shadow-xl"
                         />
@@ -781,7 +781,7 @@ export default function OrdersPage() {
                       <input
                         type="text"
                         value={customerName}
-                        onChange={e => setCustomerName(e.target.value)}
+                        onChange={(e) => setCustomerName(e.target.value)}
                         placeholder="Masukkan nama customer"
                         className="block w-full px-4 py-4 text-sm sm:text-base border-0 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none rounded-xl shadow-lg transition-all duration-200 bg-white/80 dark:bg-gray-700/80 focus:ring-2 focus:ring-green-500 focus:border-transparent hover:shadow-xl"
                       />
@@ -794,7 +794,7 @@ export default function OrdersPage() {
                         <input
                           type="email"
                           value={customerEmail}
-                          onChange={e => setCustomerEmail(e.target.value)}
+                          onChange={(e) => setCustomerEmail(e.target.value)}
                           placeholder="email@customer.com"
                           className="block w-full px-4 py-4 text-sm sm:text-base border-0 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none rounded-xl shadow-lg transition-all duration-200 bg-white/80 dark:bg-gray-700/80 focus:ring-2 focus:ring-green-500 focus:border-transparent hover:shadow-xl"
                         />
@@ -806,7 +806,7 @@ export default function OrdersPage() {
                         <input
                           type="tel"
                           value={customerPhone}
-                          onChange={e => setCustomerPhone(e.target.value)}
+                          onChange={(e) => setCustomerPhone(e.target.value)}
                           placeholder="Contoh: 081234567890"
                           className="block w-full px-4 py-4 text-sm sm:text-base border-0 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none rounded-xl shadow-lg transition-all duration-200 bg-white/80 dark:bg-gray-700/80 focus:ring-2 focus:ring-green-500 focus:border-transparent hover:shadow-xl"
                         />
@@ -818,7 +818,7 @@ export default function OrdersPage() {
                         <input
                           type="text"
                           value={customerCity}
-                          onChange={e => setCustomerCity(e.target.value)}
+                          onChange={(e) => setCustomerCity(e.target.value)}
                           placeholder="Kota toko akan terisi otomatis"
                           disabled={useExistingStore && !!selectedStore}
                           className={`block w-full px-4 py-4 text-sm sm:text-base border-0 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none rounded-xl shadow-lg transition-all duration-200 ${
@@ -856,7 +856,7 @@ export default function OrdersPage() {
                       </label>
                       <textarea
                         value={deliveryAddress}
-                        onChange={e => setDeliveryAddress(e.target.value)}
+                        onChange={(e) => setDeliveryAddress(e.target.value)}
                         placeholder="Masukkan alamat lengkap pengiriman"
                         rows={3}
                         className="block w-full px-4 py-4 text-sm sm:text-base border-0 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none rounded-xl shadow-lg transition-all duration-200 resize-none bg-white/80 dark:bg-gray-700/80 focus:ring-2 focus:ring-purple-500 focus:border-transparent hover:shadow-xl"
@@ -874,7 +874,7 @@ export default function OrdersPage() {
                             value={
                               shippingCost > 0 ? formatRupiah(shippingCost) : ""
                             }
-                            onChange={e => {
+                            onChange={(e) => {
                               const value = e.target.value.replace(
                                 /[^0-9]/g,
                                 ""
@@ -938,7 +938,9 @@ export default function OrdersPage() {
                             <input
                               type="date"
                               value={paymentDeadline}
-                              onChange={e => setPaymentDeadline(e.target.value)}
+                              onChange={(e) =>
+                                setPaymentDeadline(e.target.value)
+                              }
                               min={new Date().toISOString().split("T")[0]}
                               className="block w-full px-4 py-4 text-sm sm:text-base border-0 bg-white/80 dark:bg-gray-700/80 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent rounded-xl shadow-lg transition-all duration-200 hover:shadow-xl"
                             />
@@ -966,7 +968,7 @@ export default function OrdersPage() {
                                 ? formatRupiah(orderDiscount)
                                 : ""
                             }
-                            onChange={e => {
+                            onChange={(e) => {
                               if (orderDiscountUnit === "PERCENTAGE") {
                                 setOrderDiscount(Number(e.target.value));
                               } else {
@@ -1007,7 +1009,7 @@ export default function OrdersPage() {
                         </div>
                         <select
                           value={orderDiscountUnit}
-                          onChange={e =>
+                          onChange={(e) =>
                             setOrderDiscountUnit(e.target.value as any)
                           }
                           className="w-32 py-4 px-3 bg-white/80 dark:bg-gray-700/80 backdrop-blur-sm text-gray-900 dark:text-white border-0 rounded-xl shadow-lg focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all duration-200 hover:shadow-xl"
@@ -1045,19 +1047,21 @@ export default function OrdersPage() {
                     {items.map((item, index) => (
                       <div
                         key={index}
-                        className="relative bg-white/80 dark:bg-gray-700/80 backdrop-blur-sm rounded-xl p-4 border border-gray-200/50 dark:border-gray-600/50 shadow-lg hover:shadow-xl transition-all duration-200"
+                        className="relative bg-white/80 dark:bg-gray-700/80 backdrop-blur-sm rounded-xl p-4 sm:p-6 border border-gray-200/50 dark:border-gray-600/50 shadow-lg hover:shadow-xl transition-all duration-200"
                       >
-                        <div className="flex flex-col lg:flex-row lg:items-center gap-4">
-                          <div className="flex-1 min-w-0">
-                            <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-2">
-                              Produk
+                        {/* Mobile and Desktop Layout */}
+                        <div className="space-y-4">
+                          {/* Product Selection - Full Width */}
+                          <div className="w-full">
+                            <label className="block text-xs sm:text-sm font-medium text-gray-600 dark:text-gray-400 mb-2">
+                              Produk *
                             </label>
                             <div className="relative">
                               <select
                                 value={item.productName}
-                                onChange={e => {
+                                onChange={(e) => {
                                   const selectedProduct = products.find(
-                                    p => p.name === e.target.value
+                                    (p) => p.name === e.target.value
                                   );
                                   updateItem(
                                     index,
@@ -1075,12 +1079,12 @@ export default function OrdersPage() {
                                   updateItem(index, "crates", 0);
                                   updateItem(index, "quantity", 1);
                                 }}
-                                className="block w-full px-4 py-3 text-sm border-0 bg-white/90 dark:bg-gray-600/90 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent rounded-lg shadow-sm transition-all duration-200 hover:shadow-md appearance-none"
+                                className="block w-full px-4 py-3 sm:py-4 text-sm sm:text-base border-0 bg-white/90 dark:bg-gray-600/90 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent rounded-lg shadow-sm transition-all duration-200 hover:shadow-md appearance-none"
                               >
                                 <option value="">Pilih Produk</option>
                                 {products
                                   .filter(
-                                    product =>
+                                    (product) =>
                                       product.isActive &&
                                       product.currentStock > 0 &&
                                       // Exclude products already selected in other items
@@ -1090,7 +1094,7 @@ export default function OrdersPage() {
                                           otherItem.productName === product.name
                                       )
                                   )
-                                  .map(product => (
+                                  .map((product) => (
                                     <option
                                       key={product.id}
                                       value={product.name}
@@ -1121,15 +1125,17 @@ export default function OrdersPage() {
                             </div>
                           </div>
 
-                          <div className="flex items-end gap-3">
-                            <div className="w-20 sm:w-24 flex-shrink-0">
-                              <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-2">
-                                Krat
+                          {/* Quantity and Price Grid */}
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+                            {/* Krat */}
+                            <div className="col-span-1">
+                              <label className="block text-xs sm:text-sm font-medium text-gray-600 dark:text-gray-400 mb-2">
+                                Krat *
                               </label>
                               <input
                                 type="number"
                                 value={item.crates || 0}
-                                onChange={e =>
+                                onChange={(e) =>
                                   updateCrateAndQuantity(
                                     index,
                                     Number(e.target.value)
@@ -1138,57 +1144,60 @@ export default function OrdersPage() {
                                 placeholder="0"
                                 min="0"
                                 step="0.1"
-                                className="block w-full px-3 py-3 text-sm border-0 bg-white/90 dark:bg-gray-600/90 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent rounded-lg shadow-sm transition-all duration-200 hover:shadow-md text-center"
+                                className="block w-full px-3 py-3 sm:py-4 text-sm sm:text-base border-0 bg-white/90 dark:bg-gray-600/90 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent rounded-lg shadow-sm transition-all duration-200 hover:shadow-md text-center"
                               />
-                              <div className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                              <div className="mt-1 text-xs text-gray-500 dark:text-gray-400 text-center">
                                 {getBottlesPerCrate(item.productName)} btl/krat
                               </div>
                             </div>
 
-                            <div className="w-20 sm:w-24 flex-shrink-0">
-                              <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-2">
+                            {/* Quantity (Pieces) */}
+                            <div className="col-span-1">
+                              <label className="block text-xs sm:text-sm font-medium text-gray-600 dark:text-gray-400 mb-2">
                                 Qty (Pieces)
                               </label>
                               <input
                                 type="number"
                                 value={item.quantity}
-                                onChange={e =>
+                                onChange={(e) =>
                                   updateItem(index, "quantity", e.target.value)
                                 }
                                 placeholder="1"
                                 min="1"
                                 disabled={true}
-                                className="block w-full px-3 py-3 text-sm border-0 bg-gray-100 dark:bg-gray-500 text-gray-500 dark:text-gray-400 placeholder-gray-400 dark:placeholder-gray-500 rounded-lg shadow-sm text-center cursor-not-allowed"
+                                className="block w-full px-3 py-3 sm:py-4 text-sm sm:text-base border-0 bg-gray-100 dark:bg-gray-500 text-gray-500 dark:text-gray-400 placeholder-gray-400 dark:placeholder-gray-500 rounded-lg shadow-sm text-center cursor-not-allowed"
                               />
                             </div>
 
-                            <div className="w-24 sm:w-28 md:w-32 flex-shrink-0">
-                              <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-2">
+                            {/* Price */}
+                            <div className="col-span-2 sm:col-span-1">
+                              <label className="block text-xs sm:text-sm font-medium text-gray-600 dark:text-gray-400 mb-2">
                                 Harga
                               </label>
                               <div className="relative">
                                 <input
                                   type="number"
                                   value={item.price}
-                                  onChange={e =>
+                                  onChange={(e) =>
                                     updateItem(index, "price", e.target.value)
                                   }
                                   placeholder="0"
                                   min="0"
                                   step="0.01"
                                   disabled={true}
-                                  className="block w-full pl-8 pr-3 py-3 text-sm border-0 bg-gray-100 dark:bg-gray-500 text-gray-500 dark:text-gray-400 placeholder-gray-400 dark:placeholder-gray-500 rounded-lg shadow-sm cursor-not-allowed"
+                                  className="block w-full pl-8 pr-3 py-3 sm:py-4 text-sm sm:text-base border-0 bg-gray-100 dark:bg-gray-500 text-gray-500 dark:text-gray-400 placeholder-gray-400 dark:placeholder-gray-500 rounded-lg shadow-sm cursor-not-allowed"
                                 />
                                 <div className="absolute inset-y-0 left-0 flex items-center pl-3">
-                                  <span className="text-gray-400 text-xs">
+                                  <span className="text-gray-400 text-xs sm:text-sm">
                                     Rp
                                   </span>
                                 </div>
                               </div>
                             </div>
 
-                            <div className="w-28 sm:w-32 md:w-36 flex-shrink-0">
-                              <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-2">
+                            {/* Discount */}
+                            <div className="col-span-2 sm:col-span-1">
+                              <label className="block text-xs sm:text-sm font-medium text-gray-600 dark:text-gray-400 mb-2">
                                 Diskon Item
                               </label>
                               <div className="flex gap-1">
@@ -1206,7 +1215,7 @@ export default function OrdersPage() {
                                         ? formatRupiah(item.discount)
                                         : ""
                                     }
-                                    onChange={e => {
+                                    onChange={(e) => {
                                       if (item.discountType === "PERCENTAGE") {
                                         updateItem(
                                           index,
@@ -1245,31 +1254,35 @@ export default function OrdersPage() {
                                         ? "100"
                                         : undefined
                                     }
-                                    className="block w-full px-2 py-2 text-xs border-0 bg-white/90 dark:bg-gray-600/90 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent rounded-lg shadow-sm transition-all duration-200 hover:shadow-md"
+                                    className="block w-full px-2 py-2 sm:py-3 text-xs sm:text-sm border-0 bg-white/90 dark:bg-gray-600/90 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent rounded-lg shadow-sm transition-all duration-200 hover:shadow-md"
                                   />
                                 </div>
                                 <select
                                   value={item.discountType || "AMOUNT"}
-                                  onChange={e =>
+                                  onChange={(e) =>
                                     updateItem(
                                       index,
                                       "discountType",
                                       e.target.value
                                     )
                                   }
-                                  className="w-12 px-1 py-2 text-xs border-0 bg-white/90 dark:bg-gray-600/90 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500 rounded-lg shadow-sm transition-all duration-200 hover:shadow-md"
+                                  className="w-12 sm:w-14 px-1 py-2 sm:py-3 text-xs sm:text-sm border-0 bg-white/90 dark:bg-gray-600/90 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500 rounded-lg shadow-sm transition-all duration-200 hover:shadow-md"
                                 >
                                   <option value="AMOUNT">Rp</option>
                                   <option value="PERCENTAGE">%</option>
                                 </select>
                               </div>
                             </div>
+                          </div>
 
-                            <div className="w-24 sm:w-28 md:w-32 flex-shrink-0">
-                              <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-2">
-                                Total
+                          {/* Total and Actions Row */}
+                          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pt-2 border-t border-gray-200/50 dark:border-gray-600/50">
+                            {/* Total */}
+                            <div className="flex-1">
+                              <label className="block text-xs sm:text-sm font-medium text-gray-600 dark:text-gray-400 mb-2">
+                                Total Item
                               </label>
-                              <div className="px-3 py-3 text-sm font-bold bg-gradient-to-r from-green-100 to-emerald-100 dark:from-green-900/30 dark:to-emerald-900/30 text-green-800 dark:text-green-200 rounded-lg text-center">
+                              <div className="px-4 py-3 sm:py-4 text-lg sm:text-xl font-bold bg-gradient-to-r from-green-100 to-emerald-100 dark:from-green-900/30 dark:to-emerald-900/30 text-green-800 dark:text-green-200 rounded-lg text-center">
                                 Rp{" "}
                                 {(() => {
                                   // Krat dikali harga terlebih dahulu
@@ -1299,8 +1312,9 @@ export default function OrdersPage() {
                               </div>
                             </div>
 
-                            <div className="flex-shrink-0">
-                              <label className="block text-xs font-medium text-transparent mb-2">
+                            {/* Remove Button */}
+                            <div className="flex-shrink-0 sm:ml-4">
+                              <label className="block text-xs sm:text-sm font-medium text-transparent mb-2">
                                 Action
                               </label>
                               <Button
@@ -1308,9 +1322,10 @@ export default function OrdersPage() {
                                 size="small"
                                 onClick={() => removeItem(index)}
                                 disabled={items.length === 1}
-                                className="p-3 text-red-600 dark:text-red-400 hover:text-red-800 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-all duration-200"
+                                className="w-full sm:w-auto px-4 py-3 text-red-600 dark:text-red-400 hover:text-red-800 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-all duration-200 font-medium"
                               >
-                                <Trash2 className="h-4 w-4" />
+                                <Trash2 className="h-4 w-4 mr-2 sm:mr-0" />
+                                <span className="sm:hidden">Hapus Item</span>
                               </Button>
                             </div>
                           </div>
@@ -1403,7 +1418,7 @@ export default function OrdersPage() {
                   </label>
                   <textarea
                     value={notes}
-                    onChange={e => setNotes(e.target.value)}
+                    onChange={(e) => setNotes(e.target.value)}
                     rows={3}
                     className="block w-full border-0 bg-white/80 dark:bg-gray-700/80 backdrop-blur-sm text-gray-900 dark:text-white rounded-xl px-4 py-4 text-sm placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-slate-500 focus:border-transparent shadow-lg transition-all duration-200 hover:shadow-xl resize-none"
                     placeholder="Catatan tambahan untuk order ini (opsional)..."
