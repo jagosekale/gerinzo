@@ -291,20 +291,22 @@ const SalesDashboard = () => {
       (visit) => new Date(visit.visitDate) >= thirtyDaysAgo
     );
 
-    const totalRevenue = currentMonthOrders.reduce(
-      (sum, order) => sum + order.totalAmount,
-      0
-    );
+    // Calculate total revenue for current month - EXCLUDE CANCELLED ORDERS
+    const totalRevenue = currentMonthOrders
+      .filter((order) => order.status !== "CANCELLED" && order.status !== "CANCELED")
+      .reduce((sum, order) => sum + order.totalAmount, 0);
 
-    // Calculate total quantity (krat) for current month
-    const totalQuantity = currentMonthOrders.reduce((sum, order) => {
-      const orderQuantity =
-        order.orderItems?.reduce(
-          (itemSum, item) => itemSum + item.quantity,
-          0
-        ) || 0;
-      return sum + orderQuantity;
-    }, 0);
+    // Calculate total quantity (krat) for current month - EXCLUDE CANCELLED ORDERS
+    const totalQuantity = currentMonthOrders
+      .filter((order) => order.status !== "CANCELLED" && order.status !== "CANCELED")
+      .reduce((sum, order) => {
+        const orderQuantity =
+          order.orderItems?.reduce(
+            (itemSum, item) => itemSum + item.quantity,
+            0
+          ) || 0;
+        return sum + orderQuantity;
+      }, 0);
 
     const completedOrders = currentMonthOrders.filter(
       (order) => getActualOrderStatus(order) === "COMPLETED"
@@ -326,7 +328,9 @@ const SalesDashboard = () => {
         : Math.round(achievementPercentage);
 
     setDashboardStats({
-      totalOrders: currentMonthOrders.length,
+      totalOrders: currentMonthOrders.filter(
+        (order) => order.status !== "CANCELLED" && order.status !== "CANCELED"
+      ).length,
       totalRevenue,
       completedOrders,
       pendingOrders,

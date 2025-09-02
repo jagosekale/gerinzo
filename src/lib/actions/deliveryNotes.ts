@@ -51,6 +51,7 @@ export type DeliveryNoteWithDetails = DeliveryNotes & {
         name: string;
         unit: string;
         price: number;
+        bottlesPerCrate: number; // Add bottlesPerCrate field
       };
     }[];
   };
@@ -75,6 +76,7 @@ export type DeliveryNoteWithDetails = DeliveryNotes & {
       unit: string;
       price: number;
       code: string;
+      bottlesPerCrate: number; // Add bottlesPerCrate field
     };
   }[];
 };
@@ -117,6 +119,7 @@ export type EligibleInvoice = {
       name: string;
       unit: string;
       price: number;
+      bottlesPerCrate: number; // Add bottlesPerCrate field
     };
   }[];
 };
@@ -163,6 +166,7 @@ export async function getDeliveryNotes(): Promise<DeliveryNoteWithDetails[]> {
                 name: true,
                 unit: true,
                 price: true,
+                bottlesPerCrate: true, // Add bottlesPerCrate
               },
             },
           },
@@ -238,6 +242,7 @@ export async function getDeliveryNoteById(
                 name: true,
                 unit: true,
                 price: true,
+                bottlesPerCrate: true, // Add bottlesPerCrate
               },
             },
           },
@@ -300,6 +305,7 @@ export async function getEligibleInvoices(): Promise<EligibleInvoice[]> {
                 name: true,
                 unit: true,
                 price: true,
+                bottlesPerCrate: true, // Add bottlesPerCrate from database
               },
             },
           },

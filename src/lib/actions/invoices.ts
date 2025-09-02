@@ -402,6 +402,7 @@ export async function getAvailableProducts() {
         unit: true,
         price: true,
         currentStock: true,
+        bottlesPerCrate: true, // Add bottlesPerCrate from database
       },
       orderBy: {
         name: "asc",
@@ -687,33 +688,15 @@ async function reverseStockMovements(
     },
   });
 
-  const reversalMovements = [];
-
+  // Restore stock to products without creating new stock movements
   for (const movement of invoiceStockMovements) {
     const product = movement.products;
-    const previousStock = product.currentStock;
-    const newStock = previousStock + movement.quantity; // Add back the quantity
+    const restoredStock = product.currentStock + movement.quantity; // Add back the quantity
 
-    // Create reversal stock movement
-    const reversalMovement = await tx.stockMovements.create({
-      data: {
-        type: StockMovementType.RETURN_IN,
-        quantity: movement.quantity,
-        previousStock: previousStock,
-        newStock: newStock,
-        reference: `Invoice Update Reversal: ${invoiceId}`,
-        notes: `Pemulihan stok karena update invoice`,
-        productId: product.id,
-        userId: userId,
-      },
-    });
-
-    reversalMovements.push(reversalMovement);
-
-    // Update product stock
+    // Update product stock only
     await tx.products.update({
       where: { id: product.id },
-      data: { currentStock: newStock },
+      data: { currentStock: restoredStock },
     });
   }
 
@@ -725,7 +708,7 @@ async function reverseStockMovements(
     },
   });
 
-  return reversalMovements;
+  return { restored: true, movementsDeleted: invoiceStockMovements.length };
 }
 
 // Helper function to restore stock for invoice cancellation (without deleting original movements)
@@ -783,7 +766,7 @@ async function restoreStockForCancellation(
   return restorationMovements;
 }
 
-// Helper function to update stock movements when invoice is updated
+// Helper function to update existing stock movements when invoice is updated
 async function updateStockMovements(
   tx: any,
   invoiceId: string,
@@ -791,19 +774,116 @@ async function updateStockMovements(
   newItems: InvoiceItemFormData[],
   userId: string
 ) {
-  // First, reverse the old stock movements
-  await reverseStockMovements(tx, invoiceId, userId);
+  // Get existing stock movements for this invoice
+  const existingStockMovements = await tx.stockMovements.findMany({
+    where: {
+      reference: `Invoice: ${invoiceId}`,
+      type: StockMovementType.SALES_OUT,
+    },
+  });
 
-  // Then create new stock movements with updated items
-  const newStockMovements = await createStockMovements(
-    tx,
-    invoiceId,
-    newItems,
-    userId,
-    true // isUpdate = true
-  );
+  // Create a map of existing movements by productId
+  const existingMovementsMap = new Map();
+  existingStockMovements.forEach((movement: any) => {
+    existingMovementsMap.set(movement.productId, movement);
+  });
 
-  return newStockMovements;
+  // Create a map of new items by productId
+  const newItemsMap = new Map();
+  newItems.forEach((item: InvoiceItemFormData) => {
+    newItemsMap.set(item.productId, item);
+  });
+
+  const updatedMovements = [];
+
+  // Process each product that was in the old invoice
+  for (const [productId, existingMovement] of existingMovementsMap) {
+    const newItem = newItemsMap.get(productId);
+
+    // Get current product stock
+    const product = await tx.products.findUnique({
+      where: { id: productId },
+      select: { currentStock: true },
+    });
+
+    if (!product) continue;
+
+    if (newItem) {
+      // Product exists in both old and new - update the movement
+      const stockDifference = newItem.quantity - existingMovement.quantity;
+      const newStock = product.currentStock - stockDifference;
+
+      // Update existing stock movement
+      const updatedMovement = await tx.stockMovements.update({
+        where: { id: existingMovement.id },
+        data: {
+          quantity: newItem.quantity,
+          previousStock: product.currentStock,
+          newStock: newStock,
+          notes: `Update stok untuk perubahan invoice`,
+          updatedAt: new Date(),
+        },
+      });
+
+      // Update product stock
+      await tx.products.update({
+        where: { id: productId },
+        data: { currentStock: newStock },
+      });
+
+      updatedMovements.push(updatedMovement);
+      newItemsMap.delete(productId); // Remove from new items map as it's processed
+    } else {
+      // Product was removed from invoice - restore its stock and delete movement
+      const restoredStock = product.currentStock + existingMovement.quantity;
+
+      await tx.products.update({
+        where: { id: productId },
+        data: { currentStock: restoredStock },
+      });
+
+      await tx.stockMovements.delete({
+        where: { id: existingMovement.id },
+      });
+    }
+  }
+
+  // Process remaining new items (products that weren't in the old invoice)
+  for (const [productId, newItem] of newItemsMap) {
+    const product = await tx.products.findUnique({
+      where: { id: productId },
+      select: { currentStock: true },
+    });
+
+    if (!product) continue;
+
+    const previousStock = product.currentStock;
+    const newStock = previousStock - newItem.quantity;
+
+    // Create new stock movement for new product
+    const newMovement = await tx.stockMovements.create({
+      data: {
+        type: StockMovementType.SALES_OUT,
+        quantity: newItem.quantity,
+        previousStock: previousStock,
+        newStock: newStock,
+        reference: `Invoice: ${invoiceId}`,
+        notes: `Pengurangan stok untuk produk baru dalam update invoice`,
+        productId: productId,
+        userId: userId,
+      },
+    });
+
+    // Update product stock
+    await tx.products.update({
+      where: { id: productId },
+      data: { currentStock: newStock },
+    });
+
+    updatedMovements.push(newMovement);
+  }
+
+  return updatedMovements;
 }
 
 // Create new invoice

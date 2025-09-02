@@ -1,274 +1,375 @@
 import jsPDF from "jspdf";
 
 export type InvoiceItem = {
-  productName: string;
-  description?: string;
-  quantity: number;
-  price: number;
-  discount: number;
-  discountType: "AMOUNT" | "PERCENTAGE";
-  totalPrice: number;
+  description: string;
+  bottlesPerCrate: number; // Bottles per crate from product
+  crates: number; // Number of crates (krat)
+  totalBottles: number; // crates * bottlesPerCrate
+  pricePerCrate: number;
+  discount?: number; // Item discount amount
+  discountType?: "AMOUNT" | "PERCENTAGE"; // Item discount type
+  total: number;
 };
 
 export type InvoiceData = {
-  // Company Information
+  // Company Info
   companyName: string;
   companyAddress?: string;
   companyPhone?: string;
 
-  // Invoice Information
+  // Invoice Info
   invoiceNo: string;
   invoiceDate: string;
   dueDate?: string;
   poNo?: string;
   quotationNo?: string;
 
-  // Customer Information
+  // Customer Info
   customerName: string;
   customerAddress?: string;
-  customerPhone?: string;
 
   // Items
   items: InvoiceItem[];
 
   // Totals
-  subtotal: number;
-  discount: number;
-  discountType: "AMOUNT" | "PERCENTAGE";
-  tax: number;
-  taxPercentage: number;
+  subtotal?: number;
+  discount?: number;
+  discountType?: "AMOUNT" | "PERCENTAGE";
+  tax?: number;
+  taxPercentage?: number;
   shippingCost?: number;
   totalAmount: number;
 
-  // Additional Info
-  notes?: string;
-  bankInfo?: string; // e.g. "BCA 1855999911 a.n. CV HM Jaya Berkah"
-  terms?: string; // e.g. "NET 7 DAYS"
-  representative?: string;
-  createdBy?: string;
+  // Bank Info & Terms
+  bankInfo: string;
+
+  // Representative
+  representative: string;
 };
 
-export function generateInvoicePdf(data: InvoiceData) {
-  const doc = new jsPDF({ unit: "pt", format: "a4" });
-  const pageWidth = doc.internal.pageSize.getWidth();
-  const left = 40;
-  let y = 50;
-
-  // Header - Company Information
-  doc.setFontSize(16).setFont("helvetica", "bold");
-  doc.text(data.companyName || "CV HM JAYA BERKAH", left, y);
-  y += 20;
-
-  doc.setFontSize(10).setFont("helvetica", "normal");
-  if (data.companyAddress) {
-    doc.text(data.companyAddress, left, y);
-    y += 14;
-  }
-  if (data.companyPhone) {
-    doc.text(`Phone: ${data.companyPhone}`, left, y);
-    y += 14;
-  }
-
-  // Invoice Information (Right side)
-  const rightX = pageWidth - 200;
-  let rightY = 50;
-  doc.setFontSize(12).setFont("helvetica", "bold");
-  doc.text(`Invoice No: ${data.invoiceNo}`, rightX, rightY);
-  rightY += 16;
-  doc.setFontSize(10).setFont("helvetica", "normal");
-  doc.text(`Date: ${data.invoiceDate}`, rightX, rightY);
-  rightY += 14;
-  if (data.dueDate) {
-    doc.text(`Due Date: ${data.dueDate}`, rightX, rightY);
-    rightY += 14;
-  }
-  if (data.poNo) {
-    doc.text(`PO No: ${data.poNo}`, rightX, rightY);
-    rightY += 14;
-  }
-  if (data.quotationNo) {
-    doc.text(`Quotation No: ${data.quotationNo}`, rightX, rightY);
-  }
-
-  // Title
-  y += 10;
-  doc.setFontSize(18).setFont("helvetica", "bold");
-  doc.text("INVOICE", pageWidth / 2, y, { align: "center" });
-  y += 30;
-
-  // Customer Information (Billed To)
-  doc.setFont("helvetica", "bold").setFontSize(12);
-  doc.text("Billed To:", left, y);
-  y += 16;
-  doc.setFont("helvetica", "normal").setFontSize(10);
-  doc.text(data.customerName, left, y);
-  y += 14;
-  if (data.customerAddress) {
-    // Split long address into multiple lines
-    const addressLines = doc.splitTextToSize(data.customerAddress, 250);
-    doc.text(addressLines, left, y);
-    y += addressLines.length * 14;
-  }
-  if (data.customerPhone) {
-    doc.text(`Phone: ${data.customerPhone}`, left, y);
-    y += 14;
-  }
-
-  // Items Table
-  y += 20;
-  const tableStartY = y;
-
-  // Table headers
-  doc.setFont("helvetica", "bold").setFontSize(10);
-  doc.text("No", left, y);
-  doc.text("Description", left + 40, y);
-  doc.text("Qty", left + 280, y);
-  doc.text("Price", left + 320, y);
-  doc.text("Discount", left + 400, y);
-  doc.text("Total", left + 480, y);
-
-  // Header line
-  doc.setLineWidth(0.5);
-  doc.line(left, y + 5, pageWidth - 40, y + 5);
-
-  y += 20;
-
-  // Items
-  doc.setFont("helvetica", "normal");
-  data.items.forEach((item, index) => {
-    // Check if we need a new page
-    if (y > 700) {
-      doc.addPage();
-      y = 50;
-    }
-
-    doc.text(String(index + 1), left, y);
-
-    // Product name and description
-    const productText = item.description
-      ? `${item.productName}\n${item.description}`
-      : item.productName;
-    const lines = doc.splitTextToSize(productText, 220);
-    doc.text(lines, left + 40, y);
-
-    doc.text(String(item.quantity), left + 280, y);
-    doc.text(formatRupiah(item.price), left + 320, y);
-
-    const discountText =
-      item.discountType === "PERCENTAGE"
-        ? `${item.discount}%`
-        : formatRupiah(item.discount);
-    doc.text(discountText, left + 400, y);
-    doc.text(formatRupiah(item.totalPrice), left + 480, y);
-
-    y += Math.max(16, lines.length * 14);
-  });
-
-  // Table footer line
-  doc.setLineWidth(0.5);
-  doc.line(left, y, pageWidth - 40, y);
-  y += 20;
-
-  // Totals section
-  const totalsX = pageWidth - 220;
-  doc.setFont("helvetica", "normal").setFontSize(10);
-
-  doc.text("Subtotal:", totalsX, y);
-  doc.text(formatRupiah(data.subtotal), totalsX + 80, y);
-  y += 14;
-
-  if (data.discount > 0) {
-    const discountLabel =
-      data.discountType === "PERCENTAGE"
-        ? `Discount (${data.discount}%):`
-        : "Discount:";
-    doc.text(discountLabel, totalsX, y);
-    const discountAmount =
-      data.discountType === "PERCENTAGE"
-        ? (data.subtotal * data.discount) / 100
-        : data.discount;
-    doc.text(`-${formatRupiah(discountAmount)}`, totalsX + 80, y);
-    y += 14;
-  }
-
-  if (data.shippingCost && data.shippingCost > 0) {
-    doc.text("Shipping:", totalsX, y);
-    doc.text(formatRupiah(data.shippingCost), totalsX + 80, y);
-    y += 14;
-  }
-
-  doc.text(`Tax (${data.taxPercentage}%):`, totalsX, y);
-  doc.text(formatRupiah(data.tax), totalsX + 80, y);
-  y += 14;
-
-  // Total line
-  doc.setLineWidth(1);
-  doc.line(totalsX, y, pageWidth - 40, y);
-  y += 5;
-
-  doc.setFont("helvetica", "bold").setFontSize(12);
-  doc.text("TOTAL:", totalsX, y);
-  doc.text(formatRupiah(data.totalAmount), totalsX + 80, y);
-  y += 30;
-
-  // Notes
-  if (data.notes) {
-    doc.setFont("helvetica", "bold").setFontSize(10);
-    doc.text("Notes:", left, y);
-    y += 14;
-    doc.setFont("helvetica", "normal");
-    const noteLines = doc.splitTextToSize(data.notes, 500);
-    doc.text(noteLines, left, y);
-    y += noteLines.length * 14 + 10;
-  }
-
-  // Payment Terms and Bank Information
-  y += 20;
-  if (data.bankInfo) {
-    doc.setFont("helvetica", "bold").setFontSize(10);
-    doc.text("Payment Information:", left, y);
-    y += 14;
-    doc.setFont("helvetica", "normal");
-    doc.text(`Transfer to: ${data.bankInfo}`, left, y);
-    y += 14;
-  }
-
-  if (data.terms) {
-    doc.setFont("helvetica", "bold");
-    doc.text("Payment Terms:", left, y);
-    y += 14;
-    doc.setFont("helvetica", "normal");
-    doc.text(data.terms, left, y);
-    y += 14;
-  }
-
-  // Footer
-  y += 30;
-  if (data.representative) {
-    doc.setFont("helvetica", "normal").setFontSize(10);
-    doc.text("Authorized by:", pageWidth - 150, y);
-    y += 40;
-    doc.text(data.representative, pageWidth - 150, y);
-  }
-
-  if (data.createdBy) {
-    doc.setFontSize(8);
-    doc.text(
-      `Created by: ${data.createdBy}`,
-      left,
-      doc.internal.pageSize.getHeight() - 30
-    );
-  }
-
-  // Save PDF
-  doc.save(`invoice_${data.invoiceNo || "draft"}.pdf`);
-}
-
-// Helper function to format currency
-function formatRupiah(amount: number): string {
+export function formatRupiah(amount: number): string {
   return new Intl.NumberFormat("id-ID", {
     style: "currency",
     currency: "IDR",
     minimumFractionDigits: 0,
   }).format(amount);
+}
+
+export function generateInvoicePdf(data: InvoiceData) {
+  const doc = new jsPDF({ unit: "pt", format: "a4" });
+  const pageWidth = doc.internal.pageSize.getWidth();
+
+  // Calculate NET days or payment terms
+  let paymentTerms = "BAYAR LANGSUNG"; // default when no due date
+  if (data.dueDate && data.dueDate !== data.invoiceDate) {
+    const invoiceDate = new Date(data.invoiceDate);
+    const dueDate = new Date(data.dueDate);
+    const diffTime = dueDate.getTime() - invoiceDate.getTime();
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    if (diffDays > 0) {
+      paymentTerms = `NET ${diffDays} HARI`;
+    }
+  }
+
+  // Layout positions
+  const left = 40;
+  let y = 50;
+
+  // Invoice title at the top center
+  doc.setFont("helvetica", "bold").setFontSize(18);
+  doc.text("INVOICE", pageWidth / 2, y, { align: "center" });
+  y += 30;
+
+  // Header left (Company Info)
+  doc.setFont("helvetica", "bold").setFontSize(13);
+  doc.text(data.companyName, left, y);
+  doc.setFont("helvetica", "normal").setFontSize(10);
+  y += 14;
+  if (data.companyAddress) {
+    // Smart address splitting with line break before "Kab"
+    const fullAddress = data.companyAddress;
+
+    // Check if address contains "Kab" and split accordingly
+    if (fullAddress.includes(" Kab")) {
+      const kabIndex = fullAddress.indexOf(" Kab");
+      const firstPart = fullAddress.substring(0, kabIndex).trim();
+      const secondPart = fullAddress.substring(kabIndex).trim();
+
+      doc.text(firstPart, left, y);
+      y += 12;
+      doc.text(secondPart, left, y);
+      y += 12;
+    } else {
+      // Fallback to original logic if no "Kab" found
+      const maxLength = 40;
+
+      if (fullAddress.length <= maxLength) {
+        doc.text(fullAddress, left, y);
+        y += 12;
+      } else {
+        // Split by comma first, then by length
+        const parts = fullAddress.split(",").map(part => part.trim());
+        let currentLine = "";
+
+        for (let i = 0; i < parts.length; i++) {
+          if ((currentLine + parts[i]).length <= maxLength) {
+            currentLine += (currentLine ? ", " : "") + parts[i];
+          } else {
+            if (currentLine) {
+              doc.text(currentLine, left, y);
+              y += 12;
+            }
+            currentLine = parts[i];
+          }
+        }
+
+        if (currentLine) {
+          doc.text(currentLine, left, y);
+          y += 12;
+        }
+      }
+    }
+  }
+  if (data.companyPhone) {
+    doc.text(data.companyPhone, left, y);
+    y += 12;
+  }
+
+  // Header right (Invoice Info)
+  const rightX = pageWidth - 220; // Moved more to the left (was 200, now 300)
+  let yR = 80; // Adjusted to start below the INVOICE title
+  doc.setFont("helvetica", "bold").setFontSize(10);
+  doc.text("No.   ", rightX, yR);
+  doc.setFont("helvetica", "normal");
+  doc.text(data.invoiceNo, rightX + 50, yR);
+  yR += 13;
+  doc.setFont("helvetica", "bold");
+  doc.text("Tanggal.   ", rightX, yR);
+  doc.setFont("helvetica", "normal");
+  doc.text(data.invoiceDate, rightX + 50, yR);
+  yR += 13;
+  doc.setFont("helvetica", "bold");
+  doc.text("PO. No   ", rightX, yR);
+  doc.setFont("helvetica", "normal");
+  doc.text(data.poNo || "-", rightX + 50, yR);
+  yR += 13;
+  doc.setFont("helvetica", "bold");
+  doc.text("Quo. No   ", rightX, yR);
+  doc.setFont("helvetica", "normal");
+  doc.text(data.quotationNo || "-", rightX + 50, yR);
+
+  y += 20;
+  // Customer Info
+  doc.setFont("helvetica", "bold").setFontSize(10);
+  doc.text("Ditujukan Kepada:", left, y);
+  y += 12;
+  doc.setFont("helvetica", "normal");
+  doc.text(data.customerName, left, y);
+  if (data.customerAddress) {
+    y += 12;
+    doc.text(data.customerAddress, left, y);
+  }
+
+  y += 25;
+  // Tabel Header
+  doc.setFont("helvetica", "bold").setFontSize(10);
+  const tableX = left;
+  const tableWidth = pageWidth - left - left;
+  const col1X = tableX;
+  const col2X = tableX + 25;
+  const col3X = tableX + 130;
+  const col4X = tableX + 170;
+  const col5X = tableX + 210;
+  const col6X = tableX + 270;
+  const col7X = tableX + 330;
+  const tableEndX = pageWidth - left;
+
+  // Header background (optional light gray)
+  doc.setFillColor(245, 245, 245);
+  doc.rect(tableX, y - 10, tableWidth, 20, "F");
+
+  // Header text
+  doc.text("No", col1X + 5, y);
+  doc.text("Deskripsi", col2X + 5, y);
+  doc.text("Jumlah", col3X + 5, y);
+  doc.text("Krat", col4X + 5, y);
+  doc.text("Harga/krat", col5X + 5, y);
+  doc.text("Potongan", col6X + 5, y);
+  doc.text("Total", col7X + 5, y);
+
+  // Header border
+  y += 9;
+  doc.setLineWidth(0.5);
+  doc.line(tableX, y - 19, tableEndX, y - 19); // Top border
+  doc.line(tableX, y, tableEndX, y); // Bottom border of header
+
+  // Vertical lines for header
+  doc.line(col1X, y - 19, col1X, y); // Left border
+  doc.line(col2X, y - 19, col2X, y); // After No
+  doc.line(col3X, y - 19, col3X, y); // After Deskripsi
+  doc.line(col4X, y - 19, col4X, y); // After Jumlah
+  doc.line(col5X, y - 19, col5X, y); // After Krat
+  doc.line(col6X, y - 19, col6X, y); // After Harga/krat
+  doc.line(col7X, y - 19, col7X, y); // After Potongan
+  doc.line(tableEndX, y - 19, tableEndX, y); // Right border
+
+  y += 13;
+  doc.setFont("helvetica", "normal");
+
+  // Tabel Body
+  const rowHeight = 15;
+  data.items.forEach((item, i) => {
+    const currentRowY = y;
+
+    // Row content
+    doc.text((i + 1).toString(), col1X + 5, y);
+    doc.text(item.description, col2X + 5, y);
+    doc.text(item.totalBottles.toString(), col3X + 5, y); // Jumlah = totalBottles (total botol)
+    doc.text(item.crates.toString(), col4X + 5, y); // Krat = crates (jumlah krat)
+    doc.text(formatRupiah(item.pricePerCrate), col5X + 5, y, {
+      align: "left",
+    });
+
+    // Display item discount
+    const discountText =
+      item.discount && item.discount > 0
+        ? item.discountType === "PERCENTAGE"
+          ? `${item.discount}%`
+          : formatRupiah(item.discount)
+        : "-";
+    doc.text(discountText, col6X + 5, y, { align: "left" });
+
+    doc.text(formatRupiah(item.total), col7X + 5, y, { align: "left" });
+
+    // Row borders
+    doc.setLineWidth(0.3);
+    doc.line(col1X, currentRowY - 8, col1X, currentRowY + 7); // Left border
+    doc.line(col2X, currentRowY - 8, col2X, currentRowY + 7); // After No
+    doc.line(col3X, currentRowY - 8, col3X, currentRowY + 7); // After Deskripsi
+    doc.line(col4X, currentRowY - 8, col4X, currentRowY + 7); // After Jumlah
+    doc.line(col5X, currentRowY - 8, col5X, currentRowY + 7); // After Krat
+    doc.line(col6X, currentRowY - 8, col6X, currentRowY + 7); // After Harga/krat
+    doc.line(col7X, currentRowY - 8, col7X, currentRowY + 7); // After Potongan
+    doc.line(tableEndX, currentRowY - 8, tableEndX, currentRowY + 7); // Right border
+
+    // Bottom border for each row
+    doc.line(tableX, currentRowY + 7, tableEndX, currentRowY + 7);
+
+    y += rowHeight;
+  });
+
+  // Total section
+  y += 7;
+  doc.setLineWidth(0.5);
+  doc.line(tableX, y, tableEndX, y); // Final bottom border
+  y += 15;
+
+  // Calculate or use provided values
+  const subtotal =
+    data.subtotal || data.items.reduce((sum, item) => sum + item.total, 0);
+  const discount = data.discount || 0;
+  const tax = data.tax || 0;
+  const shippingCost = data.shippingCost || 0;
+
+  // Subtotal row
+  doc.setFont("helvetica", "normal");
+  doc.text("Subtotal", col4X + 5, y);
+  doc.text(formatRupiah(subtotal), col7X + 5, y, { align: "left" });
+
+  // Subtotal row borders
+  doc.setLineWidth(0.3);
+  doc.line(col4X, y - 8, col4X, y + 7);
+  doc.line(col7X, y - 8, col7X, y + 7);
+  doc.line(tableEndX, y - 8, tableEndX, y + 7);
+  doc.line(col4X, y - 8, tableEndX, y - 8);
+  doc.line(col4X, y + 7, tableEndX, y + 7);
+  y += 15;
+
+  // Discount row (if exists)
+  if (discount > 0) {
+    const discountText =
+      data.discountType === "PERCENTAGE"
+        ? `Potongan (${discount}%)`
+        : "Potongan";
+    const discountAmount =
+      data.discountType === "PERCENTAGE"
+        ? (subtotal * discount) / 100
+        : discount;
+
+    doc.text(discountText, col4X + 5, y);
+    doc.text(`-${formatRupiah(discountAmount)}`, col7X + 5, y, {
+      align: "left",
+    });
+
+    // Discount row borders
+    doc.setLineWidth(0.3);
+    doc.line(col4X, y - 8, col4X, y + 7);
+    doc.line(col7X, y - 8, col7X, y + 7);
+    doc.line(tableEndX, y - 8, tableEndX, y + 7);
+    doc.line(col4X, y + 7, tableEndX, y + 7);
+    y += 15;
+  }
+
+  // Tax row (if exists)
+  if (tax > 0) {
+    const taxText = data.taxPercentage
+      ? `Pajak (${data.taxPercentage}%)`
+      : "Pajak";
+
+    doc.text(taxText, col4X + 5, y);
+    doc.text(formatRupiah(tax), col7X + 5, y, { align: "left" });
+
+    // Tax row borders
+    doc.setLineWidth(0.3);
+    doc.line(col4X, y - 8, col4X, y + 7);
+    doc.line(col7X, y - 8, col7X, y + 7);
+    doc.line(tableEndX, y - 8, tableEndX, y + 7);
+    doc.line(col4X, y + 7, tableEndX, y + 7);
+    y += 15;
+  }
+
+  // Shipping cost row (if exists)
+  if (shippingCost >= 0) {
+    doc.text("Biaya Kirim", col4X + 5, y);
+    doc.text(formatRupiah(shippingCost), col7X + 5, y, { align: "left" });
+
+    // Shipping row borders
+    doc.setLineWidth(0.3);
+    doc.line(col4X, y - 8, col4X, y + 7);
+    doc.line(col7X, y - 8, col7X, y + 7);
+    doc.line(tableEndX, y - 8, tableEndX, y + 7);
+    doc.line(col4X, y + 7, tableEndX, y + 7);
+    y += 15;
+  }
+
+  // Final total row
+  doc.setFont("helvetica", "bold");
+  doc.text("TOTAL", col4X + 5, y);
+  doc.text(formatRupiah(data.totalAmount), col7X + 5, y, { align: "left" });
+
+  // Final total row borders (thicker)
+  doc.setLineWidth(0.5);
+  doc.line(col4X, y - 8, col4X, y + 7);
+  doc.line(col7X, y - 8, col7X, y + 7);
+  doc.line(tableEndX, y - 8, tableEndX, y + 7);
+  doc.line(col4X, y - 8, tableEndX, y - 8);
+  doc.line(col4X, y + 7, tableEndX, y + 7);
+
+  y += 25;
+  doc.setFont("helvetica", "normal").setFontSize(10);
+  doc.text("Transfer ke:", left, y);
+  y += 13;
+  doc.text(data.bankInfo, left + 20, y); // Added 20pt indentation
+  y += 13;
+  doc.text(paymentTerms, left, y);
+
+  // TTD & Penutup
+  y += 45;
+  doc.setFont("helvetica", "bold");
+  doc.text(data.companyName, pageWidth - 180, y);
+  y += 45; // Increased space for signature
+  doc.setFont("helvetica", "normal");
+  doc.text(data.representative, pageWidth - 180, y);
+
+  doc.save(`invoice_${data.invoiceNo}.pdf`);
 }
