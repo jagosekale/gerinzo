@@ -197,7 +197,7 @@ export async function createProductionLog(data: ProductionLogFormData) {
         // Get current product stock and product details
         const product = await tx.products.findUnique({
           where: { id: item.productId },
-          select: { currentStock: true, name: true },
+          select: { currentStock: true, name: true, bottlesPerCrate: true },
         });
 
         if (!product) {
@@ -242,12 +242,17 @@ export async function createProductionLog(data: ProductionLogFormData) {
         // Calculate salary expense for this item
         const salaryPerBottle = item.salaryPerBottle || 0;
         if (salaryPerBottle > 0 && item.quantity > 0) {
-          const itemSalaryTotal = item.quantity * salaryPerBottle;
+          const bottlesPerCrate = product.bottlesPerCrate || 24;
+          // If item.quantity represents crates produced
+          const totalCrates = item.quantity;
+          const totalBottlesProduced = totalCrates * bottlesPerCrate;
+          const itemSalaryTotal = totalBottlesProduced * salaryPerBottle;
+          
           totalSalaryExpense += itemSalaryTotal;
           
           salaryItems.push({
             description: `Gaji produksi ${product.name}`,
-            quantity: item.quantity,
+            quantity: totalBottlesProduced, // Total bottles from crates
             price: salaryPerBottle,
             totalPrice: itemSalaryTotal,
           });
@@ -387,7 +392,7 @@ export async function updateProductionLog(
       for (const item of data.items) {
         const product = await tx.products.findUnique({
           where: { id: item.productId },
-          select: { currentStock: true, name: true },
+          select: { currentStock: true, name: true, bottlesPerCrate: true },
         });
 
         if (!product) {
@@ -429,12 +434,17 @@ export async function updateProductionLog(
         // Calculate salary expense for this item
         const salaryPerBottle = item.salaryPerBottle || 0;
         if (salaryPerBottle > 0 && item.quantity > 0) {
-          const itemSalaryTotal = item.quantity * salaryPerBottle;
+          const bottlesPerCrate = product.bottlesPerCrate || 24;
+          // If item.quantity represents crates produced
+          const totalCrates = item.quantity;
+          const totalBottlesProduced = totalCrates * bottlesPerCrate;
+          const itemSalaryTotal = totalBottlesProduced * salaryPerBottle;
+          
           totalSalaryExpense += itemSalaryTotal;
           
           salaryItems.push({
             description: `Gaji produksi ${product.name}`,
-            quantity: item.quantity,
+            quantity: totalBottlesProduced, // Total bottles from crates
             price: salaryPerBottle,
             totalPrice: itemSalaryTotal,
           });

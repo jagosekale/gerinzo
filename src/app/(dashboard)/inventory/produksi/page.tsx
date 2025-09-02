@@ -58,9 +58,8 @@ const columns = [
 
       let totalCrates = 0;
       items.forEach(item => {
-        const bottlesPerCrate = item?.product?.bottlesPerCrate || 24;
-        const itemCrates = Math.floor((item.quantity || 0) / bottlesPerCrate);
-        totalCrates += itemCrates;
+        // If item.quantity represents crates produced
+        totalCrates += item.quantity || 0;
       });
 
       return totalCrates.toLocaleString();
@@ -72,10 +71,16 @@ const columns = [
     cell: (info: { getValue: () => any[] }) => {
       const items = info.getValue();
       if (!items || items.length === 0) return "0";
-      const totalBottles = items.reduce(
-        (sum, item) => sum + (item.quantity || 0),
-        0
-      );
+      
+      let totalBottles = 0;
+      items.forEach(item => {
+        const bottlesPerCrate = item?.product?.bottlesPerCrate || 24;
+        // If item.quantity represents crates produced
+        const itemCrates = item.quantity || 0;
+        const bottlesFromCrates = itemCrates * bottlesPerCrate;
+        totalBottles += bottlesFromCrates;
+      });
+      
       return totalBottles.toLocaleString();
     },
   },
@@ -112,11 +117,12 @@ export default function ManajemenStokPage() {
       if (production.items && production.items.length > 0) {
         production.items.forEach((item: any) => {
           const bottlesPerCrate = item?.product?.bottlesPerCrate || 24;
-          const totalCrates = Math.floor(
-            (item.quantity || 0) / bottlesPerCrate
-          );
+          // If item.quantity represents crates produced
+          const totalCrates = item.quantity || 0;
           const salaryPerBottle = item.salaryPerBottle || 0;
-          const totalSalary = (item.quantity || 0) * salaryPerBottle;
+          // Calculate total salary: jumlah krat * botol per krat * gaji per botol
+          const totalBottlesProduced = totalCrates * bottlesPerCrate;
+          const totalSalary = totalBottlesProduced * salaryPerBottle;
 
           processedData.push({
             kodeProduksi: productionCode,
@@ -125,7 +131,7 @@ export default function ManajemenStokPage() {
             kodeBarang: item?.product?.code || "-",
             namaBarang: item?.product?.name || "-",
             totalKrat: totalCrates,
-            totalBotol: item.quantity || 0,
+            totalBotol: totalBottlesProduced, // Use actual bottles from complete crates
             gajiPerBotol: salaryPerBottle,
             totalGaji: totalSalary,
           });
