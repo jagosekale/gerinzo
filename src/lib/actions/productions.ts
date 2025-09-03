@@ -120,7 +120,7 @@ export async function getProductionLogById(
 // Create new production log with robust code generation
 export async function createProductionLog(data: ProductionLogFormData) {
   const maxRetries = 10;
-  
+
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
       const result = await db.$transaction(async (tx) => {
@@ -129,7 +129,7 @@ export async function createProductionLog(data: ProductionLogFormData) {
         const currentMonth = (now.getMonth() + 1).toString().padStart(2, "0");
         const currentYear = now.getFullYear().toString();
         const baseCodePrefix = `PRD/${currentMonth}/${currentYear}/`;
-        
+
         // Find highest existing code for this month with row locking
         const lastProduction = await tx.productions.findFirst({
           where: {
@@ -156,18 +156,18 @@ export async function createProductionLog(data: ProductionLogFormData) {
         // Add small random factor to reduce collision probability
         const randomOffset = Math.floor(Math.random() * 3); // 0, 1, or 2
         nextIndex += randomOffset;
-        
+
         // Check if this index is already taken and increment if needed
         let codeExists = true;
         while (codeExists) {
           const paddedIndex = String(nextIndex).padStart(4, "0");
           const candidateCode = `${baseCodePrefix}${paddedIndex}`;
-          
+
           const existing = await tx.productions.findFirst({
             where: { code: candidateCode },
             select: { id: true },
           });
-          
+
           if (!existing) {
             codeExists = false;
           } else {
@@ -175,9 +175,14 @@ export async function createProductionLog(data: ProductionLogFormData) {
           }
         }
 
-        const finalCode = `${baseCodePrefix}${String(nextIndex).padStart(4, "0")}`;
-        console.log(`Attempt ${attempt}: Generated code ${finalCode} for production`);
-        
+        const finalCode = `${baseCodePrefix}${String(nextIndex).padStart(
+          4,
+          "0"
+        )}`;
+        console.log(
+          `Attempt ${attempt}: Generated code ${finalCode} for production`
+        );
+
         // Create production log with generated code
         const productionLog = await tx.productions.create({
           data: {
@@ -189,75 +194,80 @@ export async function createProductionLog(data: ProductionLogFormData) {
           },
         });
 
-      // Create production log items and update stock
-      let totalSalaryExpense = 0;
-      const salaryItems: { description: string; quantity: number; price: number; totalPrice: number }[] = [];
+        // Create production log items and update stock
+        let totalSalaryExpense = 0;
+        const salaryItems: {
+          description: string;
+          quantity: number;
+          price: number;
+          totalPrice: number;
+        }[] = [];
 
-      for (const item of data.items) {
-        // Get current product stock and product details
-        const product = await tx.products.findUnique({
-          where: { id: item.productId },
-          select: { currentStock: true, name: true, bottlesPerCrate: true },
-        });
-
-        if (!product) {
-          throw new Error(`Product with ID ${item.productId} not found`);
-        }
-
-        const previousStock = product.currentStock;
-        const newStock = previousStock + item.quantity;
-
-        // Create production log item
-        const productionLogItem = await tx.productionItems.create({
-          data: {
-            quantity: item.quantity,
-            productionLogId: productionLog.id,
-            productId: item.productId,
-            notes: item.notes || null,
-            salaryPerBottle: item.salaryPerBottle || 0,
-          },
-        });
-
-        // Update product stock
-        await tx.products.update({
-          where: { id: item.productId },
-          data: { currentStock: newStock },
-        });
-
-        // Create stock movement record
-        await tx.stockMovements.create({
-          data: {
-            type: StockMovementType.PRODUCTION_IN,
-            quantity: item.quantity,
-            previousStock: previousStock,
-            newStock: newStock,
-            reference: `Productions Log #${productionLog.id}`,
-            productId: item.productId,
-            userId: data.producedById,
-            productionItemsId: productionLogItem.id,
-            notes: item.notes || null,
-          },
-        });
-
-        // Calculate salary expense for this item
-        const salaryPerBottle = item.salaryPerBottle || 0;
-        if (salaryPerBottle > 0 && item.quantity > 0) {
-          const bottlesPerCrate = product.bottlesPerCrate || 24;
-          // If item.quantity represents crates produced
-          const totalCrates = item.quantity;
-          const totalBottlesProduced = totalCrates * bottlesPerCrate;
-          const itemSalaryTotal = totalBottlesProduced * salaryPerBottle;
-          
-          totalSalaryExpense += itemSalaryTotal;
-          
-          salaryItems.push({
-            description: `Gaji produksi ${product.name}`,
-            quantity: totalBottlesProduced, // Total bottles from crates
-            price: salaryPerBottle,
-            totalPrice: itemSalaryTotal,
+        for (const item of data.items) {
+          // Get current product stock and product details
+          const product = await tx.products.findUnique({
+            where: { id: item.productId },
+            select: { currentStock: true, name: true, bottlesPerCrate: true },
           });
+
+          if (!product) {
+            throw new Error(`Product with ID ${item.productId} not found`);
+          }
+
+          const previousStock = product.currentStock;
+          const newStock = previousStock + item.quantity;
+
+          // Create production log item
+          const productionLogItem = await tx.productionItems.create({
+            data: {
+              quantity: item.quantity,
+              productionLogId: productionLog.id,
+              productId: item.productId,
+              notes: item.notes || null,
+              salaryPerBottle: item.salaryPerBottle || 0,
+            },
+          });
+
+          // Update product stock
+          await tx.products.update({
+            where: { id: item.productId },
+            data: { currentStock: newStock },
+          });
+
+          // Create stock movement record
+          await tx.stockMovements.create({
+            data: {
+              type: StockMovementType.PRODUCTION_IN,
+              quantity: item.quantity,
+              previousStock: previousStock,
+              newStock: newStock,
+              reference: `Productions Log #${productionLog.id}`,
+              productId: item.productId,
+              userId: data.producedById,
+              productionItemsId: productionLogItem.id,
+              notes: item.notes || null,
+            },
+          });
+
+          // Calculate salary expense for this item
+          const salaryPerBottle = item.salaryPerBottle || 0;
+          if (salaryPerBottle > 0 && item.quantity > 0) {
+            const bottlesPerCrate = product.bottlesPerCrate || 24;
+            // If item.quantity represents crates produced
+            const totalCrates = item.quantity;
+            const totalBottlesProduced = totalCrates * bottlesPerCrate;
+            const itemSalaryTotal = totalBottlesProduced * salaryPerBottle;
+
+            totalSalaryExpense += itemSalaryTotal;
+
+            salaryItems.push({
+              description: `Gaji produksi ${product.name}`,
+              quantity: totalBottlesProduced, // Total bottles from crates
+              price: salaryPerBottle,
+              totalPrice: itemSalaryTotal,
+            });
+          }
         }
-      }
 
         // Create salary expense transaction if there's any salary to record
         if (totalSalaryExpense > 0) {
@@ -294,13 +304,19 @@ export async function createProductionLog(data: ProductionLogFormData) {
       return { success: true, data: result };
     } catch (error) {
       // Check if it's a unique constraint error and retry
-      if (error instanceof Error && error.message.includes("Unique constraint failed") && 
-          error.message.includes("code") && attempt < maxRetries) {
-        console.log(`Code collision detected, retrying... (attempt ${attempt}/${maxRetries})`);
-        await new Promise(resolve => setTimeout(resolve, 100 * attempt)); // Exponential backoff
+      if (
+        error instanceof Error &&
+        error.message.includes("Unique constraint failed") &&
+        error.message.includes("code") &&
+        attempt < maxRetries
+      ) {
+        console.log(
+          `Code collision detected, retrying... (attempt ${attempt}/${maxRetries})`
+        );
+        await new Promise((resolve) => setTimeout(resolve, 100 * attempt)); // Exponential backoff
         continue; // Retry with new code
       }
-      
+
       // If it's the last attempt or a different error, throw it
       console.error("Error creating production log:", error);
       return {
@@ -312,11 +328,12 @@ export async function createProductionLog(data: ProductionLogFormData) {
       };
     }
   }
-  
+
   // If all retries failed
   return {
     success: false,
-    error: "Failed to create production log after multiple attempts. Please try again.",
+    error:
+      "Failed to create production log after multiple attempts. Please try again.",
   };
 }
 
@@ -387,7 +404,12 @@ export async function updateProductionLog(
 
       // Create new production log items and update stock
       let totalSalaryExpense = 0;
-      const salaryItems: { description: string; quantity: number; price: number; totalPrice: number }[] = [];
+      const salaryItems: {
+        description: string;
+        quantity: number;
+        price: number;
+        totalPrice: number;
+      }[] = [];
 
       for (const item of data.items) {
         const product = await tx.products.findUnique({
@@ -439,9 +461,9 @@ export async function updateProductionLog(
           const totalCrates = item.quantity;
           const totalBottlesProduced = totalCrates * bottlesPerCrate;
           const itemSalaryTotal = totalBottlesProduced * salaryPerBottle;
-          
+
           totalSalaryExpense += itemSalaryTotal;
-          
+
           salaryItems.push({
             description: `Gaji produksi ${product.name}`,
             quantity: totalBottlesProduced, // Total bottles from crates

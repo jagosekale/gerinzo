@@ -57,7 +57,7 @@ const columns = [
       if (!items || items.length === 0) return "0";
 
       let totalCrates = 0;
-      items.forEach(item => {
+      items.forEach((item) => {
         // If item.quantity represents crates produced
         totalCrates += item.quantity || 0;
       });
@@ -71,16 +71,16 @@ const columns = [
     cell: (info: { getValue: () => any[] }) => {
       const items = info.getValue();
       if (!items || items.length === 0) return "0";
-      
+
       let totalBottles = 0;
-      items.forEach(item => {
+      items.forEach((item) => {
         const bottlesPerCrate = item?.product?.bottlesPerCrate || 24;
         // If item.quantity represents crates produced
         const itemCrates = item.quantity || 0;
         const bottlesFromCrates = itemCrates * bottlesPerCrate;
         totalBottles += bottlesFromCrates;
       });
-      
+
       return totalBottles.toLocaleString();
     },
   },
@@ -110,7 +110,7 @@ export default function ManajemenStokPage() {
       return dateA.getTime() - dateB.getTime();
     });
 
-    sortedProductions.forEach(production => {
+    sortedProductions.forEach((production) => {
       const productionDate = formatDate(new Date(production.productionDate));
       const productionCode = production.code || "-";
 
@@ -176,7 +176,7 @@ export default function ManajemenStokPage() {
       let periodText = "Semua Data";
       if (dataToProcess.length > 0) {
         const dates = dataToProcess
-          .map(item => new Date(item.productionDate))
+          .map((item) => new Date(item.productionDate))
           .sort((a, b) => a.getTime() - b.getTime());
         const startDate = dates[0];
         const endDate = dates[dates.length - 1];
