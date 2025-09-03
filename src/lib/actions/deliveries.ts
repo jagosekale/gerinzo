@@ -270,48 +270,6 @@ export async function getDeliveries(): Promise<DeliveryWithDetails[]> {
   }
 }
 
-// // Get available invoices for delivery (invoices with status SENT)
-// export async function getAvailableInvoicesForDelivery() {
-//   try {
-//     const invoices = await db.invoices.findMany({
-//       where: {
-//         status: "SENT",
-//         deliveries: {
-//           is: null, // No delivery record exists yet
-//         },
-//       },
-//       include: {
-//         customer: {
-//           select: {
-//             id: true,
-//             name: true,
-//             address: true,
-//             phone: true,
-//           },
-//         },
-//         invoiceItems: {
-//           include: {
-//             products: {
-//               select: {
-//                 name: true,
-//                 unit: true,
-//               },
-//             },
-//           },
-//         },
-//       },
-//       orderBy: {
-//         invoiceDate: "desc",
-//       },
-//     });
-
-//     return invoices;
-//   } catch (error) {
-//     console.error("Error fetching available invoices:", error);
-//     throw new Error("Failed to fetch available invoices");
-//   }
-// }
-
 // Create a new delivery
 export async function createDelivery(data: DeliveryFormData) {
   try {
@@ -337,6 +295,12 @@ export async function createDelivery(data: DeliveryFormData) {
     });
 
     revalidatePath("/sales/pengiriman");
+    revalidatePath("/sales/invoice");
+    revalidatePath("/purchasing/daftar-po");
+    revalidatePath("/sales/surat-jalan");
+    revalidatePath("/purchasing/pembayaran");
+    revalidatePath("/sales/invoice-cancellation");
+    revalidatePath("/inventory/produk");
     return { success: true, data: delivery };
   } catch (error: any) {
     console.error("Error creating delivery:", error);
@@ -540,9 +504,14 @@ export async function updateDeliveryStatus(
     });
 
     revalidatePath("/sales/pengiriman");
-    revalidatePath("/sales/invoice"); // Refresh invoice list to show updated status
-    revalidatePath("/sales/orders"); // Refresh orders list to show updated status
-    revalidatePath("/purchasing/purchase-orders"); // Refresh purchase orders list to show updated status
+    revalidatePath("/sales/invoice");
+    revalidatePath("/purchasing/daftar-po");
+    revalidatePath("/sales/surat-jalan");
+    revalidatePath("/purchasing/pembayaran");
+    revalidatePath("/sales/invoice-cancellation");
+    revalidatePath("/inventory/produk");
+    revalidatePath("/sales/orders");
+    revalidatePath("/purchasing/purchase-orders");
     return {
       success: true,
       data: result.delivery,
@@ -638,6 +607,12 @@ export async function updateDelivery(
 
     revalidatePath("/sales/pengiriman");
     revalidatePath(`/sales/pengiriman/edit/${id}`);
+    revalidatePath("/sales/invoice");
+    revalidatePath("/purchasing/daftar-po");
+    revalidatePath("/sales/surat-jalan");
+    revalidatePath("/purchasing/pembayaran");
+    revalidatePath("/sales/invoice-cancellation");
+    revalidatePath("/inventory/produk");
     return { success: true, data: delivery };
   } catch (error) {
     console.error("Error updating delivery:", error);
@@ -657,6 +632,12 @@ export async function deleteDelivery(id: string) {
     });
 
     revalidatePath("/sales/pengiriman");
+    revalidatePath("/sales/invoice");
+    revalidatePath("/purchasing/daftar-po");
+    revalidatePath("/sales/surat-jalan");
+    revalidatePath("/purchasing/pembayaran");
+    revalidatePath("/sales/invoice-cancellation");
+    revalidatePath("/inventory/produk");
     return { success: true };
   } catch (error) {
     console.error("Error deleting delivery:", error);
@@ -778,6 +759,11 @@ export async function approveRedelivery(
 
     revalidatePath("/sales/pengiriman");
     revalidatePath("/sales/invoice");
+    revalidatePath("/purchasing/daftar-po");
+    revalidatePath("/sales/surat-jalan");
+    revalidatePath("/purchasing/pembayaran");
+    revalidatePath("/sales/invoice-cancellation");
+    revalidatePath("/inventory/produk");
     return {
       success: true,
       message: `Pengiriman ulang disetujui untuk invoice ${result.invoice.code} `,
@@ -877,6 +863,11 @@ export async function revokeRedeliveryApproval(
 
     revalidatePath("/sales/pengiriman");
     revalidatePath("/sales/invoice");
+    revalidatePath("/purchasing/daftar-po");
+    revalidatePath("/sales/surat-jalan");
+    revalidatePath("/purchasing/pembayaran");
+    revalidatePath("/sales/invoice-cancellation");
+    revalidatePath("/inventory/produk");
     return {
       success: true,
       message: `Persetujuan pengiriman ulang dicabut untuk invoice ${result.invoice.code}`,

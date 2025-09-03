@@ -1165,6 +1165,7 @@ export default function EditInvoicePage() {
                 { value: "DRAFT", label: "Draft" },
                 { value: "SENT", label: "Terkirim" },
                 { value: "PAID", label: "Dibayar" },
+                { value: "DELIVERED", label: "Terkirim" },
                 { value: "OVERDUE", label: "Jatuh Tempo" },
                 { value: "CANCELLED", label: "Dibatalkan" },
                 { value: "COMPLETED", label: "Selesai" },

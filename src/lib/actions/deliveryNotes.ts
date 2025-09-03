@@ -1,12 +1,7 @@
 "use server";
 
 import db from "@/lib/db";
-import {
-  DeliveryNotes,
-  StockMovementType,
-  PaymentStatus,
-  InvoiceType,
-} from "@prisma/client";
+import { DeliveryNotes, PaymentStatus, InvoiceType } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { generateCodeByTable } from "@/utils/getCode";
 
@@ -416,53 +411,6 @@ export async function createDeliveryNote(data: DeliveryNoteFormData) {
         });
       }
 
-      // Create stock movements for all invoice items (SALES_OUT)
-      for (const invoiceItem of invoice.invoiceItems) {
-        // Only process items that have a product
-        if (!invoiceItem.productId || !invoiceItem.products) {
-          continue;
-        }
-
-        const product = await tx.products.findUnique({
-          where: { id: invoiceItem.productId },
-          select: { currentStock: true },
-        });
-
-        if (!product) {
-          throw new Error(`Product with ID ${invoiceItem.productId} not found`);
-        }
-
-        if (product.currentStock < invoiceItem.quantity) {
-          throw new Error(
-            `Insufficient stock for product ${invoiceItem.products.name}. Available: ${product.currentStock}, Required: ${invoiceItem.quantity}`
-          );
-        }
-
-        const previousStock = product.currentStock;
-        const newStock = previousStock - invoiceItem.quantity;
-
-        // Update product stock
-        await tx.products.update({
-          where: { id: invoiceItem.productId },
-          data: { currentStock: newStock },
-        });
-
-        // Create stock movement record
-        await tx.stockMovements.create({
-          data: {
-            type: StockMovementType.SALES_OUT,
-            quantity: invoiceItem.quantity,
-            previousStock: previousStock,
-            newStock: newStock,
-            reference: `Delivery Note #${deliveryNote.code}`,
-            productId: invoiceItem.productId,
-            userId: data.warehouseUserId,
-            notes: `Stock reduction for delivery note ${deliveryNote.code}`,
-            deliveryNoteId: deliveryNote.id,
-          },
-        });
-      }
-
       return deliveryNote;
     });
 
@@ -516,71 +464,14 @@ export async function updateDeliveryNote(
 export async function deleteDeliveryNote(id: string) {
   try {
     const result = await db.$transaction(async tx => {
-      // Get delivery note with related data
+      // Get delivery note
       const deliveryNote = await tx.deliveryNotes.findUnique({
         where: { id },
-        include: {
-          invoices: {
-            include: {
-              invoiceItems: {
-                include: {
-                  products: true,
-                },
-              },
-            },
-          },
-        },
       });
 
       if (!deliveryNote) {
         throw new Error("Delivery note not found");
       }
-
-      // Reverse the stock movements when deleting delivery note
-      for (const invoiceItem of deliveryNote.invoices.invoiceItems) {
-        // Only process items that have a product
-        if (!invoiceItem.productId || !invoiceItem.products) {
-          continue;
-        }
-
-        const product = await tx.products.findUnique({
-          where: { id: invoiceItem.productId },
-          select: { currentStock: true },
-        });
-
-        if (product) {
-          const previousStock = product.currentStock;
-          const newStock = previousStock + invoiceItem.quantity;
-
-          // Restore product stock
-          await tx.products.update({
-            where: { id: invoiceItem.productId },
-            data: { currentStock: newStock },
-          });
-
-          // Create reverse stock movement record
-          await tx.stockMovements.create({
-            data: {
-              type: StockMovementType.ADJUSTMENT_IN,
-              quantity: invoiceItem.quantity,
-              previousStock: previousStock,
-              newStock: newStock,
-              reference: `Reversal of Delivery Note #${deliveryNote.code}`,
-              productId: invoiceItem.productId,
-              userId: deliveryNote.warehouseUserId,
-              notes: `Stock restoration due to delivery note deletion`,
-              deliveryNoteId: deliveryNote.id,
-            },
-          });
-        }
-      }
-
-      // Delete related stock movements
-      await tx.stockMovements.deleteMany({
-        where: {
-          reference: `Delivery Note #${deliveryNote.code}`,
-        },
-      });
 
       // Delete delivery note
       await tx.deliveryNotes.delete({

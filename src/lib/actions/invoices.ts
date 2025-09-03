@@ -970,7 +970,12 @@ export async function createInvoice(data: InvoiceFormData) {
     });
 
     revalidatePath("/sales/invoice");
-    revalidatePath("/purchasing/daftar-po"); // Refresh Purchase Orders list to show updated status
+    revalidatePath("/purchasing/daftar-po");
+    revalidatePath("/sales/pengiriman");
+    revalidatePath("/sales/surat-jalan");
+    revalidatePath("/purchasing/pembayaran");
+    revalidatePath("/sales/invoice-cancellation");
+    revalidatePath("/inventory/produk");
     return { success: true, data: result };
   } catch (error) {
     console.error("Error creating invoice:", error);
@@ -1121,7 +1126,12 @@ export async function updateInvoice(
 
     revalidatePath("/sales/invoice");
     revalidatePath(`/sales/invoice/edit/${id}`);
-    revalidatePath("/purchasing/daftar-po"); // Refresh Purchase Orders list to show updated status
+    revalidatePath("/purchasing/daftar-po");
+    revalidatePath("/sales/pengiriman");
+    revalidatePath("/sales/surat-jalan");
+    revalidatePath("/purchasing/pembayaran");
+    revalidatePath("/sales/invoice-cancellation");
+    revalidatePath("/inventory/produk");
     return { success: true, data: result };
   } catch (error) {
     console.error("Error updating invoice:", error);
@@ -1196,7 +1206,12 @@ export async function deleteInvoice(id: string, deletedBy: string = "system") {
     });
 
     revalidatePath("/sales/invoice");
-    revalidatePath("/purchasing/daftar-po"); // Refresh Purchase Orders list to show updated status
+    revalidatePath("/purchasing/daftar-po");
+    revalidatePath("/sales/pengiriman");
+    revalidatePath("/sales/surat-jalan");
+    revalidatePath("/purchasing/pembayaran");
+    revalidatePath("/sales/invoice-cancellation");
+    revalidatePath("/inventory/produk");
     return { success: true };
   } catch (error: any) {
     console.error("Error deleting invoice:", error);
@@ -1309,6 +1324,12 @@ export async function markInvoiceAsSent(invoiceId: string) {
 
     revalidatePath("/sales/invoice");
     revalidatePath(`/sales/invoice/edit/${invoiceId}`);
+    revalidatePath("/purchasing/daftar-po");
+    revalidatePath("/sales/pengiriman");
+    revalidatePath("/sales/surat-jalan");
+    revalidatePath("/purchasing/pembayaran");
+    revalidatePath("/sales/invoice-cancellation");
+    revalidatePath("/inventory/produk");
 
     return {
       success: true,
@@ -1635,9 +1656,13 @@ export async function cancelInvoice(
 
     revalidatePath("/sales/invoice-cancellation");
     revalidatePath("/sales/invoice");
+    revalidatePath("/purchasing/daftar-po");
+    revalidatePath("/sales/pengiriman");
+    revalidatePath("/sales/surat-jalan");
+    revalidatePath("/purchasing/pembayaran");
+    revalidatePath("/inventory/produk");
     revalidatePath("/purchasing/pembayaran");
     revalidatePath("/sales/orders");
-    revalidatePath("/purchasing/daftar-po");
 
     return {
       success: true,

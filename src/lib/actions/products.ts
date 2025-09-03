@@ -85,7 +85,7 @@ export async function createProduct(data: ProductFormData) {
       },
     });
 
-    revalidatePath("/management/product");
+    revalidatePath("/inventory/produk");
     return { success: true, data: product };
   } catch (error) {
     console.error("Error creating product:", error);
@@ -118,8 +118,8 @@ export async function updateProduct(id: string, data: ProductFormData) {
       },
     });
 
-    revalidatePath("/management/product");
-    revalidatePath(`/management/product/edit/${id}`);
+    revalidatePath("/inventory/produk");
+    revalidatePath(`/inventory/produk/edit/${id}`);
     return { success: true, data: product };
   } catch (error) {
     console.error("Error updating product:", error);
@@ -157,7 +157,7 @@ export async function deleteProduct(id: string) {
       where: { id },
     });
 
-    revalidatePath("/management/product");
+    revalidatePath("/inventory/produk");
     return { success: true };
   } catch (error) {
     console.error("Error deleting product:", error);
@@ -183,7 +183,7 @@ export async function toggleProductStatus(id: string) {
       },
     });
 
-    revalidatePath("/management/product");
+    revalidatePath("/inventory/produk");
     return { success: true, data: updatedProduct };
   } catch (error) {
     console.error("Error toggling product status:", error);

@@ -367,6 +367,12 @@ export async function createPurchaseOrder(
         },
       });
 
+      // Update order status to PROCESSING
+      await tx.orders.update({
+        where: { id: data.orderId },
+        data: { status: "PROCESSING" },
+      });
+
       // Create purchase order items
       const items = await tx.purchaseOrderItems.createMany({
         data: data.items.map(item => ({
@@ -460,6 +466,12 @@ export async function updatePurchaseOrder(
           totalPayment: data.totalPayment,
           paymentDeadline: data.paymentDeadline,
         },
+      });
+
+      // Update order status to PROCESSING
+      await tx.orders.update({
+        where: { id: data.orderId },
+        data: { status: "PROCESSING" },
       });
 
       // Delete existing items

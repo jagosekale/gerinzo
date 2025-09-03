@@ -13,7 +13,7 @@ export default async function RootLayout({
 }>) {
   // Data defined or fetched on the server side
   const myStaticData = {
-    module: "management",
+    module: "inventory",
     subModule: "Produk",
     allowedRole: ["OWNER", "ADMIN"],
     data: await getProducts(), // Await the async function

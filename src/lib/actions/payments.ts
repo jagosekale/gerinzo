@@ -349,9 +349,13 @@ export async function createPayment(data: PaymentFormData) {
     });
 
     revalidatePath("/purchasing/pembayaran");
-    revalidatePath("/sales/orders"); // Refresh orders list to show updated status
-    revalidatePath("/sales/invoice"); // Refresh orders list to show updated status
-    revalidatePath("/purchasing/daftar-po"); // Refresh purchase orders list to show updated status
+    revalidatePath("/sales/invoice");
+    revalidatePath("/purchasing/daftar-po");
+    revalidatePath("/sales/pengiriman");
+    revalidatePath("/sales/surat-jalan");
+    revalidatePath("/sales/invoice-cancellation");
+    revalidatePath("/inventory/produk");
+    revalidatePath("/sales/orders");
     return { success: true, data: result };
   } catch (error) {
     console.error("Error creating payment:", error);
@@ -603,8 +607,13 @@ export async function updatePayment(id: string, data: PaymentFormData) {
 
     revalidatePath("/purchasing/pembayaran");
     revalidatePath(`/purchasing/pembayaran/edit/${id}`);
-    revalidatePath("/sales/orders"); // Refresh orders list to show updated status
-    revalidatePath("/purchasing/daftar-po"); // Refresh purchase orders list to show updated status
+    revalidatePath("/sales/invoice");
+    revalidatePath("/purchasing/daftar-po");
+    revalidatePath("/sales/pengiriman");
+    revalidatePath("/sales/surat-jalan");
+    revalidatePath("/sales/invoice-cancellation");
+    revalidatePath("/inventory/produk");
+    revalidatePath("/sales/orders");
     return { success: true, data: result };
   } catch (error) {
     console.error("Error updating payment:", error);
@@ -678,6 +687,12 @@ export async function deletePayment(id: string) {
     });
 
     revalidatePath("/purchasing/pembayaran");
+    revalidatePath("/sales/invoice");
+    revalidatePath("/purchasing/daftar-po");
+    revalidatePath("/sales/pengiriman");
+    revalidatePath("/sales/surat-jalan");
+    revalidatePath("/sales/invoice-cancellation");
+    revalidatePath("/inventory/produk");
     return { success: true, data: result };
   } catch (error) {
     console.error("Error deleting payment:", error);
