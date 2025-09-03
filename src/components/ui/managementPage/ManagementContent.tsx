@@ -107,36 +107,54 @@ const ManagementContent = <T extends Record<string, any>>({
   }, [customStatusMapping]);
 
   // Fungsi untuk mencari status berdasarkan mapping
-  const findStatusBySearchTerm = useCallback((searchTerm: string) => {
-    const lowerSearchTerm = searchTerm.toLowerCase();
+  const findStatusBySearchTerm = useCallback(
+    (searchTerm: string) => {
+      const lowerSearchTerm = searchTerm.toLowerCase();
 
-    // Jika ada customStatusMapping, gunakan logic sesuai format
-    if (customStatusMapping) {
-      // Check if it's Record<string, string> format (Indonesian -> English)
-      const firstValue = Object.values(customStatusMapping)[0];
+      // Jika ada customStatusMapping, gunakan logic sesuai format
+      if (customStatusMapping) {
+        // Check if it's Record<string, string> format (Indonesian -> English)
+        const firstValue = Object.values(customStatusMapping)[0];
 
-      if (typeof firstValue === "string") {
-        // Format: { indonesian: "ENGLISH_STATUS" }
-        const mapping = customStatusMapping as Record<string, string>;
+        if (typeof firstValue === "string") {
+          // Format: { indonesian: "ENGLISH_STATUS" }
+          const mapping = customStatusMapping as Record<string, string>;
 
-        // Check if search term matches any Indonesian key or English value
-        for (const [indonesianTerm, englishStatus] of Object.entries(mapping)) {
-          if (
-            indonesianTerm.toLowerCase().includes(lowerSearchTerm) ||
-            englishStatus.toLowerCase().includes(lowerSearchTerm)
-          ) {
-            return englishStatus;
+          // Check if search term matches any Indonesian key or English value
+          for (const [indonesianTerm, englishStatus] of Object.entries(
+            mapping
+          )) {
+            if (
+              indonesianTerm.toLowerCase().includes(lowerSearchTerm) ||
+              englishStatus.toLowerCase().includes(lowerSearchTerm)
+            ) {
+              return englishStatus;
+            }
+          }
+        } else {
+          // Format: { "ENGLISH_STATUS": ["indonesian1", "indonesian2"] }
+          const mapping = customStatusMapping as Record<string, string[]>;
+
+          for (const [englishStatus, indonesianTerms] of Object.entries(
+            mapping
+          )) {
+            if (
+              indonesianTerms.some((term: string) =>
+                term.includes(lowerSearchTerm)
+              ) ||
+              englishStatus.toLowerCase().includes(lowerSearchTerm)
+            ) {
+              return englishStatus;
+            }
           }
         }
       } else {
-        // Format: { "ENGLISH_STATUS": ["indonesian1", "indonesian2"] }
-        const mapping = customStatusMapping as Record<string, string[]>;
-
+        // Use internal statusMapping (Record<string, string[]> format)
         for (const [englishStatus, indonesianTerms] of Object.entries(
-          mapping
+          statusMapping
         )) {
           if (
-            indonesianTerms.some((term: string) =>
+            (indonesianTerms as string[]).some((term: string) =>
               term.includes(lowerSearchTerm)
             ) ||
             englishStatus.toLowerCase().includes(lowerSearchTerm)
@@ -145,24 +163,11 @@ const ManagementContent = <T extends Record<string, any>>({
           }
         }
       }
-    } else {
-      // Use internal statusMapping (Record<string, string[]> format)
-      for (const [englishStatus, indonesianTerms] of Object.entries(
-        statusMapping
-      )) {
-        if (
-          (indonesianTerms as string[]).some((term: string) =>
-            term.includes(lowerSearchTerm)
-          ) ||
-          englishStatus.toLowerCase().includes(lowerSearchTerm)
-        ) {
-          return englishStatus;
-        }
-      }
-    }
 
-    return null;
-  }, [customStatusMapping, statusMapping]);
+      return null;
+    },
+    [customStatusMapping, statusMapping]
+  );
 
   const initialDateRange = useMemo(() => {
     return {
