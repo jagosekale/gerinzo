@@ -38,7 +38,7 @@ interface MonthlyStats {
   grossRevenue: number;
   totalExpenseAmount: number;
   totalCOGS: number;
-  grossProfit: number;
+  totalReceivables: number;
   netProfit: number;
 }
 
@@ -62,6 +62,16 @@ export default function DetailedTransactionsPage() {
     switch (status) {
       case "PAID":
         return <Badge colorScheme="green">Lunas</Badge>;
+      case "COMPLETED":
+        return <Badge colorScheme="green">Selesai</Badge>;
+      case "PARTIALLY_PAID":
+        return <Badge colorScheme="yellow">Sebagian</Badge>;
+      case "UNPAID":
+        return <Badge colorScheme="red">Belum Bayar</Badge>;
+      case "OVERDUE":
+        return <Badge colorScheme="red">Terlambat</Badge>;
+      case "CANCELLED":
+        return <Badge colorScheme="gray">Dibatalkan</Badge>;
       default:
         return <Badge colorScheme="yellow">Pending</Badge>;
     }
@@ -300,7 +310,7 @@ export default function DetailedTransactionsPage() {
           ['Total Transaksi', `${monthlyStats.totalTransactions}`],
           ['Total Pendapatan', formatRupiah(monthlyStats.grossRevenue)],
           ['Total HPP', formatRupiah(monthlyStats.totalCOGS)],
-          ['Keuntungan Kotor', formatRupiah(monthlyStats.grossProfit)],
+          ['Total Piutang', formatRupiah(monthlyStats.totalReceivables)],
           ['Total Pengeluaran', formatRupiah(monthlyStats.totalExpenseAmount)],
           ['Keuntungan Bersih', formatRupiah(monthlyStats.netProfit)],
         ];
@@ -352,7 +362,12 @@ export default function DetailedTransactionsPage() {
           : transaction.customer || transaction.category || "-",
         formatRupiah(transaction.amount).replace('Rp ', ''),
         transaction.type === "INVOICE" ? formatRupiah(transaction.hpp).replace('Rp ', '') : "-",
-        transaction.status === "PAID" ? "Lunas" : "Pending",
+        transaction.status === "PAID" ? "Lunas" : 
+        transaction.status === "COMPLETED" ? "Selesai" :
+        transaction.status === "PARTIALLY_PAID" ? "Sebagian" :
+        transaction.status === "UNPAID" ? "Belum Bayar" :
+        transaction.status === "OVERDUE" ? "Terlambat" :
+        transaction.status === "CANCELLED" ? "Dibatalkan" : "Pending",
       ]);
 
       // Table headers
@@ -568,13 +583,13 @@ export default function DetailedTransactionsPage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
-                  Keuntungan Kotor
+                  Total Piutang
                 </p>
-                <p className="text-xl font-bold text-cyan-600 leading-tight break-words">
-                  {formatRupiah(monthlyStats.grossProfit)}
+                <p className="text-xl font-bold text-amber-600 leading-tight break-words">
+                  {formatRupiah(monthlyStats.totalReceivables)}
                 </p>
               </div>
-              <TrendingUp className="h-6 w-6 text-cyan-600" />
+              <DollarSign className="h-6 w-6 text-amber-600" />
             </div>
           </Card>
 

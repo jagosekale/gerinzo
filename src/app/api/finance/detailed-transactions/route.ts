@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
     // Parse month to get date range
     const [year, monthNum] = month.split("-").map(Number);
     const startDate = new Date(year, monthNum - 1, 1);
-    const endDate = new Date(year, monthNum, 0); // Last day of month
+    const endDate = new Date(year, monthNum, 0, 23, 59, 59, 999); // Last day of month at 23:59:59
 
     // Build where conditions for search
     const searchCondition = search
@@ -58,6 +58,7 @@ export async function GET(request: NextRequest) {
             gte: startDate,
             lte: endDate,
           },
+          // Show ALL invoices regardless of payment status
           ...searchCondition,
         },
         include: {
@@ -95,14 +96,22 @@ export async function GET(request: NextRequest) {
         date: invoice.invoiceDate.toISOString(),
         type: "INVOICE" as const,
         number: invoice.code,
-        description: `Invoice ${invoice.code}` + (invoice.notes ? ` - ${invoice.notes}` : ""),
-        customer: invoice.purchaseOrder?.order?.customer?.name || "Unknown Customer",
+        description:
+          `Invoice ${invoice.code}` +
+          (invoice.notes ? ` - ${invoice.notes}` : ""),
+        customer:
+          invoice.purchaseOrder?.order?.customer?.name || "Unknown Customer",
         amount: invoice.totalAmount,
-        status: invoice.paymentStatus,
+        status:
+          invoice.paymentStatus === "PAID"
+            ? "PAID"
+            : invoice.status === "COMPLETED"
+            ? "COMPLETED"
+            : invoice.paymentStatus,
         category: null,
         // Calculate HPP for this invoice
         hpp: invoice.invoiceItems.reduce((total, item) => {
-          return total + (item.quantity * item.products.cost);
+          return total + item.quantity * item.products.cost;
         }, 0),
       }));
 
@@ -120,9 +129,18 @@ export async function GET(request: NextRequest) {
           type: "EXPENSE",
           OR: search
             ? [
-                { reference: { contains: search, mode: "insensitive" as const } },
-                { description: { contains: search, mode: "insensitive" as const } },
-                { category: { contains: search, mode: "insensitive" as const } },
+                {
+                  reference: { contains: search, mode: "insensitive" as const },
+                },
+                {
+                  description: {
+                    contains: search,
+                    mode: "insensitive" as const,
+                  },
+                },
+                {
+                  category: { contains: search, mode: "insensitive" as const },
+                },
               ]
             : undefined,
         },
@@ -148,9 +166,13 @@ export async function GET(request: NextRequest) {
         date: expense.transactionDate.toISOString(),
         type: "EXPENSE" as const,
         number: expense.reference || `TXN-${expense.id.slice(-6)}`,
-        description: expense.description || (expense.transactionItems.length > 0 
-          ? expense.transactionItems.map(item => item.description).join(", ")
-          : `Expense Transaction`),
+        description:
+          expense.description ||
+          (expense.transactionItems.length > 0
+            ? expense.transactionItems
+                .map((item) => item.description)
+                .join(", ")
+            : `Expense Transaction`),
         customer: null,
         amount: expense.amount,
         status: "PAID", // Transactions are typically paid when created
@@ -162,14 +184,20 @@ export async function GET(request: NextRequest) {
     }
 
     // Sort all transactions by date (newest first)
-    transactions.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    transactions.sort(
+      (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+    );
 
     // Apply additional search filtering if needed
     if (search) {
-      transactions = transactions.filter(transaction =>
-        transaction.description.toLowerCase().includes(search.toLowerCase()) ||
-        transaction.number.toLowerCase().includes(search.toLowerCase()) ||
-        (transaction.customer && transaction.customer.toLowerCase().includes(search.toLowerCase()))
+      transactions = transactions.filter(
+        (transaction) =>
+          transaction.description
+            .toLowerCase()
+            .includes(search.toLowerCase()) ||
+          transaction.number.toLowerCase().includes(search.toLowerCase()) ||
+          (transaction.customer &&
+            transaction.customer.toLowerCase().includes(search.toLowerCase()))
       );
     }
 
@@ -180,6 +208,7 @@ export async function GET(request: NextRequest) {
           gte: startDate,
           lte: endDate,
         },
+        // Count ALL invoices regardless of payment status
       },
     });
 
@@ -199,7 +228,7 @@ export async function GET(request: NextRequest) {
           gte: startDate,
           lte: endDate,
         },
-        paymentStatus: "PAID",
+        OR: [{ paymentStatus: "PAID" }, { status: "COMPLETED" }],
       },
       _sum: {
         totalAmount: true,
@@ -227,7 +256,7 @@ export async function GET(request: NextRequest) {
             gte: startDate,
             lte: endDate,
           },
-          paymentStatus: "PAID",
+          OR: [{ paymentStatus: "PAID" }, { status: "COMPLETED" }],
         },
       },
       include: {
@@ -246,10 +275,30 @@ export async function GET(request: NextRequest) {
 
     const grossRevenue = grossRevenueResult._sum.totalAmount || 0;
     const totalExpenseAmount = totalExpenseAmountResult._sum.amount || 0;
-    
+
+    // Calculate total receivables (unpaid invoices)
+    const receivablesResult = await db.invoices.aggregate({
+      where: {
+        invoiceDate: {
+          gte: startDate,
+          lte: endDate,
+        },
+        AND: [
+          { paymentStatus: { not: "PAID" } },
+          { status: { not: "COMPLETED" } },
+          { status: { not: "CANCELLED" } }
+        ],
+      },
+      _sum: {
+        totalAmount: true,
+      },
+    });
+
+    const totalReceivables = receivablesResult._sum.totalAmount || 0;
+
     // Calculate gross profit (revenue - cost of goods sold)
     const grossProfit = grossRevenue - totalCOGS;
-    
+
     // Calculate net profit (gross profit - operating expenses)
     const netProfit = grossProfit - totalExpenseAmount;
 
@@ -260,7 +309,7 @@ export async function GET(request: NextRequest) {
       grossRevenue,
       totalExpenseAmount,
       totalCOGS,
-      grossProfit,
+      totalReceivables,
       netProfit,
     };
 
