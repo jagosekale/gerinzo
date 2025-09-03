@@ -119,7 +119,7 @@ export async function getProductionLogById(
 // Create new production log
 export async function createProductionLog(data: ProductionLogFormData) {
   try {
-    const result = await db.$transaction(async (tx) => {
+    const result = await db.$transaction(async tx => {
       // Create production log
       const productionLog = await tx.productions.create({
         data: {
@@ -133,7 +133,12 @@ export async function createProductionLog(data: ProductionLogFormData) {
 
       // Create production log items and update stock
       let totalSalaryExpense = 0;
-      const salaryItems: { description: string; quantity: number; price: number; totalPrice: number }[] = [];
+      const salaryItems: {
+        description: string;
+        quantity: number;
+        price: number;
+        totalPrice: number;
+      }[] = [];
 
       for (const item of data.items) {
         // Get current product stock and product details
@@ -186,7 +191,7 @@ export async function createProductionLog(data: ProductionLogFormData) {
         if (salaryPerBottle > 0 && item.quantity > 0) {
           const itemSalaryTotal = item.quantity * salaryPerBottle;
           totalSalaryExpense += itemSalaryTotal;
-          
+
           salaryItems.push({
             description: `Gaji produksi ${product.name}`,
             quantity: item.quantity,
@@ -228,6 +233,7 @@ export async function createProductionLog(data: ProductionLogFormData) {
     });
 
     revalidatePath("/inventory/produksi");
+    revalidatePath("/inventory/produk");
     return { success: true, data: result };
   } catch (error) {
     console.error("Error creating production log:", error);
@@ -247,7 +253,7 @@ export async function updateProductionLog(
   data: ProductionLogFormData
 ) {
   try {
-    const result = await db.$transaction(async (tx) => {
+    const result = await db.$transaction(async tx => {
       // Get existing production log with items
       const existingLog = await tx.productions.findUnique({
         where: { id },
@@ -308,7 +314,12 @@ export async function updateProductionLog(
 
       // Create new production log items and update stock
       let totalSalaryExpense = 0;
-      const salaryItems: { description: string; quantity: number; price: number; totalPrice: number }[] = [];
+      const salaryItems: {
+        description: string;
+        quantity: number;
+        price: number;
+        totalPrice: number;
+      }[] = [];
 
       for (const item of data.items) {
         const product = await tx.products.findUnique({
@@ -357,7 +368,7 @@ export async function updateProductionLog(
         if (salaryPerBottle > 0 && item.quantity > 0) {
           const itemSalaryTotal = item.quantity * salaryPerBottle;
           totalSalaryExpense += itemSalaryTotal;
-          
+
           salaryItems.push({
             description: `Gaji produksi ${product.name}`,
             quantity: item.quantity,
@@ -400,6 +411,7 @@ export async function updateProductionLog(
 
     revalidatePath("/inventory/produksi");
     revalidatePath(`/inventory/produksi/edit/${id}`);
+    revalidatePath("/inventory/produk");
     return { success: true, data: result };
   } catch (error) {
     console.error("Error updating production log:", error);
@@ -416,7 +428,7 @@ export async function updateProductionLog(
 // Delete production log
 export async function deleteProductionLog(id: string) {
   try {
-    const result = await db.$transaction(async (tx) => {
+    const result = await db.$transaction(async tx => {
       // Get production log with items
       const productionLog = await tx.productions.findUnique({
         where: { id },
@@ -467,6 +479,7 @@ export async function deleteProductionLog(id: string) {
     });
 
     revalidatePath("/inventory/produksi");
+    revalidatePath("/inventory/produk");
     return { success: true, data: result };
   } catch (error) {
     console.error("Error deleting production log:", error);

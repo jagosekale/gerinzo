@@ -516,7 +516,7 @@ export default function EditPaymentPage() {
         </div>
 
         {/* Bukti Pembayaran */}
-        <FormField label="Bukti Pembayaran" errorMessage={formErrors.proofUrl}>
+        {/* <FormField label="Bukti Pembayaran" errorMessage={formErrors.proofUrl}>
           <InputFileUpload
             name="proofUrl"
             onChange={handleFileUpload}
@@ -537,7 +537,7 @@ export default function EditPaymentPage() {
               File terupload: {formData.proofUrl.split("/").pop()}
             </p>
           )}
-        </FormField>
+        </FormField> */}
 
         {/* Catatan */}
         <FormField label="Catatan" errorMessage={formErrors.notes}>

@@ -293,7 +293,7 @@ export default function SideBar({
             icon: "📦",
             href: "/inventory/produk",
             children: [],
-            roles: ["ADMIN", "OWNER"],
+            roles: ["OWNER"],
           },
         ],
       },
@@ -312,14 +312,14 @@ export default function SideBar({
             children: [],
             roles: ["OWNER", "ADMIN"],
           },
-          {
-            id: "pengeluaran",
-            label: "Pengeluaran",
-            icon: "💸",
-            href: "/purchasing/pengeluaran",
-            children: [],
-            roles: ["OWNER", "ADMIN"],
-          },
+          // {
+          //   id: "pengeluaran",
+          //   label: "Pengeluaran",
+          //   icon: "💸",
+          //   href: "/purchasing/pengeluaran",
+          //   children: [],
+          //   roles: ["OWNER", "ADMIN"],
+          // },
           {
             id: "pembayaran",
             label: "Pembayaran",
@@ -371,23 +371,23 @@ export default function SideBar({
           },
         ],
       },
-      {
-        id: "hr",
-        label: "HR",
-        icon: "👥",
-        href: "#",
-        roles: ["ADMIN", "OWNER"], // Added roles
-        children: [
-          {
-            id: "attendance",
-            label: "Attendance",
-            icon: "📅",
-            href: "/hr/attendance",
-            children: [],
-            roles: ["ADMIN", "OWNER"],
-          },
-        ],
-      },
+      // {
+      //   id: "hr",
+      //   label: "HR",
+      //   icon: "👥",
+      //   href: "#",
+      //   roles: [], // Added roles
+      //   children: [
+      //     {
+      //       id: "attendance",
+      //       label: "Attendance",
+      //       icon: "📅",
+      //       href: "/hr/attendance",
+      //       children: [],
+      //       roles: [],
+      //     },
+      //   ],
+      // },
       {
         id: "management",
         label: "Manajemen App",
@@ -401,7 +401,7 @@ export default function SideBar({
             icon: "🏷️",
             href: "/management/kategori",
             children: [],
-            roles: ["ADMIN", "OWNER"],
+            roles: ["WAREHOUSE", "OWNER"],
           },
           {
             id: "pajak",
@@ -409,7 +409,7 @@ export default function SideBar({
             icon: "💰",
             href: "/management/pajak",
             children: [],
-            roles: ["ADMIN", "OWNER"],
+            roles: ["OWNER"],
           },
           {
             id: "profil",
@@ -417,7 +417,7 @@ export default function SideBar({
             icon: "🏢",
             href: "/management/profil",
             children: [],
-            roles: ["ADMIN", "OWNER"],
+            roles: ["OWNER"],
           },
           // {
           //   id: "me",

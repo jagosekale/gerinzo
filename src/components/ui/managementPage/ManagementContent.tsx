@@ -1,5 +1,5 @@
 "use client";
-import React, { useMemo, useState, useEffect } from "react";
+import React, { useMemo, useState, useEffect, useCallback } from "react";
 import {
   CombinedSearchInput,
   DataRangePicker,
@@ -25,6 +25,7 @@ interface ManagementContentProps<T extends Record<string, any>> {
   linkPath: string; // Dynamic link path for editing the row
   onFilteredDataChange?: (filteredData: T[]) => void; // New prop to expose filtered data
   disableRowLinks?: boolean; // New prop to disable row linking
+  statusMapping?: Record<string, string> | Record<string, string[]>; // Support both mapping formats
 }
 
 const ManagementContent = <T extends Record<string, any>>({
@@ -36,7 +37,133 @@ const ManagementContent = <T extends Record<string, any>>({
   linkPath,
   onFilteredDataChange, // New prop
   disableRowLinks = false, // New prop with default value
+  statusMapping: customStatusMapping, // New prop for custom status mapping
 }: ManagementContentProps<T>) => {
+  // Status mapping untuk pencarian bahasa Indonesia
+  const statusMapping = useMemo(() => {
+    // Jika ada customStatusMapping dari props, gunakan itu
+    if (customStatusMapping) {
+      return customStatusMapping;
+    }
+
+    // Fallback ke default status mapping
+    return {
+      // Invoice status
+      DRAFT: ["draft", "konsep", "rancangan"],
+      PENDING: ["pending", "menunggu", "tertunda"],
+      SENT: ["sent", "terkirim", "dikirim"],
+      PAID: ["paid", "terbayar", "lunas"],
+      DELIVERED: ["delivered", "terkirim", "sampai"],
+      COMPLETED: ["completed", "selesai", "lengkap"],
+      CANCELLED: ["cancelled", "canceled", "dibatalkan", "batal"],
+      RETURNED: ["returned", "dikembalikan", "retur"],
+      OVERDUE: ["overdue", "terlambat", "lewat jatuh tempo"],
+
+      // Payment status
+      UNPAID: ["unpaid", "belum bayar", "belum dibayar"],
+      PARTIALLY_PAID: [
+        "partially_paid",
+        "partially paid",
+        "bayar sebagian",
+        "sebagian",
+      ],
+      OVERPAID: ["overpaid", "lebih bayar", "kelebihan bayar"],
+
+      // Order status
+      NEW: ["new", "baru"],
+      PROCESSING: ["processing", "diproses", "proses"],
+      IN_PROCESS: ["in_process", "in process", "dalam proses"],
+      PENDING_CONFIRMATION: [
+        "pending_confirmation",
+        "pending confirmation",
+        "menunggu konfirmasi",
+      ],
+      CANCELED: ["canceled", "cancelled", "dibatalkan", "batal"],
+
+      // Delivery status
+      IN_TRANSIT: ["in_transit", "in transit", "dalam perjalanan", "dikirim"],
+
+      // Purchase Order status
+      READY_FOR_DELIVERY: [
+        "ready_for_delivery",
+        "ready for delivery",
+        "siap kirim",
+      ],
+
+      // Payment method status
+      CLEARED: ["cleared", "berhasil", "sukses"],
+      PARTIALLY_PAID_STATUS: [
+        "partially_paid",
+        "partially paid",
+        "sebagian terbayar",
+      ],
+
+      // General status
+      ACTIVE: ["active", "aktif"],
+      INACTIVE: ["inactive", "tidak aktif", "nonaktif"],
+      ENABLED: ["enabled", "diaktifkan", "aktif"],
+      DISABLED: ["disabled", "dinonaktifkan", "tidak aktif"],
+    };
+  }, [customStatusMapping]);
+
+  // Fungsi untuk mencari status berdasarkan mapping
+  const findStatusBySearchTerm = useCallback((searchTerm: string) => {
+    const lowerSearchTerm = searchTerm.toLowerCase();
+
+    // Jika ada customStatusMapping, gunakan logic sesuai format
+    if (customStatusMapping) {
+      // Check if it's Record<string, string> format (Indonesian -> English)
+      const firstValue = Object.values(customStatusMapping)[0];
+
+      if (typeof firstValue === "string") {
+        // Format: { indonesian: "ENGLISH_STATUS" }
+        const mapping = customStatusMapping as Record<string, string>;
+
+        // Check if search term matches any Indonesian key or English value
+        for (const [indonesianTerm, englishStatus] of Object.entries(mapping)) {
+          if (
+            indonesianTerm.toLowerCase().includes(lowerSearchTerm) ||
+            englishStatus.toLowerCase().includes(lowerSearchTerm)
+          ) {
+            return englishStatus;
+          }
+        }
+      } else {
+        // Format: { "ENGLISH_STATUS": ["indonesian1", "indonesian2"] }
+        const mapping = customStatusMapping as Record<string, string[]>;
+
+        for (const [englishStatus, indonesianTerms] of Object.entries(
+          mapping
+        )) {
+          if (
+            indonesianTerms.some((term: string) =>
+              term.includes(lowerSearchTerm)
+            ) ||
+            englishStatus.toLowerCase().includes(lowerSearchTerm)
+          ) {
+            return englishStatus;
+          }
+        }
+      }
+    } else {
+      // Use internal statusMapping (Record<string, string[]> format)
+      for (const [englishStatus, indonesianTerms] of Object.entries(
+        statusMapping
+      )) {
+        if (
+          (indonesianTerms as string[]).some((term: string) =>
+            term.includes(lowerSearchTerm)
+          ) ||
+          englishStatus.toLowerCase().includes(lowerSearchTerm)
+        ) {
+          return englishStatus;
+        }
+      }
+    }
+
+    return null;
+  }, [customStatusMapping, statusMapping]);
+
   const initialDateRange = useMemo(() => {
     return {
       startDate: new Date(2025, 0, 1), // Start date: January 1, 2025
@@ -65,7 +192,7 @@ const ManagementContent = <T extends Record<string, any>>({
   // }, [columns, dateAccessor]);
 
   const enhancedColumns = useMemo(() => {
-    return columns.map((column) => {
+    return columns.map(column => {
       // Jika Anda tetap ingin mengkonversi 'cell' ke 'render' secara universal
       if (column.cell && typeof column.cell === "function") {
         const cellFn = column.cell;
@@ -107,7 +234,7 @@ const ManagementContent = <T extends Record<string, any>>({
   };
 
   const filteredData = useMemo(() => {
-    return sampleData.filter((item) => {
+    return sampleData.filter(item => {
       // Date filtering (only if dateAccessor exists in the data)
       let isWithinDateRange = true;
       if (dateAccessor && item[dateAccessor]) {
@@ -115,21 +242,78 @@ const ManagementContent = <T extends Record<string, any>>({
         isWithinDateRange = itemDate >= startDate && itemDate <= endDate;
       }
 
-      // Search filtering
-      const searchMatch =
-        !searchQuery ||
-        (searchOption === "all"
-          ? Object.values(item).some((value) =>
-              String(value).toLowerCase().includes(searchQuery.toLowerCase())
-            )
-          : item[searchOption]
-              ?.toString()
-              .toLowerCase()
-              .includes(searchQuery.toLowerCase()));
+      // Search filtering with status mapping
+      let searchMatch = true;
+
+      if (searchQuery) {
+        if (searchOption === "all") {
+          // Search across all fields
+          searchMatch = Object.entries(item).some(([key, value]) => {
+            const stringValue = String(value).toLowerCase();
+            const searchTerm = searchQuery.toLowerCase();
+
+            // Regular text search
+            if (stringValue.includes(searchTerm)) {
+              return true;
+            }
+
+            // Status mapping search for status-related fields
+            if (
+              key.toLowerCase().includes("status") ||
+              key.toLowerCase().includes("paymentstatus") ||
+              key.toLowerCase().includes("deliverystatus")
+            ) {
+              const mappedStatus = findStatusBySearchTerm(searchTerm);
+              if (
+                mappedStatus &&
+                stringValue.includes(mappedStatus.toLowerCase())
+              ) {
+                return true;
+              }
+            }
+
+            return false;
+          });
+        } else {
+          // Search in specific field
+          const fieldValue = item[searchOption];
+          if (fieldValue) {
+            const stringValue = String(fieldValue).toLowerCase();
+            const searchTerm = searchQuery.toLowerCase();
+
+            // Regular text search
+            searchMatch = stringValue.includes(searchTerm);
+
+            // If regular search fails and it's a status field, try status mapping
+            if (
+              !searchMatch &&
+              (searchOption.toLowerCase().includes("status") ||
+                searchOption.toLowerCase().includes("paymentstatus") ||
+                searchOption.toLowerCase().includes("deliverystatus"))
+            ) {
+              const mappedStatus = findStatusBySearchTerm(searchTerm);
+              if (mappedStatus) {
+                searchMatch = stringValue.includes(mappedStatus.toLowerCase());
+              }
+            }
+          } else {
+            searchMatch = false;
+          }
+        }
+      }
 
       return isWithinDateRange && searchMatch;
     });
-  }, [sampleData, searchQuery, searchOption, startDate, endDate, dateAccessor]);
+  }, [
+    sampleData,
+    searchQuery,
+    searchOption,
+    startDate,
+    endDate,
+    dateAccessor,
+    statusMapping,
+    findStatusBySearchTerm,
+  ]);
 
   // Use useEffect to call the callback after render
   useEffect(() => {

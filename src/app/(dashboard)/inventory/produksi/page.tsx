@@ -3,7 +3,7 @@
 
 import { ManagementHeader, ManagementContent } from "@/components/ui";
 import { useSharedData } from "@/contexts/StaticData";
-import React, { useState, useMemo } from "react"; // Essential for JSX
+import React, { useState, useMemo, useCallback } from "react"; // Essential for JSX
 import { formatDate } from "@/utils/formatDate";
 import { Button } from "@/components/ui";
 import { FileText, Download } from "lucide-react";
@@ -93,6 +93,11 @@ export default function ManajemenStokPage() {
   // Check if user has permission to add new production
   const allowedRoles = ["OWNER", "WAREHOUSE", "ADMIN"];
   const canAddProduction = user && allowedRoles.includes(user.role || "");
+
+  // Stable callback function for filtered data change
+  const handleFilteredDataChange = useCallback((filteredData: any[]) => {
+    setFilteredDataForPDF(filteredData);
+  }, []);
 
   // Function to process data for PDF export
   const processDataForPDF = (productions: any[]) => {
@@ -399,7 +404,7 @@ export default function ManajemenStokPage() {
         dateAccessor="productionDate"
         emptyMessage="Belum ada data production logs"
         linkPath="/inventory/produksi"
-        onFilteredDataChange={setFilteredDataForPDF}
+        onFilteredDataChange={handleFilteredDataChange}
       />
     </div>
   );

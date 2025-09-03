@@ -627,8 +627,117 @@ export async function updateDelivery(
 // Delete delivery
 export async function deleteDelivery(id: string) {
   try {
-    await db.deliveries.delete({
-      where: { id },
+    const result = await db.$transaction(async tx => {
+      // Get delivery details first
+      const deliveryToDelete = await tx.deliveries.findUnique({
+        where: { id },
+        include: {
+          invoice: {
+            select: {
+              id: true,
+              code: true,
+              status: true,
+            },
+          },
+        },
+      });
+
+      if (!deliveryToDelete) {
+        throw new Error("Delivery not found");
+      }
+
+      console.log(
+        `[DELETE DELIVERY] Deleting delivery ${deliveryToDelete.code} with status ${deliveryToDelete.status}`
+      );
+
+      // Check if there are other deliveries for the same invoice
+      const otherDeliveries = await tx.deliveries.findMany({
+        where: {
+          invoiceId: deliveryToDelete.invoiceId,
+          id: { not: id }, // Exclude the delivery being deleted
+        },
+      });
+
+      console.log(
+        `[DELETE DELIVERY] Found ${otherDeliveries.length} other deliveries for invoice ${deliveryToDelete.invoice.code}`
+      );
+
+      // Initialize stockMovementsToDelete variable
+      let stockMovementsToDelete: any[] = [];
+
+      // If delivery status is RETURNED or CANCELLED, we need to handle stock restoration
+      if (
+        deliveryToDelete.status === "RETURNED" ||
+        deliveryToDelete.status === "CANCELLED"
+      ) {
+        // Find and delete related stock movements
+        stockMovementsToDelete = await tx.stockMovements.findMany({
+          where: {
+            reference: `Delivery Return/Cancel: ${id}`,
+            type: StockMovementType.RETURN_IN,
+          },
+        });
+
+        console.log(
+          `[DELETE DELIVERY] Found ${stockMovementsToDelete.length} stock movements to delete`
+        );
+
+        if (stockMovementsToDelete.length > 0) {
+          // Delete stock movements
+          await tx.stockMovements.deleteMany({
+            where: {
+              reference: `Delivery Return/Cancel: ${id}`,
+              type: StockMovementType.RETURN_IN,
+            },
+          });
+
+          // Restore stock to the state before the return/cancellation
+          // We need to subtract the returned quantity back from current stock
+          for (const movement of stockMovementsToDelete) {
+            await tx.products.update({
+              where: { id: movement.productId },
+              data: {
+                currentStock: movement.previousStock, // Restore to previous stock before the return
+              },
+            });
+          }
+
+          console.log(
+            `[DELETE DELIVERY] Restored stock for ${stockMovementsToDelete.length} products`
+          );
+        }
+      }
+
+      // Update invoice status only if there are no other deliveries for the same invoice
+      if (otherDeliveries.length === 0) {
+        await tx.invoices.update({
+          where: { id: deliveryToDelete.invoiceId },
+          data: {
+            status: InvoiceStatus.SENT,
+            allowRedelivery: false, // Reset redelivery approval
+          },
+        });
+
+        console.log(
+          `[DELETE DELIVERY] Updated invoice ${deliveryToDelete.invoice.code} status to SENT (no other deliveries found)`
+        );
+      } else {
+        console.log(
+          `[DELETE DELIVERY] Invoice ${deliveryToDelete.invoice.code} status not updated (${otherDeliveries.length} other deliveries exist)`
+        );
+      }
+
+      // Finally, delete the delivery
+      await tx.deliveries.delete({
+        where: { id },
+      });
+
+      return {
+        deletedDelivery: deliveryToDelete,
+        stockMovementsDeleted: stockMovementsToDelete.length,
+        invoiceStatusUpdated: otherDeliveries.length === 0,
+        otherDeliveriesCount: otherDeliveries.length,
+      };
     });
 
     revalidatePath("/sales/pengiriman");
@@ -638,10 +747,23 @@ export async function deleteDelivery(id: string) {
     revalidatePath("/purchasing/pembayaran");
     revalidatePath("/sales/invoice-cancellation");
     revalidatePath("/inventory/produk");
-    return { success: true };
+
+    return {
+      success: true,
+      message: `Delivery ${result.deletedDelivery.code} deleted successfully`,
+      details: {
+        stockMovementsDeleted: result.stockMovementsDeleted,
+        invoiceStatusUpdated: result.invoiceStatusUpdated,
+        otherDeliveriesCount: result.otherDeliveriesCount,
+      },
+    };
   } catch (error) {
     console.error("Error deleting delivery:", error);
-    throw new Error("Failed to delete delivery");
+    return {
+      success: false,
+      error:
+        error instanceof Error ? error.message : "Failed to delete delivery",
+    };
   }
 }
 

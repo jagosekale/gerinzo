@@ -216,6 +216,7 @@ export async function createManagementStock(data: ManagementStockFormData) {
     });
 
     revalidatePath("/inventory/manajemen-stok");
+    revalidatePath("/inventory/produk");
     return { success: true, data: result };
   } catch (error) {
     console.error("Error creating management stock:", error);
@@ -358,6 +359,7 @@ export async function updateManagementStock(
     });
 
     revalidatePath("/inventory/manajemen-stok");
+    revalidatePath("/inventory/produk");
     return { success: true, data: result };
   } catch (error) {
     console.error("Error updating management stock:", error);
@@ -434,6 +436,7 @@ export async function deleteManagementStock(id: string) {
     });
 
     revalidatePath("/inventory/manajemen-stok");
+    revalidatePath("/inventory/produk");
     return { success: true, data: result };
   } catch (error) {
     console.error("Error deleting management stock:", error);
