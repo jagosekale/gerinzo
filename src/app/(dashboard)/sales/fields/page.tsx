@@ -117,30 +117,31 @@ export default function SalesFieldPage() {
     const files = event.target.files;
     if (!files || files.length === 0) return;
 
+    // Since we're using capture="environment", only one file will be selected
+    const file = files[0];
+
     setIsUploadingPhotos(true);
 
     try {
+      // Validate file type
+      if (!file.type.startsWith("image/")) {
+        toast.error(`File ${file.name} bukan gambar yang valid`);
+        setIsUploadingPhotos(false);
+        return;
+      }
+
+      // Validate file size (max 5MB)
+      const maxSize = 5 * 1024 * 1024; // 5MB
+      if (file.size > maxSize) {
+        toast.error(`File ${file.name} terlalu besar. Maksimal 5MB`);
+        setIsUploadingPhotos(false);
+        return;
+      }
+
       const formData = new FormData();
+      formData.append("files", file);
 
-      // Add all selected files to FormData
-      Array.from(files).forEach((file) => {
-        // Validate file type
-        if (!file.type.startsWith("image/")) {
-          toast.error(`File ${file.name} bukan gambar yang valid`);
-          return;
-        }
-
-        // Validate file size (max 5MB)
-        const maxSize = 5 * 1024 * 1024; // 5MB
-        if (file.size > maxSize) {
-          toast.error(`File ${file.name} terlalu besar. Maksimal 5MB`);
-          return;
-        }
-
-        formData.append("files", file);
-      });
-
-      console.log("Uploading files to server...");
+      console.log("Uploading camera photo to server...");
 
       const response = await fetch("/api/upload", {
         method: "POST",
@@ -157,7 +158,7 @@ export default function SalesFieldPage() {
       console.log("Upload result:", result);
 
       if (result.success) {
-        // Add uploaded file paths to photos state
+        // Add uploaded file path to photos state
         setPhotos((prevPhotos) => [...prevPhotos, ...result.files]);
 
         // Reset file input
@@ -165,8 +166,8 @@ export default function SalesFieldPage() {
           fileInputRef.current.value = "";
         }
 
-        toast.success(`${result.files.length} foto berhasil diupload!`);
-        console.log(`${result.files.length} foto berhasil diupload ke server`);
+        toast.success("Foto berhasil diupload!");
+        console.log("Camera photo berhasil diupload ke server");
       } else {
         console.error("Upload failed:", result.error);
         toast.error(`Gagal mengupload foto: ${result.error}`);
@@ -675,6 +676,21 @@ export default function SalesFieldPage() {
                   <Camera className="w-5 h-5 mr-3 text-amber-500" />
                   Foto Kunjungan
                 </label>
+                <div className="mb-4 p-3 bg-blue-100 border border-blue-300 rounded-lg">
+                  <div className="flex items-start">
+                    <div className="flex-shrink-0">
+                      <Camera className="h-5 w-5 text-blue-500" />
+                    </div>
+                    <div className="ml-3">
+                      <h3 className="text-sm font-medium text-blue-800">
+                        Mode Kamera Wajib
+                      </h3>
+                      <div className="mt-1 text-sm text-blue-700">
+                        <p>📷 Sistem akan selalu membuka kamera untuk mengambil foto kunjungan yang autentik.</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
                 <div className="space-y-4">
                   <button
                     type="button"
@@ -689,7 +705,7 @@ export default function SalesFieldPage() {
                     ref={fileInputRef}
                     type="file"
                     accept="image/*"
-                    multiple
+                    capture="environment"
                     className="hidden"
                     onChange={handlePhotoUpload}
                   />
