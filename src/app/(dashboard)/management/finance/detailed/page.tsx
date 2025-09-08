@@ -94,11 +94,12 @@ export default function DetailedTransactionsPage() {
     {
       header: "Tanggal",
       accessor: "date",
-      render: (value: string) => new Date(value).toLocaleDateString("id-ID", {
-        day: '2-digit',
-        month: '2-digit',
-        year: '2-digit'
-      }),
+      render: (value: string) =>
+        new Date(value).toLocaleDateString("id-ID", {
+          day: "2-digit",
+          month: "2-digit",
+          year: "2-digit",
+        }),
     },
     {
       header: "Tipe",
@@ -125,9 +126,7 @@ export default function DetailedTransactionsPage() {
       header: "Customer/Kategori",
       accessor: "customer",
       render: (value: string | undefined, row: TransactionDetail) => (
-        <div className="max-w-xs truncate">
-          {value || row.category || "-"}
-        </div>
+        <div className="max-w-xs truncate">{value || row.category || "-"}</div>
       ),
     },
     {
@@ -140,15 +139,14 @@ export default function DetailedTransactionsPage() {
     {
       header: "HPP",
       accessor: "hpp",
-      render: (value: number, row: TransactionDetail) => (
+      render: (value: number, row: TransactionDetail) =>
         row.type === "INVOICE" ? (
           <span className="text-orange-600 dark:text-orange-400 font-semibold">
             {formatRupiah(value)}
           </span>
         ) : (
           <span className="text-gray-400">-</span>
-        )
-      ),
+        ),
     },
     {
       header: "Status",
@@ -258,10 +256,10 @@ export default function DetailedTransactionsPage() {
     try {
       // Show loading toast
       const loadingToast = toast.loading("Mengambil semua data transaksi...");
-      
+
       // Fetch all transactions for export
       const allTransactions = await fetchAllTransactions();
-      
+
       if (allTransactions.length === 0) {
         toast.dismiss(loadingToast);
         toast.error("Tidak ada data untuk di-export");
@@ -272,7 +270,7 @@ export default function DetailedTransactionsPage() {
       toast.loading("Membuat PDF...", { id: loadingToast });
 
       const { default: jsPDF } = await import("jspdf");
-      const autoTableModule = await import('jspdf-autotable');
+      const autoTableModule = await import("jspdf-autotable");
       const autoTable = autoTableModule.default;
 
       const doc = new jsPDF();
@@ -282,177 +280,136 @@ export default function DetailedTransactionsPage() {
       const currentMonthData = getCurrentMonthYear();
 
       // Title
-      doc.setFontSize(16);
+      doc.setFontSize(18);
       doc.setFont("helvetica", "bold");
-      doc.text("Detail Transaksi Bulanan", 14, 20);
+      doc.text("LAPORAN LABA RUGI", doc.internal.pageSize.width / 2, 20, {
+        align: "center",
+      });
 
-      // Month info and filters
-      doc.setFontSize(12);
+      doc.setFontSize(14);
       doc.setFont("helvetica", "normal");
-      doc.text(`Periode: ${monthInfo}`, 14, 30);
+      doc.text(`CV. HM JAYA BERKAH`, doc.internal.pageSize.width / 2, 30, {
+        align: "center",
+      });
+      doc.text(`Periode: ${monthInfo}`, doc.internal.pageSize.width / 2, 38, {
+        align: "center",
+      });
 
-      // Show active filters
-      let filterText = "";
-      if (filterType !== "ALL") {
-        filterText += `Filter: ${
-          filterType === "INVOICE" ? "Invoice" : "Pengeluaran"
-        }`;
-      }
-      if (filterText) {
-        doc.setFontSize(10);
-        doc.text(filterText, 14, 37);
-      }
-
-      // Summary statistics if available
+      // P&L Statement structure if stats available
       if (monthlyStats) {
-        const startY = filterText ? 47 : 40;
-        const summaryData = [
-          ['Total Transaksi', `${monthlyStats.totalTransactions}`],
-          ['Total Pendapatan', formatRupiah(monthlyStats.grossRevenue)],
-          ['Total HPP', formatRupiah(monthlyStats.totalCOGS)],
-          ['Total Piutang', formatRupiah(monthlyStats.totalReceivables)],
-          ['Total Pengeluaran', formatRupiah(monthlyStats.totalExpenseAmount)],
-          ['Keuntungan Bersih', formatRupiah(monthlyStats.netProfit)],
+        const startY = 50;
+
+        // Calculate components for P&L
+        const totalPenjualan = monthlyStats.grossRevenue;
+        const totalHPP = monthlyStats.totalCOGS;
+        const labaKotor = totalPenjualan - totalHPP;
+        const totalBeban = monthlyStats.totalExpenseAmount;
+        const labaBersih = labaKotor - totalBeban;
+
+        // Create P&L structure data
+        const plData = [
+          ["PENDAPATAN", ""],
+          ["Penjualan", formatRupiah(totalPenjualan)],
+          ["", ""],
+          ["HARGA POKOK PENJUALAN", ""],
+          ["Harga Pokok Penjualan", `(${formatRupiah(totalHPP)})`],
+          ["", ""],
+          ["LABA KOTOR", formatRupiah(labaKotor)],
+          ["", ""],
+          ["BEBAN OPERASIONAL", ""],
+          ["Total Beban", `(${formatRupiah(totalBeban)})`],
+          ["", ""],
+          ["LABA BERSIH", formatRupiah(labaBersih)],
         ];
 
         autoTable(doc, {
           startY: startY,
-          head: [['Ringkasan', 'Nilai']],
-          body: summaryData,
-          theme: 'plain',
-          headStyles: { 
-            fillColor: [255, 255, 255],
-            textColor: [0, 0, 0],
-            fontStyle: 'bold',
-            lineWidth: 0.5,
-            lineColor: [0, 0, 0]
-          },
-          styles: { 
-            fontSize: 9,
-            lineWidth: 0.5,
-            lineColor: [0, 0, 0]
+          body: plData,
+          theme: "plain",
+          styles: {
+            fontSize: 11,
+            cellPadding: 3,
+            lineWidth: 0,
           },
           columnStyles: {
-            0: { cellWidth: 70, halign: 'left' },
-            1: { cellWidth: 70, halign: 'right' }
-          }
+            0: {
+              cellWidth: 120,
+              halign: "left",
+            },
+            1: {
+              cellWidth: 60,
+              halign: "right",
+            },
+          },
+          didParseCell: function (data: any) {
+            const text = data.cell.text[0];
+
+            // Apply bold styling to header sections and totals
+            if (
+              text === "PENDAPATAN" ||
+              text === "HARGA POKOK PENJUALAN" ||
+              text === "LABA KOTOR" ||
+              text === "BEBAN OPERASIONAL" ||
+              text === "LABA BERSIH"
+            ) {
+              data.cell.styles.fontStyle = "bold";
+            }
+
+            // Add borders for totals
+            if (text === "LABA KOTOR" || text === "LABA BERSIH") {
+              data.cell.styles.lineWidth = 0.5;
+              data.cell.styles.lineColor = [0, 0, 0];
+              if (data.column.index === 1) {
+                data.cell.styles.borders = ["top", "bottom"];
+              }
+            }
+
+            // Header sections styling
+            if (
+              text === "PENDAPATAN" ||
+              text === "HARGA POKOK PENJUALAN" ||
+              text === "BEBAN OPERASIONAL"
+            ) {
+              data.cell.styles.fillColor = [245, 245, 245];
+            }
+
+            // Bold for totals in right column
+            if (data.column.index === 1) {
+              const rowText = plData[data.row.index][0];
+              if (rowText === "LABA KOTOR" || rowText === "LABA BERSIH") {
+                data.cell.styles.fontStyle = "bold";
+              }
+            }
+          },
         });
       }
 
-      // Filter transactions for search term
+      // Add footer to the P&L statement page
+      doc.setFontSize(8);
+      doc.setFont("helvetica", "normal");
+      doc.text(
+        `Digenerate pada: ${new Date().toLocaleDateString(
+          "id-ID"
+        )} ${new Date().toLocaleTimeString("id-ID")}`,
+        14,
+        doc.internal.pageSize.height - 15
+      );
+      doc.text(
+        "CV. HM JAYA BERKAH",
+        doc.internal.pageSize.width - 14,
+        doc.internal.pageSize.height - 15,
+        { align: "right" }
+      );
+
+      // Filter transactions for detailed list
       const filteredAllTransactions = allTransactions;
 
-      // Prepare table data using ALL filtered transactions
-      const tableData = filteredAllTransactions.map((transaction: TransactionDetail, index: number) => [
-        (index + 1).toString(), // Nomor urut
-        new Date(transaction.date).toLocaleDateString("id-ID", {
-          day: '2-digit',
-          month: '2-digit',
-          year: '2-digit'
-        }),
-        transaction.type === "INVOICE" ? "Invoice" : "Pengeluaran",
-        transaction.number,
-        transaction.description.length > 25
-          ? transaction.description.substring(0, 25) + "..."
-          : transaction.description,
-        (transaction.customer || transaction.category || "-").length > 15
-          ? (transaction.customer || transaction.category || "-").substring(
-              0, 15
-            ) + "..."
-          : transaction.customer || transaction.category || "-",
-        formatRupiah(transaction.amount).replace('Rp ', ''),
-        transaction.type === "INVOICE" ? formatRupiah(transaction.hpp).replace('Rp ', '') : "-",
-        transaction.status === "PAID" ? "Lunas" : 
-        transaction.status === "COMPLETED" ? "Selesai" :
-        transaction.status === "PARTIALLY_PAID" ? "Sebagian" :
-        transaction.status === "UNPAID" ? "Belum Bayar" :
-        transaction.status === "OVERDUE" ? "Terlambat" :
-        transaction.status === "CANCELLED" ? "Dibatalkan" : "Pending",
-      ]);
-
-      // Table headers
-      const headers = [
-        "No",
-        "Tanggal",
-        "Tipe",
-        "Nomor",
-        "Deskripsi",
-        "Customer/Kategori",
-        "Jumlah",
-        "HPP",
-        "Status",
-      ];
-
-      // Calculate startY position dynamically
-      let tableStartY = 40;
-      if (filterText) tableStartY += 7;
-      if (monthlyStats) tableStartY += 45;
-
-      // Use autoTable function
-      autoTable(doc, {
-        head: [headers],
-        body: tableData,
-        startY: tableStartY,
-        theme: 'plain',
-        styles: {
-          fontSize: 7,
-          cellPadding: 2,
-          lineWidth: 0.5,
-          lineColor: [0, 0, 0]
-        },
-        headStyles: {
-          fillColor: [255, 255, 255],
-          textColor: [0, 0, 0],
-          fontStyle: "bold",
-          fontSize: 8,
-          lineWidth: 0.5,
-          lineColor: [0, 0, 0]
-        },
-        columnStyles: {
-          0: { cellWidth: 10, halign: 'center' }, // No
-          1: { cellWidth: 18, halign: 'center' }, // Tanggal
-          2: { cellWidth: 16, halign: 'center' }, // Tipe
-          3: { cellWidth: 22, halign: 'left' }, // Nomor
-          4: { cellWidth: 28, halign: 'left' }, // Deskripsi
-          5: { cellWidth: 22, halign: 'left' }, // Customer/Kategori
-          6: { cellWidth: 22, halign: "right" }, // Jumlah
-          7: { cellWidth: 22, halign: "right" }, // HPP
-          8: { cellWidth: 15, halign: 'center' }, // Status
-        },
-        margin: { left: 14, right: 14 },
-        tableWidth: 'wrap',
-        didDrawPage: function (data: { pageNumber: number }) {
-          // Footer on each page
-          doc.setFontSize(8);
-          doc.setFont("helvetica", "normal");
-          doc.text(
-            `Digenerate pada: ${new Date().toLocaleDateString(
-              "id-ID"
-            )} ${new Date().toLocaleTimeString("id-ID")}`,
-            14,
-            doc.internal.pageSize.height - 15
-          );
-          doc.text(
-            "CV. HM JAYA BERKAH",
-            doc.internal.pageSize.width - 14,
-            doc.internal.pageSize.height - 15,
-            { align: "right" }
-          );
-          doc.text(
-            `Halaman ${data.pageNumber}`,
-            doc.internal.pageSize.width / 2,
-            doc.internal.pageSize.height - 15,
-            { align: "center" }
-          );
-        },
-      });
-
-      // Save the PDF
-      const filename = `detail-transaksi-${currentMonthData.monthName}-${currentMonthData.year}-${filteredAllTransactions.length}-transaksi.pdf`;
+      // Save the PDF (only P&L statement, no detailed transactions)
+      const filename = `laporan-laba-rugi-${currentMonthData.monthName}-${currentMonthData.year}.pdf`;
       doc.save(filename);
 
       toast.dismiss(loadingToast);
-      toast.success(`PDF berhasil diekspor! Total ${filteredAllTransactions.length} transaksi`);
+      toast.success(`Laporan Laba Rugi berhasil diekspor!`);
     } catch (error) {
       console.error("Error generating PDF:", error);
       toast.error("Gagal mengekspor PDF");
@@ -613,15 +570,23 @@ export default function DetailedTransactionsPage() {
                 <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
                   Keuntungan Bersih
                 </p>
-                <p className={`text-xl font-bold leading-tight break-words ${
-                  monthlyStats.netProfit >= 0 ? 'text-emerald-600' : 'text-red-600'
-                }`}>
+                <p
+                  className={`text-xl font-bold leading-tight break-words ${
+                    monthlyStats.netProfit >= 0
+                      ? "text-emerald-600"
+                      : "text-red-600"
+                  }`}
+                >
                   {formatRupiah(monthlyStats.netProfit)}
                 </p>
               </div>
-              <DollarSign className={`h-6 w-6 ${
-                monthlyStats.netProfit >= 0 ? 'text-emerald-600' : 'text-red-600'
-              }`} />
+              <DollarSign
+                className={`h-6 w-6 ${
+                  monthlyStats.netProfit >= 0
+                    ? "text-emerald-600"
+                    : "text-red-600"
+                }`}
+              />
             </div>
           </Card>
         </div>
@@ -654,7 +619,7 @@ export default function DetailedTransactionsPage() {
             className="flex items-center gap-2"
           >
             <Download className="h-4 w-4" />
-            Export PDF (Semua Data)
+            Export Laporan Laba Rugi
           </Button>
         </div>
       </div>
@@ -674,7 +639,9 @@ export default function DetailedTransactionsPage() {
             columns={columns}
             excludedAccessors={excludedAccessors}
             dateAccessor="date"
-            emptyMessage={`Tidak ada transaksi ditemukan untuk bulan ${getMonthName(selectedMonth)}`}
+            emptyMessage={`Tidak ada transaksi ditemukan untuk bulan ${getMonthName(
+              selectedMonth
+            )}`}
             linkPath="/management/finance/detailed"
             disableRowLinks={true}
           />
