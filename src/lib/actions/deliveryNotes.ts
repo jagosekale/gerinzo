@@ -46,7 +46,7 @@ export type DeliveryNoteWithDetails = DeliveryNotes & {
         name: string;
         unit: string;
         price: number;
-        bottlesPerCrate: number; // Add bottlesPerCrate field
+        bottlesPerCrate: number;
       };
     }[];
   };
@@ -59,21 +59,6 @@ export type DeliveryNoteWithDetails = DeliveryNotes & {
     id: string;
     name: string;
   } | null;
-  delivery_note_items?: {
-    id: string;
-    quantity: number;
-    deliveredQty: number;
-    notes?: string | null;
-    productId: string;
-    products: {
-      id: string;
-      name: string;
-      unit: string;
-      price: number;
-      code: string;
-      bottlesPerCrate: number; // Add bottlesPerCrate field
-    };
-  }[];
 };
 
 export type EligibleInvoice = {
@@ -152,20 +137,6 @@ export async function getDeliveryNotes(): Promise<DeliveryNoteWithDetails[]> {
             role: true,
           },
         },
-        delivery_note_items: {
-          include: {
-            products: {
-              select: {
-                id: true,
-                code: true,
-                name: true,
-                unit: true,
-                price: true,
-                bottlesPerCrate: true, // Add bottlesPerCrate
-              },
-            },
-          },
-        },
       },
       orderBy: {
         code: "desc",
@@ -226,20 +197,6 @@ export async function getDeliveryNoteById(
             id: true,
             name: true,
             role: true,
-          },
-        },
-        delivery_note_items: {
-          include: {
-            products: {
-              select: {
-                id: true,
-                code: true,
-                name: true,
-                unit: true,
-                price: true,
-                bottlesPerCrate: true, // Add bottlesPerCrate
-              },
-            },
           },
         },
       },
@@ -389,27 +346,6 @@ export async function createDeliveryNote(data: DeliveryNoteFormData) {
           warehouseUserId: data.warehouseUserId,
         },
       });
-
-      // Create delivery note items for each invoice item
-      for (const invoiceItem of invoice.invoiceItems) {
-        if (!invoiceItem.productId || !invoiceItem.products) {
-          continue;
-        }
-
-        // Create delivery note item
-        await tx.delivery_note_items.create({
-          data: {
-            id: `dni_${Date.now()}_${Math.random()
-              .toString(36)
-              .substring(2, 9)}`,
-            quantity: invoiceItem.quantity,
-            deliveredQty: 0, // Initial value, will be updated when delivery is confirmed
-            productId: invoiceItem.productId,
-            deliveryNoteId: deliveryNote.id,
-            updatedAt: new Date(),
-          },
-        });
-      }
 
       return deliveryNote;
     });

@@ -20,13 +20,12 @@ import { seedCategoriesAndProducts } from "./seedCategoriesAndProducts";
 import { seedCustomers } from "./seedCustomers";
 import { seedStores } from "./seedStores";
 import { seedTaxes } from "./seedTax";
+import { seedCompanyProfiles } from "./seedCompanyProfiles";
 import { seedOrders } from "./seedOrders";
 import { seedPurchaseOrders } from "./seedPurchaseOrders";
 import { seedPurchaseOrderItems } from "./seedPurchaseOrderItems";
 import { seedInvoices } from "./seedInvoices";
 import { seedInvoiceItems } from "./seedInvoiceItems";
-import { seedDeliveryNotes } from "./seedDeliveryNotes";
-import { seedDeliveryNoteItems } from "./seedDeliveryNoteItems";
 import { seedPayments } from "./seedPayments";
 import { seedProductions } from "./seedProductions";
 import { seedExpenses } from "./expenses";
@@ -45,10 +44,11 @@ async function main() {
     const customers = await seedCustomers(prisma);
     const stores = await seedStores(prisma);
     await seedTaxes();
+    await seedCompanyProfiles(prisma);
 
     // Extract specific users for seeding dependent data
-    const salesUser = users.find((user) => user.role === "SALES") || users[0];
-    const ownerUser = users.find((user) => user.role === "OWNER") || users[0];
+    const salesUser = users.find(user => user.role === "SALES") || users[0];
+    const ownerUser = users.find(user => user.role === "OWNER") || users[0];
 
     // 2. Seed business flow data (orders -> purchase orders -> invoices)
     console.log("\n📋 Step 2: Seeding business flow data...");
@@ -68,13 +68,7 @@ async function main() {
 
     // 3. Seed operational data (delivery notes, payments, productions)
     console.log("\n📋 Step 3: Seeding operational data...");
-    const deliveryNotes = await seedDeliveryNotes(
-      prisma,
-      users,
-      customers,
-      invoices
-    );
-    await seedDeliveryNoteItems(prisma, products, deliveryNotes, users);
+
     await seedPayments(prisma, users, invoices);
 
     await seedProductions();
@@ -93,7 +87,7 @@ async function main() {
   }
 }
 
-main().catch((e) => {
+main().catch(e => {
   console.error("❌ Seeding failed:", e);
   process.exit(1);
 });

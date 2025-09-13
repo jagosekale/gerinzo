@@ -20,6 +20,7 @@ import {
   markInvoiceAsSent,
 } from "@/lib/actions/invoices";
 import { getCompanyProfiles } from "@/lib/actions/company-profiles";
+import { getActiveTax } from "@/lib/actions/taxes";
 import { useRouter } from "next/navigation";
 import { useSharedData } from "@/contexts/StaticData";
 import { toast } from "sonner";
@@ -54,7 +55,8 @@ interface InvoiceFormData {
   type: InvoiceType;
   subtotal: number;
   tax: number;
-  taxPercentage: number | undefined; // Allow undefined for initial state
+  taxPercentage: number; // Always has a value, default 0
+  taxAmount: number; // Nominal pajak yang akan disimpan ke database
   discount: number;
   discountType: "AMOUNT" | "PERCENTAGE";
   shippingCost: number;
@@ -99,6 +101,7 @@ interface Product {
   name: string;
   unit: string;
   price: number;
+  sellingPrice?: number | null;
   currentStock: number;
   bottlesPerCrate: number; // Add bottlesPerCrate field
 }
@@ -135,7 +138,8 @@ export default function CreateInvoicePage() {
     type: InvoiceType.PRODUCT, // Always PRODUCT type
     subtotal: 0,
     tax: 0,
-    taxPercentage: undefined, // Changed from 0 to undefined to show "Pilih pajak" by default
+    taxPercentage: 0, // Default to 0 instead of undefined
+    taxAmount: 0, // Nominal pajak yang akan disimpan
     discount: 0,
     discountType: "AMOUNT",
     shippingCost: 0,
@@ -172,15 +176,15 @@ export default function CreateInvoicePage() {
         setIsLoadingData(true);
         setErrorLoadingData(null);
 
-        const [customers, orders, products, users, newCode] = await Promise.all(
-          [
+        const [customers, orders, products, users, newCode, activeTax] =
+          await Promise.all([
             getAvailableCustomers(),
             getAvailablePurchaseOrders(),
             getAvailableProducts(),
             getAvailableUsers(),
             generateCodeByTable("Invoices"),
-          ]
-        );
+            getActiveTax(),
+          ]);
 
         setAvailableCustomers(customers);
         setAvailablePurchaseOrders(orders);
@@ -190,6 +194,8 @@ export default function CreateInvoicePage() {
           ...prevData,
           code: newCode,
           createdBy: user?.id || "",
+          taxPercentage: activeTax ? parseFloat(activeTax.nominal) : 0, // Default to 0 if no active tax
+          taxAmount: activeTax ? parseFloat(activeTax.nominal) : 0,
         }));
         setIsDataLoaded(true); // Mark data as loaded
       } catch (error: any) {
@@ -334,16 +340,13 @@ export default function CreateInvoicePage() {
       formData.discountType
     );
 
-    // Taxable amount adalah subtotal dikurangi order level discount saja
-    // (diskon item sudah dikurangi di subtotal)
-    const taxableAmount = subtotal - orderLevelDiscountAmount;
+    // Pajak hanya ditampilkan sebagai informasi, tidak dihitung dalam total
+    const tax = 0; // Hapus kalkulasi pajak
 
-    const tax = (taxableAmount * (formData.taxPercentage || 0)) / 100;
-
-    // Total amount: subtotal - order level discount + tax + shipping
+    // Total amount: subtotal - order level discount + shipping (tanpa pajak)
     // (diskon item sudah dikurangi di subtotal)
     const totalAmount = Math.round(
-      subtotal - orderLevelDiscountAmount + tax + formData.shippingCost
+      subtotal - orderLevelDiscountAmount + formData.shippingCost
     );
 
     setFormData(prev => ({
@@ -379,12 +382,9 @@ export default function CreateInvoicePage() {
       errors.customerId = "Customer wajib dipilih";
     }
 
-    // Tax percentage validation - allow 0 as valid value
-    if (
-      formData.taxPercentage === undefined ||
-      formData.taxPercentage === null
-    ) {
-      errors.taxPercentage = "Pajak wajib dipilih";
+    // Tax percentage validation - 0 is now a valid value (no tax)
+    if (formData.taxPercentage < 0) {
+      errors.taxPercentage = "Pajak tidak boleh bernilai negatif";
     }
 
     if (!formData.createdBy) {
@@ -505,7 +505,6 @@ export default function CreateInvoicePage() {
     event.preventDefault(); // Prevent default form submission
 
     if (!validateForm()) {
-      console.log("=================== test ===================");
       toast.error("Mohon periksa kembali form yang diisi");
       return "error";
     }
@@ -520,7 +519,8 @@ export default function CreateInvoicePage() {
         type: formData.type,
         subtotal: formData.subtotal,
         tax: formData.tax,
-        taxPercentage: formData.taxPercentage ?? 0, // Use 0 if undefined
+        taxPercentage: formData.taxPercentage, // Always has value now
+        taxAmount: formData.taxAmount, // Nominal pajak yang akan disimpan
         discount: formData.discount,
         discountType: formData.discountType,
         shippingCost: formData.shippingCost,
@@ -574,7 +574,8 @@ export default function CreateInvoicePage() {
         type: formData.type,
         subtotal: formData.subtotal,
         tax: formData.tax,
-        taxPercentage: formData.taxPercentage ?? 0, // Use 0 if undefined
+        taxPercentage: formData.taxPercentage, // Always has value now
+        taxAmount: formData.taxAmount, // Nominal pajak yang akan disimpan
         discount: formData.discount,
         discountType: formData.discountType,
         shippingCost: formData.shippingCost,
@@ -658,8 +659,14 @@ export default function CreateInvoicePage() {
 
           // Bank Info & Terms
           bankInfo: companyProfile?.bankAccountNumber
-            ? `${companyProfile.accountType} ${companyProfile.bankAccountNumber} a.n. ${companyProfile.name}`
+            ? `${companyProfile.accountType1 || "BCA"} ${
+                companyProfile.bankAccountNumber
+              } a.n. ${companyProfile.name}`
             : "BCA 1855999911 a.n. CV HM Jaya Berkah",
+          bankInfo2:
+            companyProfile?.bankAccountNumber2 && companyProfile.accountType2
+              ? `${companyProfile.accountType2} ${companyProfile.bankAccountNumber2} a.n. ${companyProfile.name}`
+              : undefined,
 
           // Representative
           representative: companyProfile?.owner || "LAILATUL QAMARIYAH",
@@ -869,6 +876,14 @@ export default function CreateInvoicePage() {
 
           {/* Created By - Hidden input using session */}
           <input type="hidden" name="createdBy" value={formData.createdBy} />
+
+          {/* Tax Percentage - Hidden input with auto-loaded active tax */}
+          <input
+            type="hidden"
+            name="taxPercentage"
+            value={formData.taxPercentage}
+          />
+          <input type="hidden" name="taxAmount" value={formData.taxAmount} />
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -1010,7 +1025,7 @@ export default function CreateInvoicePage() {
                                     ...newItems[index],
                                     productId: selectedProductId,
                                     price: selectedProduct
-                                      ? selectedProduct.price
+                                      ? selectedProduct.sellingPrice || 0
                                       : newItems[index].price,
                                   };
 
@@ -1246,6 +1261,10 @@ export default function CreateInvoicePage() {
                         colSpan={5}
                       >
                         Subtotal:
+                        <div className="text-xs font-normal text-gray-500 dark:text-gray-400 mt-1">
+                          (Pajak {formData.taxPercentage || 0}% sudah dihitung
+                          dalam subtotal)
+                        </div>
                       </td>
                       <td className="font-bold border border-gray-200 dark:border-gray-600 px-2 py-2 text-m text-right dark:text-gray-100">
                         {formatRupiah(formData.subtotal)}
@@ -1262,41 +1281,6 @@ export default function CreateInvoicePage() {
         <div className="mt-6 border-t pt-4 border-gray-200 dark:border-gray-600">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-4">
-              <FormField label="Potongan Keseluruhan">
-                <div className="flex gap-2">
-                  <div className="relative flex-1">
-                    <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500">
-                      {formData.discountType === "PERCENTAGE" ? "%" : "Rp"}
-                    </span>
-                    <Input
-                      type="text"
-                      name="discount"
-                      value={formData.discount.toLocaleString("id-ID")}
-                      onChange={e => {
-                        const value =
-                          parseFloat(e.target.value.replace(/\D/g, "")) || 0;
-                        handleInputChange("discount", value);
-                      }}
-                      className="pl-10"
-                      placeholder="0"
-                    />
-                  </div>
-                  <select
-                    name="discountType"
-                    value={formData.discountType}
-                    onChange={e =>
-                      handleInputChange(
-                        "discountType",
-                        e.target.value as "AMOUNT" | "PERCENTAGE"
-                      )
-                    }
-                    className="w-24 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-900 dark:text-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  >
-                    <option value="AMOUNT">Rp</option>
-                    <option value="PERCENTAGE">%</option>
-                  </select>
-                </div>
-              </FormField>
               <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-lg">
                 <h4 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
                   Detail Potongan
@@ -1362,6 +1346,42 @@ export default function CreateInvoicePage() {
               </div>
             </div>
             <div className="space-y-3">
+              <div className="flex justify-between">
+                <span className="text-gray-700 dark:text-gray-300">
+                  Potongan Keseluruhan:
+                </span>
+                <div className="flex gap-2">
+                  <select
+                    name="discountType"
+                    value={formData.discountType}
+                    onChange={e =>
+                      handleInputChange(
+                        "discountType",
+                        e.target.value as "AMOUNT" | "PERCENTAGE"
+                      )
+                    }
+                    className="w-14 px-1 py-1 text-sm border border-gray-300 dark:border-gray-600 rounded dark:bg-gray-900 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  >
+                    <option value="AMOUNT">Rp</option>
+                    <option value="PERCENTAGE">%</option>
+                  </select>
+                  <div className="w-25">
+                    <Input
+                      type="text"
+                      name="discount"
+                      value={formData.discount.toLocaleString("id-ID")}
+                      onChange={e => {
+                        const value =
+                          parseFloat(e.target.value.replace(/\D/g, "")) || 0;
+                        handleInputChange("discount", value);
+                      }}
+                      className="py-1 text-sm h-8"
+                      placeholder="0"
+                    />
+                  </div>
+                </div>
+              </div>
+
               {/* Sub setelah potongan */}
               <div className="flex justify-between">
                 <span className="text-gray-700 dark:text-gray-300">
@@ -1376,33 +1396,6 @@ export default function CreateInvoicePage() {
                         formData.discountType
                       )
                   )}
-                </span>
-              </div>
-              {/* Pajak */}
-              <div className="flex justify-between items-center">
-                <div className="flex flex-col gap-1">
-                  <div className="flex items-center gap-2 text-gray-600 dark:text-gray-400">
-                    <span>Pajak</span>
-                    <TaxSelect
-                      value={formData.taxPercentage?.toString() || ""}
-                      onChange={value => {
-                        const taxPercentage =
-                          value === "" ? 0 : parseFloat(value);
-                        handleInputChange("taxPercentage", taxPercentage);
-                      }}
-                      name="taxPercentage"
-                      returnValue="percentage"
-                      className="dark:bg-gray-700 dark:text-gray-300 dark:border-gray-600 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500"
-                    />
-                  </div>
-                  {formErrors.taxPercentage && (
-                    <div className="text-xs text-red-500">
-                      {formErrors.taxPercentage}
-                    </div>
-                  )}
-                </div>
-                <span className="font-medium text-gray-900 dark:text-gray-100">
-                  {formatRupiah(formData.tax)}
                 </span>
               </div>
 

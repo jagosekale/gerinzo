@@ -16,6 +16,12 @@ export type DeliveryFormData = {
   status: DeliveryStatus;
   notes?: string;
   returnReason?: string;
+  deliveryItems?: DeliveryItemData[];
+};
+
+export type DeliveryItemData = {
+  invoiceItemId: string;
+  quantityToDeliver: number;
 };
 
 export type DeliveryWithDetails = {
@@ -30,6 +36,28 @@ export type DeliveryWithDetails = {
   returnReason: string | null;
   createdAt: Date;
   updatedAt: Date;
+  deliveryItems?: {
+    id: string;
+    invoiceItemId: string;
+    quantityToDeliver: number;
+    quantityDelivered: number;
+    quantityReturned: number;
+    invoiceItem: {
+      id: string;
+      quantity: number;
+      price: number;
+      discount: number;
+      discountType: string;
+      totalPrice: number;
+      products: {
+        id: string;
+        name: string;
+        code: string | null;
+        unit: string;
+        price: number;
+      };
+    };
+  }[];
   invoice: {
     id: string;
     code: string;
@@ -208,6 +236,19 @@ export async function getAvailableInvoicesForDelivery() {
             returnReason: true,
           },
         },
+        payments: {
+          select: {
+            id: true,
+            paymentCode: true,
+            amount: true,
+            paymentDate: true,
+            method: true,
+            status: true,
+          },
+          orderBy: {
+            createdAt: "desc",
+          },
+        },
       },
       orderBy: {
         invoiceDate: "desc",
@@ -275,23 +316,42 @@ export async function createDelivery(data: DeliveryFormData) {
   try {
     const code = await generateCodeByTable("Deliveries");
 
-    const delivery = await db.deliveries.create({
-      data: {
-        code,
-        invoiceId: data.invoiceId,
-        helperId: data.helperId,
-        deliveryDate: data.deliveryDate,
-        status: data.status,
-        notes: data.notes,
-      },
-      include: {
-        invoice: {
-          include: {
-            customer: true,
-          },
+    const delivery = await db.$transaction(async tx => {
+      // Create the delivery
+      const newDelivery = await tx.deliveries.create({
+        data: {
+          code,
+          invoiceId: data.invoiceId,
+          helperId: data.helperId,
+          deliveryDate: data.deliveryDate,
+          status: data.status,
+          notes: data.notes,
         },
-        helper: true,
-      },
+        include: {
+          invoice: {
+            include: {
+              customer: true,
+            },
+          },
+          helper: true,
+        },
+      });
+
+      // Create delivery items if provided
+      if (data.deliveryItems && data.deliveryItems.length > 0) {
+        await tx.deliveryItems.createMany({
+          data: data.deliveryItems.map(item => ({
+            deliveryId: newDelivery.id,
+            invoiceItemId: item.invoiceItemId,
+            quantityToDeliver: item.quantityToDeliver,
+            quantityDelivered: 0, // Initially 0, will be updated when delivered
+            quantityReturned: 0,
+            status: "PENDING",
+          })),
+        });
+      }
+
+      return newDelivery;
     });
 
     revalidatePath("/sales/pengiriman");
@@ -497,8 +557,31 @@ export async function updateDeliveryStatus(
             },
           },
           helper: true,
+          deliveryItems: true, // Include delivery items
         },
       });
+
+      // Update delivery items when status becomes DELIVERED
+      if (status === "DELIVERED") {
+        const deliveryItems = await tx.deliveryItems.findMany({
+          where: { deliveryId: deliveryId },
+        });
+
+        for (const item of deliveryItems) {
+          await tx.deliveryItems.update({
+            where: { id: item.id },
+            data: {
+              quantityDelivered: item.quantityToDeliver,
+              status: "DELIVERED",
+              updatedAt: new Date(),
+            },
+          });
+        }
+
+        console.log(
+          `[DELIVERY STATUS UPDATE] Updated ${deliveryItems.length} delivery items to DELIVERED status`
+        );
+      }
 
       return { delivery, stockMovements };
     });
@@ -537,6 +620,23 @@ export async function getDeliveryById(
     const delivery = await db.deliveries.findUnique({
       where: { id },
       include: {
+        deliveryItems: {
+          include: {
+            invoiceItem: {
+              include: {
+                products: {
+                  select: {
+                    id: true,
+                    name: true,
+                    code: true,
+                    unit: true,
+                    price: true,
+                  },
+                },
+              },
+            },
+          },
+        },
         invoice: {
           include: {
             customer: {
@@ -558,6 +658,29 @@ export async function getDeliveryById(
                     price: true,
                   },
                 },
+              },
+            },
+            payments: {
+              select: {
+                id: true,
+                paymentCode: true,
+                amount: true,
+                paymentDate: true,
+                method: true,
+                reference: true,
+                status: true,
+                notes: true,
+                rekeningPenerima: true,
+                namaPenerima: true,
+                rekeningPengirim: true,
+                namaPengirim: true,
+                nomorCek: true,
+                namaBankPenerbit: true,
+                tanggalCek: true,
+                tanggalJatuhTempo: true,
+              },
+              orderBy: {
+                createdAt: "desc",
               },
             },
           },

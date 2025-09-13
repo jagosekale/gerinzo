@@ -28,7 +28,11 @@ interface CompanyProfile {
   phone: string | null;
   owner: string;
   bankAccountNumber: string;
-  accountType: string;
+  bankAccountNumber2?: string | null;
+  accountType1: string;
+  accountType2?: string | null;
+  accountHolderName1?: string | null;
+  accountHolderName2?: string | null;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -91,7 +95,11 @@ export default function ProfilPage() {
         phone: "087753833139",
         owner: "LAILATUL QAMARIYAH",
         bankAccountNumber: "1855999911",
-        accountType: "BCA",
+        bankAccountNumber2: "",
+        accountType1: "BCA",
+        accountType2: "",
+        accountHolderName1: "LAILATUL QAMARIYAH",
+        accountHolderName2: "",
         isActive: true,
       };
 
@@ -116,7 +124,7 @@ export default function ProfilPage() {
   if (!hasPermission) {
     return (
       <div className="flex items-center justify-center h-64">
-        <p className="text-red-500">
+        <p className="text-red-500 dark:text-red-400">
           Anda tidak memiliki akses ke halaman ini.
         </p>
       </div>
@@ -126,7 +134,9 @@ export default function ProfilPage() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <p>Memuat data profil perusahaan...</p>
+        <p className="text-gray-600 dark:text-gray-400">
+          Memuat data profil perusahaan...
+        </p>
       </div>
     );
   }
@@ -134,7 +144,7 @@ export default function ProfilPage() {
   if (error) {
     return (
       <div className="flex items-center justify-center h-64">
-        <p className="text-red-500">{error}</p>
+        <p className="text-red-500 dark:text-red-400">{error}</p>
       </div>
     );
   }
@@ -145,17 +155,17 @@ export default function ProfilPage() {
       <div className="p-6">
         <div className="max-w-4xl mx-auto">
           <div className="flex items-center justify-between mb-6">
-            <h1 className="text-2xl font-bold text-gray-900">
+            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
               Profil Perusahaan
             </h1>
           </div>
 
-          <div className="bg-white rounded-lg shadow p-12 text-center">
-            <Building2 className="mx-auto h-12 w-12 text-gray-400 mb-4" />
-            <h3 className="text-lg font-medium text-gray-900 mb-2">
+          <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-12 text-center">
+            <Building2 className="mx-auto h-12 w-12 text-gray-400 dark:text-gray-500 mb-4" />
+            <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">
               Belum Ada Profil Perusahaan
             </h3>
-            <p className="text-gray-500 mb-6">
+            <p className="text-gray-500 dark:text-gray-400 mb-6">
               Buat profil perusahaan untuk memulai mengelola informasi
               perusahaan Anda.
             </p>
@@ -178,7 +188,7 @@ export default function ProfilPage() {
     <div className="p-6">
       <div className="max-w-4xl mx-auto">
         <div className="flex items-center justify-between mb-6">
-          <h1 className="text-2xl font-bold text-gray-900">
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
             Profil Perusahaan
           </h1>
           <Button
@@ -194,10 +204,10 @@ export default function ProfilPage() {
 
         <div className="grid gap-6">
           {/* Header dengan Status */}
-          <div className="bg-white rounded-lg shadow">
-            <div className="px-6 py-4 border-b border-gray-200">
+          <div className="bg-white dark:bg-gray-800 rounded-lg shadow">
+            <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
               <div className="flex items-center justify-between">
-                <h2 className="text-xl font-semibold text-gray-900 flex items-center gap-2">
+                <h2 className="text-xl font-semibold text-gray-900 dark:text-white flex items-center gap-2">
                   <Building2 className="h-5 w-5" />
                   {companyProfile.name}
                 </h2>
@@ -231,9 +241,9 @@ export default function ProfilPage() {
           </div>
 
           {/* Informasi Alamat */}
-          <div className="bg-white rounded-lg shadow">
-            <div className="px-6 py-4 border-b border-gray-200">
-              <h3 className="text-lg font-medium text-gray-900 flex items-center gap-2">
+          <div className="bg-white dark:bg-gray-800 rounded-lg shadow">
+            <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+              <h3 className="text-lg font-medium text-gray-900 dark:text-white flex items-center gap-2">
                 <MapPin className="h-5 w-5" />
                 Informasi Alamat
               </h3>
@@ -241,20 +251,26 @@ export default function ProfilPage() {
             <div className="px-6 py-4">
               <dl className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="md:col-span-2">
-                  <dt className="text-sm font-medium text-gray-500">Alamat</dt>
-                  <dd className="mt-1 text-sm text-gray-900">
+                  <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">
+                    Alamat
+                  </dt>
+                  <dd className="mt-1 text-sm text-gray-900 dark:text-white">
                     {companyProfile.address}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-sm font-medium text-gray-500">Kota</dt>
-                  <dd className="mt-1 text-sm text-gray-900">
+                  <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">
+                    Kota
+                  </dt>
+                  <dd className="mt-1 text-sm text-gray-900 dark:text-white">
                     {companyProfile.city}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-sm font-medium text-gray-500">Telepon</dt>
-                  <dd className="mt-1 text-sm text-gray-900">
+                  <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">
+                    Telepon
+                  </dt>
+                  <dd className="mt-1 text-sm text-gray-900 dark:text-white">
                     {companyProfile.phone || "-"}
                   </dd>
                 </div>
@@ -263,39 +279,91 @@ export default function ProfilPage() {
           </div>
 
           {/* Informasi Pemilik & Bank */}
-          <div className="bg-white rounded-lg shadow">
-            <div className="px-6 py-4 border-b border-gray-200">
-              <h3 className="text-lg font-medium text-gray-900 flex items-center gap-2">
+          <div className="bg-white dark:bg-gray-800 rounded-lg shadow">
+            <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+              <h3 className="text-lg font-medium text-gray-900 dark:text-white flex items-center gap-2">
                 <User className="h-5 w-5" />
                 Informasi Pemilik & Perbankan
               </h3>
             </div>
             <div className="px-6 py-4">
               <dl className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <dt className="text-sm font-medium text-gray-500">
+                <div className="md:col-span-2">
+                  <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">
                     Pemilik Perusahaan
                   </dt>
-                  <dd className="mt-1 text-sm text-gray-900">
+                  <dd className="mt-1 text-sm text-gray-900 dark:text-white">
                     {companyProfile.owner}
                   </dd>
                 </div>
-                <div>
-                  <dt className="text-sm font-medium text-gray-500">
-                    Jenis Nasabah
-                  </dt>
-                  <dd className="mt-1 text-sm text-gray-900">
-                    {companyProfile.accountType}
-                  </dd>
+
+                {/* Rekening 1 */}
+                <div className="md:col-span-2 border-t border-gray-200 dark:border-gray-700 pt-4">
+                  <h4 className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">
+                    Rekening Bank 1
+                  </h4>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                      <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">
+                        Nomor Rekening
+                      </dt>
+                      <dd className="mt-1 text-sm text-gray-900 dark:text-white font-mono">
+                        {companyProfile.bankAccountNumber}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">
+                        Jenis Nasabah
+                      </dt>
+                      <dd className="mt-1 text-sm text-gray-900 dark:text-white">
+                        {companyProfile.accountType1}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">
+                        Nama Penerima
+                      </dt>
+                      <dd className="mt-1 text-sm text-gray-900 dark:text-white">
+                        {companyProfile.accountHolderName1 || "-"}
+                      </dd>
+                    </div>
+                  </div>
                 </div>
-                <div className="md:col-span-2">
-                  <dt className="text-sm font-medium text-gray-500">
-                    Nomor Rekening
-                  </dt>
-                  <dd className="mt-1 text-sm text-gray-900 font-mono">
-                    {companyProfile.bankAccountNumber}
-                  </dd>
-                </div>
+
+                {/* Rekening 2 */}
+                {companyProfile.bankAccountNumber2 && (
+                  <div className="md:col-span-2 border-t border-gray-200 dark:border-gray-700 pt-4">
+                    <h4 className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">
+                      Rekening Bank 2
+                    </h4>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <div>
+                        <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">
+                          Nomor Rekening
+                        </dt>
+                        <dd className="mt-1 text-sm text-gray-900 dark:text-white font-mono">
+                          {companyProfile.bankAccountNumber2}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">
+                          Jenis Nasabah
+                        </dt>
+                        <dd className="mt-1 text-sm text-gray-900 dark:text-white">
+                          {companyProfile.accountType2 || "-"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">
+                          Nama Penerima
+                        </dt>
+                        <dd className="mt-1 text-sm text-gray-900 dark:text-white">
+                          {companyProfile.accountHolderName2 || "-"}
+                        </dd>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </dl>
             </div>
           </div>

@@ -31,6 +31,7 @@ export type InvoiceFormData = {
   subtotal: number;
   tax: number;
   taxPercentage: number;
+  taxAmount: number; // Nominal pajak yang disimpan
   discount: number;
   discountType: DiscountValueType;
   shippingCost: number;
@@ -137,6 +138,7 @@ export async function getInvoices(): Promise<InvoiceWithDetails[]> {
                 name: true,
                 unit: true,
                 price: true,
+                sellingPrice: true,
               },
             },
           },
@@ -232,6 +234,7 @@ export async function getInvoiceById(
                 name: true,
                 unit: true,
                 price: true,
+                sellingPrice: true,
               },
             },
           },
@@ -300,6 +303,7 @@ export async function getAvailablePurchaseOrders() {
                 name: true,
                 unit: true,
                 price: true,
+                sellingPrice: true,
               },
             },
           },
@@ -363,6 +367,7 @@ export async function getAvailablePurchaseOrdersForEdit(
                 name: true,
                 unit: true,
                 price: true,
+                sellingPrice: true,
               },
             },
           },
@@ -401,6 +406,7 @@ export async function getAvailableProducts() {
         name: true,
         unit: true,
         price: true,
+        sellingPrice: true,
         currentStock: true,
         bottlesPerCrate: true, // Add bottlesPerCrate from database
       },
@@ -913,6 +919,7 @@ export async function createInvoice(data: InvoiceFormData) {
           subtotal: data.subtotal,
           tax: data.tax,
           taxPercentage: data.taxPercentage,
+          taxAmount: data.taxAmount, // Nominal pajak yang disimpan
           discount: data.discount,
           discountType: data.discountType,
           shippingCost: data.shippingCost,
@@ -1077,6 +1084,7 @@ export async function updateInvoice(
           subtotal: data.subtotal,
           tax: data.tax,
           taxPercentage: data.taxPercentage,
+          taxAmount: data.taxAmount, // Nominal pajak yang disimpan
           discount: data.discount,
           discountType: data.discountType,
           shippingCost: data.shippingCost,
@@ -1261,6 +1269,7 @@ export async function getPurchaseOrderForInvoice(purchaseOrderId: string) {
                 name: true,
                 unit: true,
                 price: true,
+                sellingPrice: true,
               },
             },
           },

@@ -1,0 +1,292 @@
+"use server";
+
+import db from "@/lib/db";
+import { revalidatePath } from "next/cache";
+
+export interface CreditNoteFormData {
+  deliveryId: string;
+  invoiceId: string;
+  customerId: string;
+  returnDate: Date;
+  notes?: string;
+  userId: string; // Add userId parameter
+  returnItems: {
+    invoiceItemId: string;
+    productId: string;
+    quantity: number;
+    unitPrice: number;
+    discount: number;
+    discountType: string;
+    taxRate?: number;
+  }[];
+}
+
+// Generate credit note number
+async function generateCreditNoteNumber(): Promise<string> {
+  const today = new Date();
+  const year = today.getFullYear();
+  const month = String(today.getMonth() + 1).padStart(2, "0");
+
+  // Get the latest credit note for this month
+  const latestCreditNote = await db.credit_notes.findFirst({
+    where: {
+      creditNoteNo: {
+        startsWith: `CN${year}${month}`,
+      },
+    },
+    orderBy: {
+      creditNoteNo: "desc",
+    },
+  });
+
+  let sequence = 1;
+  if (latestCreditNote && latestCreditNote.creditNoteNo) {
+    const lastSequence = parseInt(latestCreditNote.creditNoteNo.slice(-4));
+    sequence = lastSequence + 1;
+  }
+
+  return `CN${year}${month}${String(sequence).padStart(4, "0")}`;
+}
+
+// Create credit note and restore stock
+export async function createCreditNote(data: CreditNoteFormData) {
+  try {
+    const result = await db.$transaction(async tx => {
+      // Generate credit note number
+      const creditNoteNo = await generateCreditNoteNumber();
+
+      // Calculate totals
+      let subtotal = 0;
+      let totalDiscount = 0;
+      let totalTax = 0;
+
+      for (const item of data.returnItems) {
+        const lineSubtotal = item.quantity * item.unitPrice;
+        const lineDiscount =
+          item.discountType === "PERCENTAGE"
+            ? (lineSubtotal * item.discount) / 100
+            : item.discount;
+        const lineTax =
+          ((lineSubtotal - lineDiscount) * (item.taxRate || 0)) / 100;
+
+        subtotal += lineSubtotal;
+        totalDiscount += lineDiscount;
+        totalTax += lineTax;
+      }
+
+      const total = subtotal - totalDiscount + totalTax;
+
+      // Create credit note
+      const creditNote = await tx.credit_notes.create({
+        data: {
+          id: creditNoteNo, // Use creditNoteNo as ID or generate a unique ID
+          creditNoteNo,
+          creditNoteDate: data.returnDate,
+          customerId: data.customerId,
+          invoiceId: data.invoiceId,
+          subtotal,
+          taxAmount: totalTax,
+          total,
+          status: "POSTED", // Directly post the credit note
+          notes: data.notes || "Pengembalian barang dari pengiriman",
+          updatedAt: new Date(),
+        },
+      });
+
+      // Create credit note items and restore stock
+      const stockMovements = [];
+      for (const item of data.returnItems) {
+        // Create credit note line
+        const lineTotal =
+          item.quantity * item.unitPrice -
+          (item.discountType === "PERCENTAGE"
+            ? (item.quantity * item.unitPrice * item.discount) / 100
+            : item.discount);
+
+        await tx.credit_note_lines.create({
+          data: {
+            id: `${creditNote.id}_${item.invoiceItemId}`,
+            creditNoteId: creditNote.id,
+            invoiceLineId: item.invoiceItemId,
+            productId: item.productId,
+            qty: item.quantity,
+            unitPrice: item.unitPrice,
+            discount: item.discount,
+            taxRate: item.taxRate || 0,
+            lineTotal,
+            updatedAt: new Date(),
+          },
+        });
+
+        // Get current stock
+        const product = await tx.products.findUnique({
+          where: { id: item.productId },
+          select: { currentStock: true, name: true },
+        });
+
+        if (!product) {
+          throw new Error(`Product not found: ${item.productId}`);
+        }
+
+        const previousStock = product.currentStock;
+        const newStock = previousStock + item.quantity; // Add back to stock
+
+        // Create stock movement for return
+        const stockMovement = await tx.stockMovements.create({
+          data: {
+            type: "RETURN_IN",
+            quantity: item.quantity,
+            previousStock,
+            newStock,
+            reference: `Credit Note Return: ${creditNoteNo}`,
+            notes: `Pengembalian barang - ${product.name}`,
+            productId: item.productId,
+            userId: data.userId, // Use actual user ID from session
+          },
+        });
+
+        stockMovements.push(stockMovement);
+
+        // Update product stock
+        await tx.products.update({
+          where: { id: item.productId },
+          data: { currentStock: newStock },
+        });
+
+        // Update delivery items to reflect the returned quantity
+        // Find delivery items that match this invoice item and product
+        const deliveryItems = await tx.deliveryItems.findMany({
+          where: {
+            invoiceItem: {
+              id: item.invoiceItemId,
+              productId: item.productId,
+            },
+          },
+        });
+
+        for (const deliveryItem of deliveryItems) {
+          const currentReturned = deliveryItem.quantityReturned;
+          const currentDelivered = deliveryItem.quantityDelivered;
+
+          // Add to returned quantity
+          const newReturnedQuantity = currentReturned + item.quantity;
+
+          // Subtract from delivered quantity (but don't go below 0)
+          const newDeliveredQuantity = Math.max(
+            0,
+            currentDelivered - item.quantity
+          );
+
+          await tx.deliveryItems.update({
+            where: { id: deliveryItem.id },
+            data: {
+              quantityReturned: newReturnedQuantity,
+              quantityDelivered: newDeliveredQuantity,
+              updatedAt: new Date(),
+            },
+          });
+        }
+      }
+
+      // Update invoice totalAmount - reduce by credit note total
+      const currentInvoice = await tx.invoices.findUnique({
+        where: { id: data.invoiceId },
+        select: { totalAmount: true },
+      });
+
+      if (!currentInvoice) {
+        throw new Error("Invoice not found");
+      }
+
+      const newInvoiceTotalAmount = Math.max(
+        0,
+        currentInvoice.totalAmount - total
+      );
+
+      await tx.invoices.update({
+        where: { id: data.invoiceId },
+        data: {
+          totalAmount: newInvoiceTotalAmount,
+          updatedAt: new Date(),
+        },
+      });
+
+      return {
+        creditNote,
+        stockMovements,
+        originalInvoiceTotal: currentInvoice.totalAmount,
+        newInvoiceTotal: newInvoiceTotalAmount,
+        creditNoteTotal: total,
+      };
+    });
+
+    // Revalidate paths
+    revalidatePath("/sales/pengiriman");
+    revalidatePath("/sales/invoice");
+    revalidatePath("/inventory/produk");
+    revalidatePath("/sales/credit-notes"); // If you have a credit notes page
+
+    return {
+      success: true,
+      data: result.creditNote,
+      stockMovements: result.stockMovements,
+      invoiceUpdate: {
+        originalTotal: result.originalInvoiceTotal,
+        newTotal: result.newInvoiceTotal,
+        creditNoteTotal: result.creditNoteTotal,
+      },
+      message: `Credit note ${
+        result.creditNote.creditNoteNo
+      } berhasil dibuat. Total invoice dikurangi dari ${new Intl.NumberFormat(
+        "id-ID",
+        { style: "currency", currency: "IDR" }
+      ).format(result.originalInvoiceTotal)} menjadi ${new Intl.NumberFormat(
+        "id-ID",
+        { style: "currency", currency: "IDR" }
+      ).format(result.newInvoiceTotal)}`,
+    };
+  } catch (error) {
+    console.error("Error creating credit note:", error);
+    return {
+      success: false,
+      error:
+        error instanceof Error ? error.message : "Failed to create credit note",
+    };
+  }
+}
+
+// Get credit notes for an invoice
+export async function getCreditNotesByInvoice(invoiceId: string) {
+  try {
+    const creditNotes = await db.credit_notes.findMany({
+      where: { invoiceId },
+      include: {
+        credit_note_lines: {
+          include: {
+            products: {
+              select: {
+                name: true,
+                code: true,
+                unit: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    return {
+      success: true,
+      data: creditNotes,
+    };
+  } catch (error) {
+    // Credit notes are optional feature - don't log as error
+    console.log("Credit notes not available:", error);
+    return {
+      success: false,
+      error: "Credit notes feature not available",
+      data: [], // Return empty array for optional feature
+    };
+  }
+}

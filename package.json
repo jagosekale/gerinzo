@@ -11,7 +11,7 @@
     "db:migrate": "npx prisma migrate dev",
     "db:studio": "npx prisma studio ",
     "db:reset": "prisma migrate reset && prisma migrate dev",
-    "db:seed": "npx tsx prisma/seeds/seed.ts",
+    "db:seed": "npx tsx prisma/seed.ts",
     "db:setup": "prisma migrate reset --force && prisma migrate dev && npm run db:seed"
   },
   "prisma": {

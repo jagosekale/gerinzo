@@ -224,18 +224,21 @@ export default function EditDeliveryNotePage() {
         vehicleNumber: deliveryNote.vehicleNumber,
         notes: deliveryNote.notes || undefined,
 
-        // Items from delivery note items
+        // Items from invoice items instead of delivery note items
         items:
-          deliveryNote.delivery_note_items?.map(item => ({
+          deliveryNote.invoices.invoiceItems?.map(item => ({
             productCode: item.products.code,
             productName: item.products.name,
             quantity: item.quantity,
-            price: item.products.price,
-            discount: 0, // Default since delivery note items don't have discount
-            discountType: "FIXED" as const,
-            totalPrice: item.quantity * item.products.price,
-            bottlesPerCrate: item.products.bottlesPerCrate || 24, // Use from database, fallback to 24
-            totalBottles: item.quantity * (item.products.bottlesPerCrate || 24), // Calculate total bottles
+            price: item.price,
+            discount: item.discount,
+            discountType:
+              item.discountType === "AMOUNT"
+                ? ("FIXED" as const)
+                : ("PERCENTAGE" as const),
+            totalPrice: item.totalPrice,
+            bottlesPerCrate: item.products.bottlesPerCrate || 24,
+            totalBottles: item.quantity * (item.products.bottlesPerCrate || 24),
           })) || [],
 
         // Totals from invoice
@@ -371,8 +374,8 @@ export default function EditDeliveryNotePage() {
           </div>
 
           {/* Item Invoice */}
-          {deliveryNote.delivery_note_items &&
-            deliveryNote.delivery_note_items.length > 0 && (
+          {deliveryNote.invoices.invoiceItems &&
+            deliveryNote.invoices.invoiceItems.length > 0 && (
               <div className="mt-6">
                 <div className="flex justify-between items-center mb-4">
                   <h3 className="text-lg font-medium text-gray-900 dark:text-gray-300">
@@ -402,49 +405,51 @@ export default function EditDeliveryNotePage() {
                         </tr>
                       </thead>
                       <tbody>
-                        {deliveryNote.delivery_note_items.map((item, index) => (
-                          <tr
-                            key={index}
-                            className="border-t border-gray-200 dark:border-gray-600"
-                          >
-                            {/* No */}
-                            <td className="border border-gray-200 dark:border-gray-600 px-2 py-2">
-                              <div className="text-m text-center text-gray-700 dark:text-gray-300">
-                                {index + 1}
-                              </div>
-                            </td>
+                        {deliveryNote.invoices.invoiceItems.map(
+                          (item, index) => (
+                            <tr
+                              key={index}
+                              className="border-t border-gray-200 dark:border-gray-600"
+                            >
+                              {/* No */}
+                              <td className="border border-gray-200 dark:border-gray-600 px-2 py-2">
+                                <div className="text-m text-center text-gray-700 dark:text-gray-300">
+                                  {index + 1}
+                                </div>
+                              </td>
 
-                            {/* Product Code */}
-                            <td className="border border-gray-200 dark:border-gray-600 px-2 py-2">
-                              <div className="text-m text-gray-700 dark:text-gray-300">
-                                {item.products.code}
-                              </div>
-                            </td>
+                              {/* Product Code */}
+                              <td className="border border-gray-200 dark:border-gray-600 px-2 py-2">
+                                <div className="text-m text-gray-700 dark:text-gray-300">
+                                  {item.products.code}
+                                </div>
+                              </td>
 
-                            {/* Product Name */}
-                            <td className="border border-gray-200 dark:border-gray-600 px-2 py-2">
-                              <div className="text-m text-gray-700 dark:text-gray-300">
-                                {item.products.name}
-                              </div>
-                            </td>
+                              {/* Product Name */}
+                              <td className="border border-gray-200 dark:border-gray-600 px-2 py-2">
+                                <div className="text-m text-gray-700 dark:text-gray-300">
+                                  {item.products.name}
+                                </div>
+                              </td>
 
-                            {/* Total Bottles (Jumlah) */}
-                            <td className="border border-gray-200 dark:border-gray-600 px-2 py-2">
-                              <div className="text-m text-center text-gray-700 dark:text-gray-300">
-                                {item.quantity *
-                                  (item.products.bottlesPerCrate || 24)}{" "}
-                                {/* Use from database, fallback to 24 */}
-                              </div>
-                            </td>
+                              {/* Total Bottles (Jumlah) */}
+                              <td className="border border-gray-200 dark:border-gray-600 px-2 py-2">
+                                <div className="text-m text-center text-gray-700 dark:text-gray-300">
+                                  {item.quantity *
+                                    (item.products.bottlesPerCrate || 24)}{" "}
+                                  {/* Use from database, fallback to 24 */}
+                                </div>
+                              </td>
 
-                            {/* Crates (Krat) */}
-                            <td className="border border-gray-200 dark:border-gray-600 px-2 py-2">
-                              <div className="text-m text-center text-gray-700 dark:text-gray-300">
-                                {item.quantity}
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
+                              {/* Crates (Krat) */}
+                              <td className="border border-gray-200 dark:border-gray-600 px-2 py-2">
+                                <div className="text-m text-center text-gray-700 dark:text-gray-300">
+                                  {item.quantity}
+                                </div>
+                              </td>
+                            </tr>
+                          )
+                        )}
                       </tbody>
                     </table>
                   </div>

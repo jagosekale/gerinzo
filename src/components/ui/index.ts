@@ -11,3 +11,6 @@ export * from "./managementPage";
 
 // Customer Info Component
 export { default as CustomerInfo } from "./CustomerInfo";
+
+// Status Filter Component
+export { default as StatusFilter } from "./StatusFilter";

@@ -32,6 +32,7 @@ export type PurchaseOrderFormData = {
   totalDiscount: number; // Total semua potongan
   totalTax: number; // Total pajak
   taxPercentage: number | null; // Persentase pajak
+  taxAmount: number; // Nominal pajak yang akan disimpan
   shippingCost: number; // Biaya pengiriman
   totalPayment: number; // Total pembayaran akhir
   paymentDeadline?: Date | null; // Tenggat pembayaran
@@ -208,6 +209,7 @@ export async function getAvailableOrders(currentPoId?: string) {
                 name: true,
                 unit: true,
                 price: true,
+                sellingPrice: true,
               },
             },
           },
@@ -264,6 +266,7 @@ export async function getProductsWithStock() {
         name: true,
         unit: true,
         price: true,
+        sellingPrice: true,
         currentStock: true,
         code: true,
       },
@@ -360,6 +363,7 @@ export async function createPurchaseOrder(
           totalDiscount: data.totalDiscount,
           totalTax: data.totalTax,
           taxPercentage: data.taxPercentage || 0,
+          taxAmount: data.taxAmount || 0,
           shippingCost: data.shippingCost,
           totalPayment: data.totalPayment,
           paymentDeadline: data.paymentDeadline,
@@ -462,6 +466,7 @@ export async function updatePurchaseOrder(
           totalDiscount: data.totalDiscount,
           totalTax: data.totalTax,
           taxPercentage: data.taxPercentage || 0,
+          taxAmount: data.taxAmount || 0,
           shippingCost: data.shippingCost,
           totalPayment: data.totalPayment,
           paymentDeadline: data.paymentDeadline,

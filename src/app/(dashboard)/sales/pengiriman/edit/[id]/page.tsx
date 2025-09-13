@@ -7,18 +7,25 @@ import {
   InputTextArea,
   InputDate,
   Button,
+  Select,
 } from "@/components/ui";
 import {
   getDeliveryById,
   deleteDelivery,
   updateDelivery,
 } from "@/lib/actions/deliveries";
+import { createPaymentFromDelivery } from "@/lib/actions/payments";
+import {
+  createCreditNote,
+  getCreditNotesByInvoice,
+} from "@/lib/actions/creditNotes";
 import { useRouter, useParams } from "next/navigation";
 import { useSharedData } from "@/contexts/StaticData";
 import { toast } from "sonner";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { ConfirmationModal } from "@/components/ui/common/ConfirmationModal";
 import { formatRupiah } from "@/utils/formatRupiah";
+import { formatInputRupiah, parseInputRupiah } from "@/utils/formatInput";
 import { updateDeliveryStatus } from "@/lib/actions/deliveries";
 
 interface DeliveryFormData {
@@ -26,8 +33,42 @@ interface DeliveryFormData {
   notes: string;
 }
 
+interface PaymentFormData {
+  amount: number;
+  method: string;
+  notes: string;
+  // Transfer Bank fields
+  rekeningPenerima: string;
+  namaPenerima: string;
+  rekeningPengirim: string;
+  namaPengirim: string;
+  // Cek fields
+  nomorCek: string;
+  namaBankPenerbit: string;
+  tanggalCek: string;
+  tanggalJatuhTempo: string;
+}
+
 interface DeliveryFormErrors {
   deliveryDate?: string;
+}
+
+interface ReturnItem {
+  invoiceItemId: string;
+  productId: string;
+  productName: string;
+  unit: string;
+  invoiceQuantity: number;
+  returnQuantity: number;
+  unitPrice: number;
+  discount: number;
+  discountType: string;
+}
+
+interface ReturnFormData {
+  returnDate: Date;
+  notes: string;
+  returnItems: ReturnItem[];
 }
 
 export default function EditDeliveryPage() {
@@ -40,6 +81,14 @@ export default function EditDeliveryPage() {
   const [errorLoadingData, setErrorLoadingData] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [isReturnModalOpen, setIsReturnModalOpen] = useState(false);
+  const [isReturnConfirmOpen, setIsReturnConfirmOpen] = useState(false);
+  const [returnFormData, setReturnFormData] = useState<ReturnFormData>({
+    returnDate: new Date(),
+    notes: "",
+    returnItems: [],
+  });
+  const [isProcessingReturn, setIsProcessingReturn] = useState(false);
   const [confirmationModal, setConfirmationModal] = useState<{
     isOpen: boolean;
     status: string;
@@ -52,8 +101,25 @@ export default function EditDeliveryPage() {
     message: "",
   });
   const [delivery, setDelivery] = useState<any | null>(null);
+  const [creditNotes, setCreditNotes] = useState<any[]>([]);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [returnReason, setReturnReason] = useState("");
+
+  // Payment form state
+  const [showPaymentForm, setShowPaymentForm] = useState(false);
+  const [paymentFormData, setPaymentFormData] = useState<PaymentFormData>({
+    amount: 0,
+    method: "",
+    notes: "",
+    rekeningPenerima: "",
+    namaPenerima: "",
+    rekeningPengirim: "",
+    namaPengirim: "",
+    nomorCek: "",
+    namaBankPenerbit: "",
+    tanggalCek: "",
+    tanggalJatuhTempo: "",
+  });
 
   const [formData, setFormData] = useState<DeliveryFormData>({
     deliveryDate: "",
@@ -61,6 +127,38 @@ export default function EditDeliveryPage() {
   });
 
   const [formErrors, setFormErrors] = useState<DeliveryFormErrors>({});
+
+  // Helper function to check payment status
+  const getPaymentStatus = () => {
+    if (
+      !delivery?.invoice?.payments ||
+      delivery.invoice.payments.length === 0
+    ) {
+      return { status: "UNPAID", message: "Belum Ada Pembayaran" };
+    }
+
+    const totalPaid = delivery.invoice.payments
+      .filter((payment: any) => payment.status === "CONFIRMED")
+      .reduce((sum: number, payment: any) => sum + payment.amount, 0);
+
+    const totalAmount = delivery.invoice.totalAmount;
+
+    if (totalPaid >= totalAmount) {
+      return { status: "PAID", message: "Lunas" };
+    } else if (totalPaid > 0) {
+      return { status: "PARTIAL", message: "Sebagian Lunas" };
+    }
+
+    return { status: "UNPAID", message: "Belum Lunas" };
+  };
+
+  // Helper function to handle payment form changes
+  const handlePaymentInputChange = (
+    field: keyof PaymentFormData,
+    value: string | number
+  ) => {
+    setPaymentFormData(prev => ({ ...prev, [field]: value }));
+  };
 
   useEffect(() => {
     const fetchDelivery = async () => {
@@ -85,6 +183,14 @@ export default function EditDeliveryPage() {
             : "",
           notes: data.notes || "",
         });
+
+        // Fetch credit notes for this invoice
+        const creditNotesResult = await getCreditNotesByInvoice(
+          data.invoice.id
+        );
+        if (creditNotesResult.success) {
+          setCreditNotes(creditNotesResult.data || []);
+        }
       } catch (error) {
         console.error("Kesalahan mengambil pengiriman:", error);
         setErrorLoadingData("Gagal memuat data pengiriman.");
@@ -125,23 +231,93 @@ export default function EditDeliveryPage() {
       return;
     }
 
-    if (!delivery) return;
+    if (!delivery || !user) return;
 
     try {
       setIsSubmitting(true);
 
-      const submitData = {
+      // Update delivery data
+      const deliveryUpdateData = {
         deliveryDate: new Date(formData.deliveryDate),
         notes: formData.notes || undefined,
       };
 
-      const result = await updateDelivery(delivery.id, submitData);
-      if (result.success) {
-        toast.success("Pengiriman berhasil diperbarui");
-        router.push("/sales/pengiriman");
-      } else {
-        toast.error(result.error || "Gagal memperbarui pengiriman");
+      const deliveryResult = await updateDelivery(
+        delivery.id,
+        deliveryUpdateData
+      );
+      if (!deliveryResult.success) {
+        toast.error(deliveryResult.error || "Gagal memperbarui pengiriman");
+        return;
       }
+
+      // Create payment if form is filled
+      if (
+        showPaymentForm &&
+        paymentFormData.method &&
+        paymentFormData.amount > 0
+      ) {
+        // Validate payment form
+        if (!paymentFormData.method) {
+          toast.error("Metode pembayaran harus dipilih");
+          return;
+        }
+
+        if (paymentFormData.method === "Transfer Bank") {
+          if (
+            !paymentFormData.rekeningPenerima ||
+            !paymentFormData.namaPenerima ||
+            !paymentFormData.rekeningPengirim ||
+            !paymentFormData.namaPengirim
+          ) {
+            toast.error("Semua field Transfer Bank harus diisi");
+            return;
+          }
+        }
+
+        if (paymentFormData.method === "Cek") {
+          if (
+            !paymentFormData.nomorCek ||
+            !paymentFormData.namaBankPenerbit ||
+            !paymentFormData.tanggalCek ||
+            !paymentFormData.tanggalJatuhTempo
+          ) {
+            toast.error("Semua field Cek harus diisi");
+            return;
+          }
+        }
+
+        const paymentResult = await createPaymentFromDelivery({
+          amount: paymentFormData.amount,
+          method: paymentFormData.method,
+          notes: paymentFormData.notes,
+          invoiceId: delivery.invoice.id,
+          userId: user.id,
+          // Transfer Bank fields
+          rekeningPenerima: paymentFormData.rekeningPenerima,
+          namaPenerima: paymentFormData.namaPenerima,
+          rekeningPengirim: paymentFormData.rekeningPengirim,
+          namaPengirim: paymentFormData.namaPengirim,
+          // Cek fields
+          nomorCek: paymentFormData.nomorCek,
+          namaBankPenerbit: paymentFormData.namaBankPenerbit,
+          tanggalCek: paymentFormData.tanggalCek,
+          tanggalJatuhTempo: paymentFormData.tanggalJatuhTempo,
+        });
+
+        if (!paymentResult.success) {
+          toast.error(paymentResult.error || "Gagal membuat pembayaran");
+          return;
+        }
+
+        toast.success(
+          "Pengiriman diperbarui dan pembayaran berhasil dibuat dengan status menunggu konfirmasi"
+        );
+      } else {
+        toast.success("Pengiriman berhasil diperbarui");
+      }
+
+      router.push("/sales/pengiriman");
     } catch (error) {
       console.error("Error updating delivery:", error);
       toast.error("Terjadi kesalahan saat memperbarui pengiriman");
@@ -216,7 +392,7 @@ Alasan: ${returnReason}`,
         status,
         "",
         status === "RETURNED" || status === "CANCELLED" ? returnReason : "",
-        user?.id // Pass user ID for stock movement tracking
+        user?.id
       );
 
       if (result.success) {
@@ -232,23 +408,73 @@ Alasan: ${returnReason}`,
         toast.success(successMessage);
 
         // Show additional message for stock restoration
-        if (
-          (status === "RETURNED" || status === "CANCELLED") &&
-          result.stockMovements &&
-          result.stockMovements.length > 0
-        ) {
-          toast.success(
-            `Stock berhasil dikembalikan untuk ${result.stockMovements.length} produk`
-          );
+        // if (
+        //   (status === "RETURNED" || status === "CANCELLED") &&
+        //   result.stockMovements &&
+        //   result.stockMovements.length > 0
+        // ) {
+        //   toast.success(
+        //     `Stock berhasil dikembalikan untuk ${result.stockMovements.length} produk`
+        //   );
+        // }
+
+        // Refresh delivery data to get updated deliveryItems (especially for DELIVERED status)
+        if (status === "DELIVERED") {
+          toast.loading("Memperbarui data pengiriman...", {
+            id: "refresh-delivery",
+          });
         }
 
-        // Update local state
-        setDelivery((prev: any) => ({
-          ...prev,
-          status: status,
-          returnReason:
-            status === "RETURNED" || status === "CANCELLED" ? returnReason : "",
-        }));
+        const id = Array.isArray(params.id) ? params.id[0] : params.id;
+        if (id) {
+          try {
+            const updatedData = await getDeliveryById(id);
+            if (updatedData) {
+              setDelivery(updatedData);
+
+              // Also refresh credit notes if status change affects them
+              const creditNotesResult = await getCreditNotesByInvoice(
+                updatedData.invoice.id
+              );
+              if (creditNotesResult.success) {
+                setCreditNotes(creditNotesResult.data || []);
+              }
+
+              // if (status === "DELIVERED") {
+              //   toast.success("Data pengiriman berhasil diperbarui", {
+              //     id: "refresh-delivery",
+              //   });
+              // }
+            }
+          } catch (error) {
+            console.error("Error refreshing delivery data:", error);
+            if (status === "DELIVERED") {
+              toast.error("Gagal memperbarui data pengiriman", {
+                id: "refresh-delivery",
+              });
+            }
+
+            // Fallback: Update local state only if we can't fetch fresh data
+            setDelivery((prev: any) => ({
+              ...prev,
+              status: status,
+              returnReason:
+                status === "RETURNED" || status === "CANCELLED"
+                  ? returnReason
+                  : "",
+            }));
+          }
+        } else {
+          // Fallback: Update local state only if we can't fetch fresh data
+          setDelivery((prev: any) => ({
+            ...prev,
+            status: status,
+            returnReason:
+              status === "RETURNED" || status === "CANCELLED"
+                ? returnReason
+                : "",
+          }));
+        }
 
         // Clear return reason after successful update
         if (status === "RETURNED" || status === "CANCELLED") {
@@ -262,6 +488,170 @@ Alasan: ${returnReason}`,
       console.error("Error updating delivery status:", error);
     } finally {
       setIsUpdatingStatus(false);
+    }
+  };
+
+  // Return handling functions
+  const handleReturnQuantityChange = (
+    invoiceItemId: string,
+    quantity: number,
+    item: any
+  ) => {
+    setReturnFormData(prev => {
+      const existingItemIndex = prev.returnItems.findIndex(
+        ri => ri.invoiceItemId === invoiceItemId
+      );
+
+      if (quantity === 0) {
+        // Remove item if quantity is 0
+        return {
+          ...prev,
+          returnItems: prev.returnItems.filter(
+            ri => ri.invoiceItemId !== invoiceItemId
+          ),
+        };
+      }
+
+      const returnItem: ReturnItem = {
+        invoiceItemId: invoiceItemId,
+        productId: item.products.id,
+        productName: item.products.name,
+        unit: item.products.unit,
+        invoiceQuantity: item.quantity,
+        returnQuantity: quantity,
+        unitPrice: item.price,
+        discount: item.discount,
+        discountType: item.discountType,
+      };
+
+      if (existingItemIndex >= 0) {
+        // Update existing item
+        const newReturnItems = [...prev.returnItems];
+        newReturnItems[existingItemIndex] = returnItem;
+        return {
+          ...prev,
+          returnItems: newReturnItems,
+        };
+      } else {
+        // Add new item
+        return {
+          ...prev,
+          returnItems: [...prev.returnItems, returnItem],
+        };
+      }
+    });
+  };
+
+  const handleProcessReturn = async () => {
+    if (returnFormData.returnItems.length === 0) {
+      toast.error("Pilih minimal satu item untuk dikembalikan");
+      return;
+    }
+
+    // Validate quantities
+    const invalidItems = returnFormData.returnItems.filter(
+      item =>
+        item.returnQuantity <= 0 || item.returnQuantity > item.invoiceQuantity
+    );
+
+    if (invalidItems.length > 0) {
+      toast.error(
+        "Pastikan quantity pengembalian valid (lebih dari 0 dan tidak melebihi quantity invoice)"
+      );
+      return;
+    }
+
+    if (!delivery.invoice.customer?.id) {
+      toast.error("Data customer tidak ditemukan");
+      return;
+    }
+
+    if (!user?.id) {
+      toast.error("Session user tidak ditemukan");
+      return;
+    }
+
+    setIsProcessingReturn(true);
+    try {
+      // Prepare data for credit note creation
+      const creditNoteData = {
+        deliveryId: delivery.id,
+        invoiceId: delivery.invoice.id,
+        customerId: delivery.invoice.customer.id,
+        returnDate: returnFormData.returnDate,
+        notes: returnFormData.notes,
+        userId: user.id, // Pass actual user ID from session
+        returnItems: returnFormData.returnItems.map(item => ({
+          invoiceItemId: item.invoiceItemId,
+          productId: item.productId,
+          quantity: item.returnQuantity,
+          unitPrice: item.unitPrice,
+          discount: item.discount,
+          discountType: item.discountType,
+          taxRate: 0, // You can calculate tax rate if needed
+        })),
+      };
+
+      const result = await createCreditNote(creditNoteData);
+
+      if (result.success) {
+        toast.success(result.message || "Pengembalian berhasil diproses");
+
+        // Show additional message for stock restoration
+        // if (result.stockMovements && result.stockMovements.length > 0) {
+        //   toast.success(
+        //     `Stock berhasil dikembalikan untuk ${result.stockMovements.length} produk`
+        //   );
+        // }
+
+        // Show invoice update information
+        // if (result.invoiceUpdate) {
+        //   const { originalTotal, newTotal, creditNoteTotal } =
+        //     result.invoiceUpdate;
+        //   toast.info(
+        //     `Total invoice dikurangi: ${formatRupiah(
+        //       creditNoteTotal
+        //     )} (dari ${formatRupiah(originalTotal)} menjadi ${formatRupiah(
+        //       newTotal
+        //     )})`
+        //   );
+        // }
+
+        // Refresh delivery data to show updated information
+        const id = Array.isArray(params.id) ? params.id[0] : params.id;
+        if (id) {
+          const updatedData = await getDeliveryById(id);
+          if (updatedData) {
+            setDelivery(updatedData);
+
+            // Also refresh credit notes
+            const creditNotesResult = await getCreditNotesByInvoice(
+              updatedData.invoice.id
+            );
+            if (creditNotesResult.success) {
+              setCreditNotes(creditNotesResult.data || []);
+            }
+          }
+        }
+
+        // Close both modals
+        setIsReturnConfirmOpen(false);
+        setIsReturnModalOpen(false);
+
+        // Reset form
+        setReturnFormData({
+          returnDate: new Date(),
+          notes: "",
+          returnItems: [],
+        });
+      } else {
+        toast.error(result.error || "Gagal memproses pengembalian");
+      }
+    } catch (error) {
+      console.error("Error processing return:", error);
+      toast.error("Gagal memproses pengembalian");
+    } finally {
+      setIsProcessingReturn(false);
     }
   };
 
@@ -331,32 +721,34 @@ Alasan: ${returnReason}`,
         hideDeleteButton={false}
         handleDelete={() => setIsDeleteModalOpen(true)}
       >
-        <FormField label="Kode Pengiriman">
-          <Input
-            name="code"
-            type="text"
-            value={delivery.code}
-            readOnly
-            className="mt-1 block w-full bg-gray-100 cursor-default dark:bg-gray-800"
-          />
-        </FormField>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <FormField label="Kode Pengiriman">
+            <Input
+              name="code"
+              type="text"
+              value={delivery.code}
+              readOnly
+              className="mt-1 block w-full bg-gray-100 cursor-default dark:bg-gray-800"
+            />
+          </FormField>
 
-        <FormField
-          label="Tanggal Pengiriman"
-          errorMessage={formErrors.deliveryDate}
-          required
-        >
-          <InputDate
-            value={new Date(formData.deliveryDate)}
-            onChange={value =>
-              value &&
-              handleInputChange(
-                "deliveryDate",
-                value.toISOString().split("T")[0]
-              )
-            }
-          />
-        </FormField>
+          <FormField
+            label="Tanggal Pengiriman"
+            errorMessage={formErrors.deliveryDate}
+            required
+          >
+            <InputDate
+              value={new Date(formData.deliveryDate)}
+              onChange={value =>
+                value &&
+                handleInputChange(
+                  "deliveryDate",
+                  value.toISOString().split("T")[0]
+                )
+              }
+            />
+          </FormField>
+        </div>
 
         {/* Invoice Information */}
         <div className="mt-6 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg dark:text-gray-300">
@@ -378,11 +770,11 @@ Alasan: ${returnReason}`,
             <div>
               <p>
                 <strong>Customer:</strong>{" "}
-                {delivery.invoice.customer?.name || "Tidak tersedia"}
+                {delivery.invoice.customer?.name || "N/A"}
               </p>
               <p>
                 <strong>Alamat:</strong>{" "}
-                {delivery.invoice.customer?.address || "Tidak tersedia"}
+                {delivery.invoice.customer?.address || "N/A"}
               </p>
             </div>
           </div>
@@ -516,6 +908,8 @@ Alasan: ${returnReason}`,
                         )}
                       </span>
                     </div>
+                  </div>
+                  <div className="space-y-3">
                     <div className="flex justify-between items-center py-2">
                       <span className="text-gray-700 dark:text-gray-300 font-medium">
                         Biaya Pengiriman:
@@ -524,24 +918,67 @@ Alasan: ${returnReason}`,
                         {formatRupiah(delivery.invoice.shippingCost || 0)}
                       </span>
                     </div>
-                  </div>
-                  <div className="space-y-3">
-                    <div className="flex justify-between items-center py-2 border-b border-blue-200/50 dark:border-blue-700/50">
-                      <span className="text-gray-700 dark:text-gray-300 font-medium">
-                        Pajak ({delivery.invoice.taxPercentage}%):
-                      </span>
-                      <span className="font-semibold text-gray-900 dark:text-gray-100">
-                        {formatRupiah(delivery.invoice.tax)}
-                      </span>
-                    </div>
+                    {creditNotes.length > 0 && (
+                      <div className="flex justify-between items-center py-2 border-t border-blue-200/50 dark:border-blue-700/50 pt-2">
+                        <span className="text-gray-700 dark:text-gray-300 font-medium">
+                          Total Credit Notes:
+                        </span>
+                        <span className="font-semibold text-red-600 dark:text-red-400">
+                          -
+                          {formatRupiah(
+                            creditNotes.reduce((sum, cn) => sum + cn.total, 0)
+                          )}
+                        </span>
+                      </div>
+                    )}
                     <div className="flex justify-between items-center py-3 px-4 bg-white dark:bg-gray-800 rounded-lg border-2 border-blue-300 dark:border-blue-600">
                       <span className="font-bold text-lg text-blue-800 dark:text-blue-200">
-                        Total Amount:
+                        Total Amount{" "}
+                        {creditNotes.length > 0 ? "(Setelah Return)" : ""}:
                       </span>
-                      <span className="font-bold text-xl text-blue-600 dark:text-blue-400">
-                        {formatRupiah(delivery.invoice.totalAmount)}
-                      </span>
+                      <div className="text-right">
+                        <span className="font-bold text-xl text-blue-600 dark:text-blue-400">
+                          {formatRupiah(delivery.invoice.totalAmount)}
+                        </span>
+                        {creditNotes.length > 0 && (
+                          <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                            Original:{" "}
+                            {formatRupiah(
+                              delivery.invoice.totalAmount +
+                                creditNotes.reduce(
+                                  (sum, cn) => sum + cn.total,
+                                  0
+                                )
+                            )}
+                          </div>
+                        )}
+                      </div>
                     </div>
+                    {creditNotes.length > 0 && (
+                      <div className="mt-3 p-3 bg-orange-50 dark:bg-orange-900/20 rounded-lg border border-orange-200 dark:border-orange-700">
+                        <p className="text-sm text-orange-800 dark:text-orange-200 font-medium mb-2">
+                          📝 Credit Notes ({creditNotes.length}):
+                        </p>
+                        <div className="space-y-1">
+                          {creditNotes.map((cn: any) => (
+                            <div
+                              key={cn.id}
+                              className="flex justify-between items-center text-xs"
+                            >
+                              <span className="text-orange-700 dark:text-orange-300">
+                                {cn.creditNoteNo} -{" "}
+                                {new Date(cn.creditNoteDate).toLocaleDateString(
+                                  "id-ID"
+                                )}
+                              </span>
+                              <span className="font-medium text-orange-800 dark:text-orange-200">
+                                -{formatRupiah(cn.total)}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -571,6 +1008,458 @@ Alasan: ${returnReason}`,
               </div>
             </div>
           )}
+        </div>
+
+        {/* Payment Status and Form */}
+        <div className="mt-6">
+          <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-lg border border-blue-200 dark:border-blue-800">
+            <h3 className="font-semibold text-lg mb-3 text-blue-800 dark:text-blue-200 flex items-center">
+              <svg
+                className="w-5 h-5 mr-2"
+                fill="currentColor"
+                viewBox="0 0 20 20"
+              >
+                <path d="M4 4a2 2 0 00-2 2v4a2 2 0 002 2V6h10a2 2 0 00-2-2H4zm2 6a2 2 0 012-2h8a2 2 0 012 2v4a2 2 0 01-2 2H8a2 2 0 01-2-2v-4zm6 4a2 2 0 100-4 2 2 0 000 4z" />
+              </svg>
+              Status Pembayaran
+            </h3>
+
+            {/* Payment Existence Information */}
+            <div className="mb-4 p-3 rounded-lg border">
+              {delivery.invoice.payments &&
+              delivery.invoice.payments.length > 0 ? (
+                <div className="bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-700">
+                  <div className="flex items-center">
+                    <svg
+                      className="w-5 h-5 text-green-600 dark:text-green-400 mr-2"
+                      fill="currentColor"
+                      viewBox="0 0 20 20"
+                    >
+                      <path
+                        fillRule="evenodd"
+                        d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                        clipRule="evenodd"
+                      />
+                    </svg>
+                    <div className="flex-1">
+                      <p className="text-sm font-medium text-green-800 dark:text-green-200">
+                        ✓ Invoice ini sudah memiliki pembayaran
+                      </p>
+                      <p className="text-xs text-green-600 dark:text-green-300 mt-1">
+                        Terdapat {delivery.invoice.payments.length} pembayaran
+                        yang telah dilakukan untuk invoice ini
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-700">
+                  <div className="flex items-center">
+                    <svg
+                      className="w-5 h-5 text-red-600 dark:text-red-400 mr-2"
+                      fill="currentColor"
+                      viewBox="0 0 20 20"
+                    >
+                      <path
+                        fillRule="evenodd"
+                        d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z"
+                        clipRule="evenodd"
+                      />
+                    </svg>
+                    <div className="flex-1">
+                      <p className="text-sm font-medium text-red-800 dark:text-red-200">
+                        ✗ Invoice ini belum memiliki pembayaran
+                      </p>
+                      <p className="text-xs text-red-600 dark:text-red-300 mt-1">
+                        Belum ada pembayaran yang dilakukan untuk invoice ini.
+                        Silakan tambahkan pembayaran di bawah ini.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+              <div>
+                <p className="text-sm text-gray-600 dark:text-gray-400">
+                  <strong>Status:</strong>{" "}
+                  <span
+                    className={`px-2 py-1 rounded text-xs font-medium ${
+                      getPaymentStatus().status === "PAID"
+                        ? "bg-green-100 text-green-800 dark:bg-green-900/20 dark:text-green-300"
+                        : getPaymentStatus().status === "PARTIAL"
+                        ? "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300"
+                        : "bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-300"
+                    }`}
+                  >
+                    {getPaymentStatus().message}
+                  </span>
+                </p>
+                <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                  <strong>Total Invoice:</strong>{" "}
+                  {formatRupiah(delivery.invoice.totalAmount)}
+                </p>
+              </div>
+              <div>
+                {delivery.invoice.payments &&
+                  delivery.invoice.payments.length > 0 && (
+                    <div>
+                      <p className="text-sm text-gray-600 dark:text-gray-400">
+                        <strong>Total Terbayar:</strong>{" "}
+                        {formatRupiah(
+                          delivery.invoice.payments
+                            .filter(
+                              (payment: any) => payment.status === "CONFIRMED"
+                            )
+                            .reduce(
+                              (sum: number, payment: any) =>
+                                sum + payment.amount,
+                              0
+                            )
+                        )}
+                      </p>
+                      <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                        <strong>Jumlah Pembayaran:</strong>{" "}
+                        {delivery.invoice.payments.length}
+                      </p>
+                    </div>
+                  )}
+              </div>
+            </div>
+
+            {/* Payment History */}
+            {delivery.invoice.payments &&
+              delivery.invoice.payments.length > 0 && (
+                <div className="mt-4">
+                  <h4 className="font-medium text-sm mb-2 text-gray-700 dark:text-gray-300">
+                    Riwayat Pembayaran:
+                  </h4>
+                  <div className="space-y-2 max-h-40 overflow-y-auto">
+                    {delivery.invoice.payments.map(
+                      (payment: any, index: number) => (
+                        <div
+                          key={index}
+                          className="bg-white dark:bg-gray-800 p-3 rounded border text-sm"
+                        >
+                          <div className="flex justify-between items-start">
+                            <div>
+                              <p>
+                                <strong>{payment.paymentCode}</strong>
+                              </p>
+                              <p className="text-xs text-gray-500">
+                                {new Date(
+                                  payment.paymentDate
+                                ).toLocaleDateString("id-ID")}{" "}
+                                • {payment.method}
+                              </p>
+                            </div>
+                            <div className="text-right">
+                              <p className="font-medium">
+                                {formatRupiah(payment.amount)}
+                              </p>
+                              <span
+                                className={`px-2 py-1 rounded text-xs ${
+                                  payment.status === "CONFIRMED"
+                                    ? "bg-green-100 text-green-800 dark:bg-green-900/20 dark:text-green-300"
+                                    : payment.status === "PENDING"
+                                    ? "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300"
+                                    : "bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-300"
+                                }`}
+                              >
+                                {payment.status === "CONFIRMED"
+                                  ? "Dikonfirmasi"
+                                  : payment.status === "PENDING"
+                                  ? "Menunggu"
+                                  : "Ditolak"}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      )
+                    )}
+                  </div>
+                </div>
+              )}
+
+            {/* Add Payment Button */}
+            {getPaymentStatus().status !== "PAID" && (
+              <div className="mt-4">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex-1">
+                    {delivery.invoice.payments &&
+                    delivery.invoice.payments.length > 0 ? (
+                      <p className="text-sm text-gray-600 dark:text-gray-400">
+                        💡 <strong>Info:</strong> Invoice sudah memiliki
+                        pembayaran, tetapi belum lunas. Anda dapat menambahkan
+                        pembayaran tambahan.
+                      </p>
+                    ) : (
+                      <p className="text-sm text-gray-600 dark:text-gray-400">
+                        💡 <strong>Info:</strong> Invoice belum memiliki
+                        pembayaran. Silakan tambahkan pembayaran untuk invoice
+                        ini.
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="text-blue-600 border-blue-300 hover:bg-blue-50 dark:text-blue-400 dark:border-blue-600 dark:hover:bg-blue-900/20"
+                  onClick={() => {
+                    setShowPaymentForm(!showPaymentForm);
+                    if (!showPaymentForm) {
+                      // Initialize payment amount with remaining balance
+                      const totalPaid =
+                        delivery.invoice.payments
+                          ?.filter(
+                            (payment: any) => payment.status === "CONFIRMED"
+                          )
+                          .reduce(
+                            (sum: number, payment: any) => sum + payment.amount,
+                            0
+                          ) || 0;
+                      const remainingAmount =
+                        delivery.invoice.totalAmount - totalPaid;
+                      setPaymentFormData(prev => ({
+                        ...prev,
+                        amount: remainingAmount,
+                      }));
+                    }
+                  }}
+                >
+                  {showPaymentForm
+                    ? "Tutup Form Pembayaran"
+                    : delivery.invoice.payments &&
+                      delivery.invoice.payments.length > 0
+                    ? "Tambah Pembayaran Lagi"
+                    : "Tambah Pembayaran Pertama"}
+                </Button>
+              </div>
+            )}
+
+            {/* Payment Complete Info */}
+            {getPaymentStatus().status === "PAID" && (
+              <div className="mt-4">
+                <div className="bg-green-50 dark:bg-green-900/20 p-3 rounded-lg border border-green-200 dark:border-green-700">
+                  <div className="flex items-center">
+                    <svg
+                      className="w-5 h-5 text-green-600 dark:text-green-400 mr-2"
+                      fill="currentColor"
+                      viewBox="0 0 20 20"
+                    >
+                      <path
+                        fillRule="evenodd"
+                        d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                        clipRule="evenodd"
+                      />
+                    </svg>
+                    <div className="flex-1">
+                      <p className="text-sm font-medium text-green-800 dark:text-green-200">
+                        ✓ Invoice ini sudah lunas
+                      </p>
+                      <p className="text-xs text-green-600 dark:text-green-300 mt-1">
+                        Total pembayaran sudah mencukupi atau melebihi total
+                        invoice. Tidak perlu menambahkan pembayaran lagi.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Payment Form */}
+            {showPaymentForm && (
+              <div className="mt-4 bg-white dark:bg-gray-800 p-4 rounded-lg border border-gray-200 dark:border-gray-700">
+                <h4 className="font-medium text-sm mb-4 text-gray-700 dark:text-gray-300">
+                  Form Pembayaran Baru:
+                </h4>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <FormField label="Jumlah Pembayaran" required>
+                    <Input
+                      name="amount"
+                      type="text"
+                      value={formatInputRupiah(paymentFormData.amount)}
+                      onChange={e =>
+                        handlePaymentInputChange(
+                          "amount",
+                          parseInputRupiah(e.target.value)
+                        )
+                      }
+                      placeholder="0"
+                    />
+                  </FormField>
+
+                  <FormField label="Metode Pembayaran" required>
+                    <select
+                      className="dark:bg-gray-900 dark:text-gray-300"
+                      name="method"
+                      value={paymentFormData.method}
+                      onChange={e =>
+                        handlePaymentInputChange("method", e.target.value)
+                      }
+                    >
+                      <option value="">Pilih Metode Pembayaran</option>
+                      <option value="Cash">Tunai</option>
+                      <option value="Transfer Bank">Transfer Bank</option>
+                      <option value="Cek">Cek</option>
+                    </select>
+                  </FormField>
+                </div>
+
+                {/* Transfer Bank Fields */}
+                {paymentFormData.method === "Transfer Bank" && (
+                  <div className="mt-4 p-4 bg-blue-50 dark:bg-blue-900/10 rounded-lg border border-blue-200 dark:border-blue-700">
+                    <h5 className="font-medium text-sm mb-3 text-blue-800 dark:text-blue-200">
+                      Informasi Transfer Bank:
+                    </h5>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <FormField label="Rekening Penerima" required>
+                        <Input
+                          name="rekeningPenerima"
+                          type="text"
+                          value={paymentFormData.rekeningPenerima}
+                          onChange={e =>
+                            handlePaymentInputChange(
+                              "rekeningPenerima",
+                              e.target.value
+                            )
+                          }
+                          placeholder="Nomor rekening penerima"
+                        />
+                      </FormField>
+                      <FormField label="Nama Penerima" required>
+                        <Input
+                          name="namaPenerima"
+                          type="text"
+                          value={paymentFormData.namaPenerima}
+                          onChange={e =>
+                            handlePaymentInputChange(
+                              "namaPenerima",
+                              e.target.value
+                            )
+                          }
+                          placeholder="Nama penerima"
+                        />
+                      </FormField>
+                      <FormField label="Rekening Pengirim" required>
+                        <Input
+                          name="rekeningPengirim"
+                          type="text"
+                          value={paymentFormData.rekeningPengirim}
+                          onChange={e =>
+                            handlePaymentInputChange(
+                              "rekeningPengirim",
+                              e.target.value
+                            )
+                          }
+                          placeholder="Nomor rekening pengirim"
+                        />
+                      </FormField>
+                      <FormField label="Nama Pengirim" required>
+                        <Input
+                          name="namaPengirim"
+                          type="text"
+                          value={paymentFormData.namaPengirim}
+                          onChange={e =>
+                            handlePaymentInputChange(
+                              "namaPengirim",
+                              e.target.value
+                            )
+                          }
+                          placeholder="Nama pengirim"
+                        />
+                      </FormField>
+                    </div>
+                  </div>
+                )}
+
+                {/* Cek Fields */}
+                {paymentFormData.method === "Cek" && (
+                  <div className="mt-4 p-4 bg-green-50 dark:bg-green-900/10 rounded-lg border border-green-200 dark:border-green-700">
+                    <h5 className="font-medium text-sm mb-3 text-green-800 dark:text-green-200">
+                      Informasi Cek:
+                    </h5>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <FormField label="Nomor Cek" required>
+                        <Input
+                          name="nomorCek"
+                          type="text"
+                          value={paymentFormData.nomorCek}
+                          onChange={e =>
+                            handlePaymentInputChange("nomorCek", e.target.value)
+                          }
+                          placeholder="Nomor cek"
+                        />
+                      </FormField>
+                      <FormField label="Nama Bank Penerbit" required>
+                        <Input
+                          name="namaBankPenerbit"
+                          type="text"
+                          value={paymentFormData.namaBankPenerbit}
+                          onChange={e =>
+                            handlePaymentInputChange(
+                              "namaBankPenerbit",
+                              e.target.value
+                            )
+                          }
+                          placeholder="Nama bank penerbit"
+                        />
+                      </FormField>
+                      <FormField label="Tanggal Cek" required>
+                        <Input
+                          name="tanggalCek"
+                          type="date"
+                          value={paymentFormData.tanggalCek}
+                          onChange={e =>
+                            handlePaymentInputChange(
+                              "tanggalCek",
+                              e.target.value
+                            )
+                          }
+                        />
+                      </FormField>
+                      <FormField label="Tanggal Jatuh Tempo" required>
+                        <Input
+                          name="tanggalJatuhTempo"
+                          type="date"
+                          value={paymentFormData.tanggalJatuhTempo}
+                          onChange={e =>
+                            handlePaymentInputChange(
+                              "tanggalJatuhTempo",
+                              e.target.value
+                            )
+                          }
+                        />
+                      </FormField>
+                    </div>
+                  </div>
+                )}
+
+                <FormField label="Catatan Pembayaran">
+                  <InputTextArea
+                    name="paymentNotes"
+                    value={paymentFormData.notes}
+                    onChange={e =>
+                      handlePaymentInputChange("notes", e.target.value)
+                    }
+                    placeholder="Catatan pembayaran (opsional)"
+                    rows={2}
+                  />
+                </FormField>
+
+                <div className="mt-4 bg-yellow-50 dark:bg-yellow-900/20 p-3 rounded-lg border border-yellow-200 dark:border-yellow-800">
+                  <p className="text-sm text-yellow-800 dark:text-yellow-200">
+                    ℹ️ <strong>Informasi:</strong> Pembayaran yang dibuat dari
+                    modul pengiriman akan memiliki status "Menunggu Konfirmasi"
+                    dan perlu dikonfirmasi oleh admin.
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
 
         <Input
@@ -634,6 +1523,18 @@ Alasan: ${returnReason}`,
                       ✓ Berhasil Dikirim
                     </Button>
                   )}
+                  {delivery.status === "DELIVERED" && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="text-orange-600 border-orange-300 hover:bg-orange-50 dark:text-orange-400 dark:border-orange-600 dark:hover:bg-orange-900/20"
+                      onClick={() => setIsReturnModalOpen(true)}
+                      disabled={isUpdatingStatus}
+                    >
+                      📦 Pengembalian Barang
+                    </Button>
+                  )}
+
                   <Button
                     type="button"
                     variant="outline"
@@ -641,16 +1542,7 @@ Alasan: ${returnReason}`,
                     onClick={() => handleStatusUpdate("RETURNED")}
                     disabled={isUpdatingStatus || !returnReason.trim()}
                   >
-                    ↩ Dikembalikan
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="text-gray-600 border-gray-300 hover:bg-gray-50 dark:text-gray-400 dark:border-gray-600 dark:hover:bg-gray-900/20"
-                    onClick={() => handleStatusUpdate("RETURNED")}
-                    disabled={isUpdatingStatus || !returnReason.trim()}
-                  >
-                    ✗ Dibatalkan
+                    ❌ Dibatalkan
                   </Button>
                 </div>
 
@@ -669,12 +1561,14 @@ Alasan: ${returnReason}`,
                     </p>
                   )}
                   {delivery.status === "DELIVERED" && (
-                    <p className="text-amber-600 dark:text-amber-400">
-                      ⚠️ Status sudah "Berhasil Dikirim". Anda masih bisa
-                      mengubah ke "Dikembalikan" atau "Dibatalkan" jika
-                      diperlukan (misalnya: salah pencet, customer komplain,
-                      atau return).
-                    </p>
+                    <div>
+                      <p className="text-amber-600 dark:text-amber-400 mb-3">
+                        ⚠️ Status sudah "Berhasil Dikirim". Anda masih bisa
+                        mengubah ke "Dikembalikan" atau "Dibatalkan" jika
+                        diperlukan (misalnya: salah pencet, customer komplain,
+                        atau return).
+                      </p>
+                    </div>
                   )}
                 </div>
               </div>
@@ -777,6 +1671,414 @@ Alasan: ${returnReason}`,
               mempengaruhi stock inventory dan tercatat dalam stock movement
               history.
             </p>
+          </div>
+        </div>
+      </ConfirmationModal>
+
+      {/* Return Modal */}
+      {isReturnModalOpen && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+          <div className="bg-white dark:bg-gray-900 rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-hidden">
+            <div className="p-6 border-b border-gray-200 dark:border-gray-700">
+              <div className="flex items-center justify-between">
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+                  Pengembalian Barang - {delivery.code}
+                </h3>
+                <button
+                  onClick={() => setIsReturnModalOpen(false)}
+                  className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+                  disabled={isProcessingReturn}
+                >
+                  <svg
+                    className="w-6 h-6"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M6 18L18 6M6 6l12 12"
+                    />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div className="p-6 overflow-y-auto max-h-[70vh]">
+              {/* Return Information */}
+              <div className="mb-6 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg">
+                <h4 className="font-medium mb-3 text-gray-700 dark:text-gray-300">
+                  Informasi Pengembalian
+                </h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                  <div>
+                    <p>
+                      <strong>Invoice:</strong> {delivery.invoice.code}
+                    </p>
+                    <p>
+                      <strong>Customer:</strong>{" "}
+                      {delivery.invoice.customer?.name || "N/A"}
+                    </p>
+                  </div>
+                  <div>
+                    <p>
+                      <strong>Tanggal Pengembalian:</strong>{" "}
+                      {new Date().toLocaleDateString("id-ID")}
+                    </p>
+                    <p>
+                      <strong>Status Delivery:</strong> {delivery.status}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Return Items Table */}
+              <div className="mb-6">
+                <h4 className="font-semibold text-lg mb-3 text-gray-800 dark:text-gray-200">
+                  Pilih Item yang Akan Dikembalikan
+                </h4>
+
+                <div className="mb-4 p-3 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg border border-yellow-200 dark:border-yellow-800">
+                  <p className="text-sm text-yellow-800 dark:text-yellow-200">
+                    💡 <strong>Petunjuk:</strong> Masukkan quantity yang ingin
+                    dikembalikan untuk setiap produk. Quantity tidak boleh
+                    melebihi quantity yang dikirim.
+                  </p>
+                </div>
+
+                {/* Action Buttons */}
+                <div className="mb-4 flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      // Select all items with full quantity
+                      const allItems = delivery.invoice.invoiceItems.map(
+                        (item: any) => {
+                          // Find corresponding delivery item
+                          const deliveryItem = delivery.deliveryItems?.find(
+                            (di: any) => di.invoiceItemId === item.id
+                          );
+
+                          // Use quantityDelivered from delivery items if available, otherwise fallback to invoice quantity
+                          const availableQuantity =
+                            deliveryItem?.quantityDelivered || item.quantity;
+
+                          return {
+                            invoiceItemId: item.id,
+                            productId: item.products.id,
+                            productName: item.products.name,
+                            unit: item.products.unit,
+                            invoiceQuantity: item.quantity,
+                            returnQuantity: availableQuantity,
+                            unitPrice: item.price,
+                            discount: item.discount,
+                            discountType: item.discountType,
+                          };
+                        }
+                      );
+                      setReturnFormData(prev => ({
+                        ...prev,
+                        returnItems: allItems,
+                      }));
+                    }}
+                    className="px-3 py-1 text-sm bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition-colors"
+                    disabled={isProcessingReturn}
+                  >
+                    Pilih Semua
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setReturnFormData(prev => ({ ...prev, returnItems: [] }))
+                    }
+                    className="px-3 py-1 text-sm bg-gray-500 hover:bg-gray-600 text-white rounded-lg transition-colors"
+                    disabled={isProcessingReturn}
+                  >
+                    Reset
+                  </button>
+                </div>
+
+                {delivery.invoice.invoiceItems &&
+                delivery.invoice.invoiceItems.length > 0 ? (
+                  <div className="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
+                    <table className="w-full min-w-[700px] table-auto bg-white dark:bg-gray-900">
+                      <thead>
+                        <tr className="bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
+                          <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700 dark:text-gray-300">
+                            Produk
+                          </th>
+                          <th className="px-4 py-3 text-center text-sm font-semibold text-gray-700 dark:text-gray-300 w-24">
+                            Qty Dikirim
+                          </th>
+                          <th className="px-4 py-3 text-center text-sm font-semibold text-gray-700 dark:text-gray-300 w-32">
+                            Qty Dikembalikan
+                          </th>
+                          <th className="px-4 py-3 text-right text-sm font-semibold text-gray-700 dark:text-gray-300 w-28">
+                            Harga Satuan
+                          </th>
+                          <th className="px-4 py-3 text-right text-sm font-semibold text-gray-700 dark:text-gray-300 w-32">
+                            Total Pengembalian
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
+                        {delivery.invoice.invoiceItems.map(
+                          (item: any, index: number) => {
+                            // Find corresponding delivery item
+                            const deliveryItem = delivery.deliveryItems?.find(
+                              (di: any) => di.invoiceItemId === item.id
+                            );
+
+                            // Use quantityDelivered from delivery items if available, otherwise fallback to invoice quantity
+                            const deliveredQuantity =
+                              deliveryItem.quantityDelivered;
+
+                            const returnItem = returnFormData.returnItems.find(
+                              ri => ri.invoiceItemId === item.id
+                            );
+                            const returnQty = returnItem?.returnQuantity || 0;
+                            const totalReturn = returnQty * item.price;
+
+                            return (
+                              <tr
+                                key={index}
+                                className="hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+                              >
+                                <td className="px-4 py-3">
+                                  <div className="flex flex-col">
+                                    <span className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                                      {item.products.name}
+                                    </span>
+                                    <span className="text-xs text-gray-500 dark:text-gray-400">
+                                      Kode: {item.products.code || "-"}
+                                    </span>
+                                  </div>
+                                </td>
+                                <td className="px-4 py-3 text-center">
+                                  <div className="text-sm text-gray-700 dark:text-gray-300">
+                                    <span className="font-medium">
+                                      {deliveredQuantity}
+                                    </span>
+                                    <span className="text-xs ml-1 text-gray-500 dark:text-gray-400">
+                                      {item.products.unit}
+                                    </span>
+                                  </div>
+                                </td>
+                                <td className="px-4 py-3 text-center">
+                                  <input
+                                    type="text"
+                                    inputMode="numeric"
+                                    pattern="[0-9]*"
+                                    value={returnQty.toString()}
+                                    onChange={e => {
+                                      const inputValue = e.target.value;
+
+                                      // Only allow digits
+                                      if (!/^\d*$/.test(inputValue)) {
+                                        return; // Don't update if non-digits
+                                      }
+
+                                      // Handle empty input
+                                      if (inputValue === "") {
+                                        handleReturnQuantityChange(
+                                          item.id,
+                                          0,
+                                          item
+                                        );
+                                        return;
+                                      }
+
+                                      // Convert to integer and validate
+                                      const numValue = parseInt(inputValue, 10);
+                                      if (isNaN(numValue) || numValue < 0) {
+                                        handleReturnQuantityChange(
+                                          item.id,
+                                          0,
+                                          item
+                                        );
+                                      } else if (numValue > deliveredQuantity) {
+                                        handleReturnQuantityChange(
+                                          item.id,
+                                          deliveredQuantity,
+                                          item
+                                        );
+                                      } else {
+                                        handleReturnQuantityChange(
+                                          item.id,
+                                          numValue,
+                                          item
+                                        );
+                                      }
+                                    }}
+                                    onBlur={e => {
+                                      // Clean up the input on blur to ensure it shows clean number
+                                      const numValue = parseInt(
+                                        e.target.value,
+                                        10
+                                      );
+                                      if (!isNaN(numValue) && numValue >= 0) {
+                                        handleReturnQuantityChange(
+                                          item.id,
+                                          numValue,
+                                          item
+                                        );
+                                      }
+                                    }}
+                                    className="w-20 px-2 py-1 text-sm border border-gray-300 dark:border-gray-600 rounded text-center bg-white dark:bg-gray-800"
+                                    disabled={isProcessingReturn}
+                                    placeholder="0"
+                                  />
+                                </td>
+                                <td className="px-4 py-3 text-right">
+                                  <span className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                                    {formatRupiah(item.price)}
+                                  </span>
+                                </td>
+                                <td className="px-4 py-3 text-right">
+                                  <span className="text-sm font-semibold text-blue-600 dark:text-blue-400">
+                                    {formatRupiah(totalReturn)}
+                                  </span>
+                                </td>
+                              </tr>
+                            );
+                          }
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <div className="text-center py-4 text-gray-500">
+                    Tidak ada item untuk dikembalikan
+                  </div>
+                )}
+              </div>
+
+              {/* Return Summary */}
+              {returnFormData.returnItems.length > 0 && (
+                <div className="mb-6 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
+                  <h4 className="font-semibold text-blue-800 dark:text-blue-200 mb-3">
+                    Ringkasan Pengembalian
+                  </h4>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                    <div>
+                      <p>
+                        <strong>Total Item Dikembalikan:</strong>{" "}
+                        {returnFormData.returnItems.length} item
+                      </p>
+                    </div>
+                    <div>
+                      <p>
+                        <strong>Total Nilai Pengembalian:</strong>{" "}
+                        {formatRupiah(
+                          returnFormData.returnItems.reduce(
+                            (sum, item) =>
+                              sum + item.returnQuantity * item.unitPrice,
+                            0
+                          )
+                        )}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Return Notes */}
+              <div className="mb-6">
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  Catatan Pengembalian (Opsional)
+                </label>
+                <textarea
+                  value={returnFormData.notes}
+                  onChange={e =>
+                    setReturnFormData(prev => ({
+                      ...prev,
+                      notes: e.target.value,
+                    }))
+                  }
+                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-800 dark:text-gray-100"
+                  rows={3}
+                  placeholder="Masukkan alasan atau catatan pengembalian..."
+                  disabled={isProcessingReturn}
+                />
+              </div>
+            </div>
+
+            <div className="p-6 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800">
+              <div className="flex justify-end gap-3">
+                <button
+                  onClick={() => setIsReturnModalOpen(false)}
+                  className="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-600"
+                  disabled={isProcessingReturn}
+                >
+                  Batal
+                </button>
+                <button
+                  onClick={() => {
+                    if (returnFormData.returnItems.length === 0) {
+                      toast.error("Pilih minimal satu item untuk dikembalikan");
+                      return;
+                    }
+                    setIsReturnConfirmOpen(true);
+                  }}
+                  className="px-4 py-2 text-sm font-medium text-white bg-orange-600 border border-transparent rounded-lg hover:bg-orange-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                  disabled={
+                    isProcessingReturn ||
+                    returnFormData.returnItems.length === 0
+                  }
+                >
+                  {isProcessingReturn ? "Memproses..." : "Proses Pengembalian"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Return Confirmation Modal */}
+      <ConfirmationModal
+        isOpen={isReturnConfirmOpen}
+        onClose={() => setIsReturnConfirmOpen(false)}
+        onConfirm={handleProcessReturn}
+        isLoading={isProcessingReturn}
+        title="Konfirmasi Pengembalian Barang"
+      >
+        <div className="space-y-3">
+          <p>Apakah Anda yakin ingin memproses pengembalian barang ini?</p>
+
+          <div className="bg-blue-50 dark:bg-blue-900/20 p-3 rounded-lg border border-blue-200 dark:border-blue-800">
+            <h4 className="font-semibold text-blue-800 dark:text-blue-200 mb-2">
+              Ringkasan Pengembalian:
+            </h4>
+            <ul className="text-sm text-blue-700 dark:text-blue-300 space-y-1">
+              {returnFormData.returnItems.map((item, index) => (
+                <li key={index}>
+                  • {item.productName}: {item.returnQuantity} {item.unit}
+                </li>
+              ))}
+            </ul>
+            <p className="text-sm text-blue-700 dark:text-blue-300 mt-2">
+              <strong>Total Nilai:</strong>{" "}
+              {formatRupiah(
+                returnFormData.returnItems.reduce(
+                  (sum, item) => sum + item.returnQuantity * item.unitPrice,
+                  0
+                )
+              )}
+            </p>
+          </div>
+
+          <div className="bg-yellow-50 dark:bg-yellow-900/20 p-3 rounded-lg border border-yellow-200 dark:border-yellow-800">
+            <p className="text-sm text-yellow-800 dark:text-yellow-200">
+              ⚠️ <strong>Perhatian:</strong> Setelah diproses:
+            </p>
+            <ul className="text-xs text-yellow-700 dark:text-yellow-300 mt-1 ml-4 list-disc">
+              <li>Credit Note akan dibuat untuk pengembalian ini</li>
+              <li>Stock produk akan dikembalikan ke inventory</li>
+              <li>Stock movement akan tercatat dalam sistem</li>
+              <li>Tindakan ini tidak dapat dibatalkan</li>
+            </ul>
           </div>
         </div>
       </ConfirmationModal>

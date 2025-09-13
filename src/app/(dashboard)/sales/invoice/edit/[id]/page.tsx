@@ -23,7 +23,9 @@ import {
   deleteInvoice,
   markInvoiceAsSent,
 } from "@/lib/actions/invoices";
+import { getCreditNotesByInvoice } from "@/lib/actions/creditNotes";
 import { getCompanyProfiles } from "@/lib/actions/company-profiles";
+import { getActiveTax } from "@/lib/actions/taxes";
 import {
   approveRedelivery,
   revokeRedeliveryApproval,
@@ -63,6 +65,7 @@ interface InvoiceFormData {
   subtotal: number;
   tax: number;
   taxPercentage: number | undefined; // Allow undefined for initial state
+  taxAmount: number; // Nominal pajak yang akan disimpan
   discount: number;
   discountType: "AMOUNT" | "PERCENTAGE";
   discountDetail?: string;
@@ -99,6 +102,7 @@ interface Product {
   name: string;
   unit: string;
   price: number;
+  sellingPrice?: number | null;
   currentStock: number;
   bottlesPerCrate: number; // Add bottlesPerCrate field
 }
@@ -133,6 +137,9 @@ export default function EditInvoicePage() {
   const [invoiceData, setInvoiceData] = useState<any>(null);
   const [hasFailedDeliveries, setHasFailedDeliveries] = useState(false);
   const [isApprovingRedelivery, setIsApprovingRedelivery] = useState(false);
+  const [creditNotes, setCreditNotes] = useState<any[]>([]);
+  const [isLoadingCreditNotes, setIsLoadingCreditNotes] = useState(false);
+  const [showCreditNotesModal, setShowCreditNotesModal] = useState(false);
 
   // Function to translate payment status to Indonesian
   const getPaymentStatusIndonesian = (status: string) => {
@@ -174,7 +181,8 @@ export default function EditInvoicePage() {
     type: InvoiceType.PRODUCT, // Always PRODUCT type
     subtotal: 0,
     tax: 0,
-    taxPercentage: undefined, // Changed from 0 to undefined to show "Pilih pajak" by default
+    taxPercentage: undefined,
+    taxAmount: 0, // Nominal pajak yang akan disimpan
     discount: 0,
     discountType: "AMOUNT",
     shippingCost: 0,
@@ -259,16 +267,13 @@ export default function EditInvoicePage() {
       formData.discountType
     );
 
-    // Taxable amount adalah subtotal dikurangi order level discount saja
-    // (diskon item sudah dikurangi di subtotal)
-    const taxableAmount = subtotal - orderLevelDiscountAmount;
+    // Pajak hanya ditampilkan sebagai informasi, tidak dihitung dalam total
+    const tax = 0; // Hapus kalkulasi pajak
 
-    const tax = (taxableAmount * (formData.taxPercentage || 0)) / 100;
-
-    // Total amount: subtotal - order level discount + tax + shipping
+    // Total amount: subtotal - order level discount + shipping (tanpa pajak)
     // (diskon item sudah dikurangi di subtotal)
     const totalAmount = Math.round(
-      subtotal - orderLevelDiscountAmount + tax + formData.shippingCost
+      subtotal - orderLevelDiscountAmount + formData.shippingCost
     );
 
     setFormData(prev => ({
@@ -293,12 +298,14 @@ export default function EditInvoicePage() {
         setIsLoadingData(true);
         setErrorLoadingData(null);
 
-        const [invoice, customers, orders, products] = await Promise.all([
-          getInvoiceById(invoiceId),
-          getAvailableCustomers(),
-          getAvailablePurchaseOrdersForEdit(invoiceId),
-          getAvailableProducts(),
-        ]);
+        const [invoice, customers, orders, products, activeTax] =
+          await Promise.all([
+            getInvoiceById(invoiceId),
+            getAvailableCustomers(),
+            getAvailablePurchaseOrdersForEdit(invoiceId),
+            getAvailableProducts(),
+            getActiveTax(),
+          ]);
 
         if (!invoice) {
           setErrorLoadingData("Invoice tidak ditemukan");
@@ -331,7 +338,12 @@ export default function EditInvoicePage() {
           type: invoice.type || InvoiceType.PRODUCT,
           subtotal: invoice.subtotal,
           tax: invoice.tax,
-          taxPercentage: invoice.taxPercentage ?? 0,
+          taxPercentage:
+            invoice.taxPercentage ??
+            (activeTax ? parseFloat(activeTax.nominal) : 0),
+          taxAmount:
+            invoice.taxAmount ??
+            (activeTax ? parseFloat(activeTax.nominal) : 0), // Load dari database atau use active tax
           discount: invoice.discount,
           shippingCost: invoice.shippingCost || 0,
           totalAmount: invoice.totalAmount,
@@ -385,6 +397,37 @@ export default function EditInvoicePage() {
     }
   }, [invoiceId]); // Remove calculateItemDiscount dependency
 
+  // Fetch credit notes for this invoice (optional feature)
+  useEffect(() => {
+    const fetchCreditNotes = async () => {
+      if (!invoiceId) return;
+
+      try {
+        setIsLoadingCreditNotes(true);
+        const result = await getCreditNotesByInvoice(invoiceId);
+
+        if (result.success && result.data) {
+          setCreditNotes(result.data || []);
+        } else {
+          // Credit notes are optional, just log the error silently
+          console.log(
+            "Credit notes not available or error occurred:",
+            result.error
+          );
+          setCreditNotes([]); // Set empty array if credit notes are not available
+        }
+      } catch (error) {
+        // Credit notes are optional, don't show error to user
+        console.log("Credit notes feature not available:", error);
+        setCreditNotes([]); // Set empty array if credit notes feature is not available
+      } finally {
+        setIsLoadingCreditNotes(false);
+      }
+    };
+
+    fetchCreditNotes();
+  }, [invoiceId]);
+
   // Memoized calculations to prevent unnecessary recalculations
   const calculations = React.useMemo(() => {
     // Hitung total potongan item (untuk tampilan saja)
@@ -413,22 +456,13 @@ export default function EditInvoicePage() {
     // Total diskon keseluruhan (item + order level) - untuk tampilan saja
     const totalDiscount = totalItemDiscount + orderLevelDiscountAmount;
 
-    // Taxable amount adalah subtotal dikurangi order level discount saja
-    // (diskon item sudah dikurangi di subtotal)
-    const taxableAmount = subtotal - orderLevelDiscountAmount;
+    // Pajak hanya ditampilkan sebagai informasi, tidak dihitung dalam total
+    const totalTax = 0; // Hapus kalkulasi pajak
 
-    const totalTax = Math.max(
-      0,
-      (taxableAmount * (formData.taxPercentage || 0)) / 100
-    );
-
-    // Total pembayaran: subtotal - order level discount + tax + shipping
+    // Total pembayaran: subtotal - order level discount + shipping (tanpa pajak)
     // (diskon item sudah dikurangi di subtotal)
     const totalAmount =
-      subtotal -
-      orderLevelDiscountAmount +
-      totalTax +
-      (formData.shippingCost || 0);
+      subtotal - orderLevelDiscountAmount + (formData.shippingCost || 0);
 
     return {
       subtotal,
@@ -512,6 +546,7 @@ export default function EditInvoicePage() {
         subtotal: formData.subtotal,
         tax: formData.tax,
         taxPercentage: formData.taxPercentage ?? 0, // Use 0 if undefined
+        taxAmount: formData.taxAmount, // Nominal pajak yang akan disimpan
         discount: formData.discount,
         discountType: formData.discountType,
         shippingCost: formData.shippingCost,
@@ -695,8 +730,14 @@ export default function EditInvoicePage() {
 
         // Bank Info & Terms
         bankInfo: companyProfile?.bankAccountNumber
-          ? `${companyProfile.accountType} ${companyProfile.bankAccountNumber} a.n. ${companyProfile.name}`
+          ? `${companyProfile.accountType1 || "BCA"} ${
+              companyProfile.bankAccountNumber
+            } a.n. ${companyProfile.name}`
           : "BCA 1855999911 a.n. CV HM Jaya Berkah",
+        bankInfo2:
+          companyProfile?.bankAccountNumber2 && companyProfile.accountType2
+            ? `${companyProfile.accountType2} ${companyProfile.bankAccountNumber2} a.n. ${companyProfile.name}`
+            : undefined,
 
         // Representative
         representative: companyProfile?.owner || "LAILATUL QAMARIYAH",
@@ -1564,7 +1605,8 @@ export default function EditInvoicePage() {
                                     ...newItems[index],
                                     productId: selectedProductId,
                                     price: selectedProduct
-                                      ? selectedProduct.price
+                                      ? selectedProduct.sellingPrice ||
+                                        selectedProduct.price
                                       : newItems[index].price,
                                   };
 
@@ -1755,6 +1797,10 @@ export default function EditInvoicePage() {
                         colSpan={5}
                       >
                         Subtotal:
+                        <div className="text-xs font-normal text-gray-500 dark:text-gray-400 mt-1">
+                          (Pajak {formData.taxPercentage || 0}% sudah dihitung
+                          dalam subtotal)
+                        </div>
                       </td>
                       <td className="font-bold border border-gray-200 dark:border-gray-600 px-2 py-2 text-m text-right dark:text-gray-100">
                         {formatRupiah(formData.subtotal)}
@@ -1771,7 +1817,7 @@ export default function EditInvoicePage() {
         <div className="mt-6 border-t pt-4 border-gray-200 dark:border-gray-600">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-4">
-              <FormField label="Potongan Keseluruhan">
+              {/* <FormField label="Potongan Keseluruhan">
                 <div className="flex gap-2">
                   <div className="relative flex-1">
                     <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500">
@@ -1805,7 +1851,7 @@ export default function EditInvoicePage() {
                     <option value="PERCENTAGE">%</option>
                   </select>
                 </div>
-              </FormField>
+              </FormField> */}
               <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-lg">
                 <h4 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
                   Detail Potongan
@@ -1871,6 +1917,41 @@ export default function EditInvoicePage() {
               </div>
             </div>
             <div className="space-y-3">
+              <div className="flex justify-between">
+                <span className="text-gray-700 dark:text-gray-300">
+                  Potongan Keseluruhan:
+                </span>
+                <div className="flex gap-2">
+                  <select
+                    name="discountType"
+                    value={formData.discountType}
+                    onChange={e =>
+                      handleInputChange(
+                        "discountType",
+                        e.target.value as "AMOUNT" | "PERCENTAGE"
+                      )
+                    }
+                    className="w-14 px-1 py-1 text-sm border border-gray-300 dark:border-gray-600 rounded dark:bg-gray-900 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  >
+                    <option value="AMOUNT">Rp</option>
+                    <option value="PERCENTAGE">%</option>
+                  </select>
+                  <div className="w-25">
+                    <Input
+                      type="text"
+                      name="discount"
+                      value={formData.discount.toLocaleString("id-ID")}
+                      onChange={e => {
+                        const value =
+                          parseFloat(e.target.value.replace(/\D/g, "")) || 0;
+                        handleInputChange("discount", value);
+                      }}
+                      className="py-1 text-sm h-8"
+                      placeholder="0"
+                    />
+                  </div>
+                </div>
+              </div>
               {/* Sub setelah potongan */}
               <div className="flex justify-between">
                 <span className="text-gray-700 dark:text-gray-300">
@@ -1883,33 +1964,6 @@ export default function EditInvoicePage() {
                   )}
                 </span>
               </div>
-              {/* Pajak */}
-              <div className="flex justify-between items-center">
-                <div className="flex flex-col gap-1">
-                  <div className="flex items-center gap-2 text-gray-600 dark:text-gray-400">
-                    <span>Pajak</span>
-                    <TaxSelect
-                      value={formData.taxPercentage?.toString() || ""}
-                      onChange={value => {
-                        const taxPercentage =
-                          value === "" ? 0 : parseFloat(value);
-                        handleInputChange("taxPercentage", taxPercentage);
-                      }}
-                      name="taxPercentage"
-                      returnValue="percentage"
-                      className="dark:bg-gray-700 dark:text-gray-300 dark:border-gray-600 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500"
-                    />
-                  </div>
-                  {formErrors.taxPercentage && (
-                    <div className="text-xs text-red-500">
-                      {formErrors.taxPercentage}
-                    </div>
-                  )}
-                </div>
-                <span className="font-medium text-gray-900 dark:text-gray-100">
-                  {formatRupiah(formData.tax)}
-                </span>
-              </div>
 
               <div className="flex justify-between">
                 <span className="text-gray-700 dark:text-gray-300">
@@ -1919,6 +1973,31 @@ export default function EditInvoicePage() {
                   {formatRupiah(formData.shippingCost)}
                 </span>
               </div>
+
+              {/* Credit Notes Summary */}
+              {creditNotes.length > 0 && (
+                <div className="flex justify-between">
+                  <span className="text-gray-700 dark:text-gray-300">
+                    Total Pengembalian:
+                    <button
+                      type="button"
+                      onClick={() => setShowCreditNotesModal(true)}
+                      className="text-xs bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 px-2 py-1 rounded hover:bg-blue-200 dark:hover:bg-blue-800 transition-colors"
+                    >
+                      Detail
+                    </button>
+                  </span>
+
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium text-red-600 dark:text-red-400">
+                      -
+                      {formatRupiah(
+                        creditNotes.reduce((sum, cn) => sum + cn.total, 0)
+                      )}
+                    </span>
+                  </div>
+                </div>
+              )}
 
               <div className="flex justify-between border-t pt-2 border-gray-200 dark:border-gray-600">
                 <span className="text-lg font-semibold text-gray-900 dark:text-gray-100">
@@ -1932,6 +2011,144 @@ export default function EditInvoicePage() {
           </div>
         </div>
       </ManagementForm>
+
+      {/* Credit Notes Detail Modal */}
+      {showCreditNotesModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white dark:bg-gray-900 rounded-lg max-w-4xl w-full max-h-[90vh] overflow-hidden">
+            <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-gray-700">
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+                Detail Credit Notes (Nota Pengembalian)
+              </h3>
+              <button
+                onClick={() => setShowCreditNotesModal(false)}
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+              >
+                <svg
+                  className="w-6 h-6"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M6 18L18 6M6 6l12 12"
+                  />
+                </svg>
+              </button>
+            </div>
+
+            <div className="p-6 overflow-y-auto max-h-[calc(90vh-140px)]">
+              <div className="space-y-4">
+                {creditNotes.map(creditNote => (
+                  <div
+                    key={creditNote.id}
+                    className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-700 rounded-lg p-4"
+                  >
+                    <div className="flex justify-between items-start mb-3">
+                      <div>
+                        <h5 className="font-semibold text-yellow-800 dark:text-yellow-200">
+                          {creditNote.creditNoteNo}
+                        </h5>
+                        <p className="text-sm text-yellow-700 dark:text-yellow-300">
+                          {new Date(
+                            creditNote.creditNoteDate
+                          ).toLocaleDateString("id-ID")}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <span className="text-lg font-semibold text-yellow-800 dark:text-yellow-200">
+                          -{formatRupiah(creditNote.total)}
+                        </span>
+                        <div className="text-xs text-yellow-600 dark:text-yellow-400 mt-1">
+                          Status: {creditNote.status}
+                        </div>
+                      </div>
+                    </div>
+
+                    {creditNote.notes && (
+                      <p className="text-sm text-yellow-700 dark:text-yellow-300 mb-3">
+                        {creditNote.notes}
+                      </p>
+                    )}
+
+                    {/* Credit Note Items */}
+                    <div className="space-y-2">
+                      <h6 className="text-sm font-medium text-yellow-800 dark:text-yellow-200">
+                        Item yang dikembalikan:
+                      </h6>
+                      <div className="bg-white dark:bg-gray-800 rounded border border-yellow-200 dark:border-yellow-700 overflow-x-auto">
+                        <table className="w-full text-sm">
+                          <thead className="bg-yellow-100 dark:bg-yellow-900/30">
+                            <tr>
+                              <th className="px-3 py-2 text-left text-yellow-800 dark:text-yellow-200">
+                                Produk
+                              </th>
+                              <th className="px-3 py-2 text-center text-yellow-800 dark:text-yellow-200">
+                                Qty
+                              </th>
+                              <th className="px-3 py-2 text-right text-yellow-800 dark:text-yellow-200">
+                                Harga
+                              </th>
+                              <th className="px-3 py-2 text-right text-yellow-800 dark:text-yellow-200">
+                                Total
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {creditNote.creditNoteLines?.map(
+                              (line: any, index: number) => (
+                                <tr
+                                  key={index}
+                                  className="border-t border-yellow-200 dark:border-yellow-700"
+                                >
+                                  <td className="px-3 py-2 text-gray-900 dark:text-gray-100">
+                                    {line.product?.name || "Unknown Product"}
+                                    {line.product?.code && (
+                                      <span className="text-xs text-gray-500 ml-2">
+                                        ({line.product.code})
+                                      </span>
+                                    )}
+                                  </td>
+                                  <td className="px-3 py-2 text-center text-gray-900 dark:text-gray-100">
+                                    {line.qty} {line.product?.unit || "pcs"}
+                                  </td>
+                                  <td className="px-3 py-2 text-right text-gray-900 dark:text-gray-100">
+                                    {formatRupiah(line.unitPrice)}
+                                  </td>
+                                  <td className="px-3 py-2 text-right text-gray-900 dark:text-gray-100">
+                                    {formatRupiah(line.lineTotal)}
+                                  </td>
+                                </tr>
+                              )
+                            )}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="border-t border-gray-200 dark:border-gray-700 p-4 bg-gray-50 dark:bg-gray-800">
+              <div className="flex justify-between items-center">
+                <span className="font-semibold text-red-800 dark:text-red-200">
+                  Total Keseluruhan Pengembalian:
+                </span>
+                <span className="text-lg font-bold text-red-800 dark:text-red-200">
+                  -
+                  {formatRupiah(
+                    creditNotes.reduce((sum, cn) => sum + cn.total, 0)
+                  )}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Confirmation Modal */}
       <ConfirmationModal

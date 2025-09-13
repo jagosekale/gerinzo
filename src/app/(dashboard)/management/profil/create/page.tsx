@@ -24,6 +24,7 @@ interface CompanyProfileFormData {
   owner: string;
   bankAccountNumber: string;
   accountType: string;
+  accountHolderName1: string;
   isActive: boolean;
 }
 
@@ -36,6 +37,7 @@ interface CompanyProfileFormErrors {
   owner?: string;
   bankAccountNumber?: string;
   accountType?: string;
+  accountHolderName1?: string;
 }
 
 export default function CreateCompanyProfilePage() {
@@ -55,6 +57,7 @@ export default function CreateCompanyProfilePage() {
     owner: "",
     bankAccountNumber: "",
     accountType: "",
+    accountHolderName1: "",
     isActive: true,
   });
 
@@ -170,7 +173,8 @@ export default function CreateCompanyProfilePage() {
         phone: formData.phone || undefined,
         owner: formData.owner,
         bankAccountNumber: formData.bankAccountNumber,
-        accountType: formData.accountType,
+        accountType1: formData.accountType,
+        accountHolderName1: formData.accountHolderName1,
         isActive: formData.isActive,
       };
 
@@ -330,7 +334,7 @@ export default function CreateCompanyProfilePage() {
           </FormField>
         </div>
 
-        {/* Nomor Rekening & Status */}
+        {/* Nomor Rekening & Nama Penerima */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <FormField
             label="Nomor Rekening"
@@ -350,6 +354,27 @@ export default function CreateCompanyProfilePage() {
             />
           </FormField>
 
+          <FormField
+            label="Nama Penerima"
+            required
+            errorMessage={formErrors.accountHolderName1}
+          >
+            <Input
+              type="text"
+              name="accountHolderName1"
+              value={formData.accountHolderName1}
+              onChange={e =>
+                handleInputChange("accountHolderName1", e.target.value)
+              }
+              placeholder="Nama penerima rekening"
+              disabled={isSubmitting}
+              className={formErrors.accountHolderName1 ? "border-red-500" : ""}
+            />
+          </FormField>
+        </div>
+
+        {/* Status */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <FormField label="Status">
             <div className="flex items-center space-x-2">
               <input

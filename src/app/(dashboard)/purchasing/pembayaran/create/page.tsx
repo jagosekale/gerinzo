@@ -29,6 +29,18 @@ interface PaymentFormData {
   proofUrl: string;
   invoiceId: string;
   userId: string;
+
+  // Transfer Bank fields
+  rekeningPenerima: string;
+  namaPenerima: string;
+  rekeningPengirim: string;
+  namaPengirim: string;
+
+  // Cek fields
+  nomorCek: string;
+  namaBankPenerbit: string;
+  tanggalCek: string;
+  tanggalJatuhTempo: string;
 }
 
 interface PaymentFormErrors {
@@ -39,6 +51,18 @@ interface PaymentFormErrors {
   notes?: string;
   proofUrl?: string;
   invoiceId?: string;
+
+  // Transfer Bank errors
+  rekeningPenerima?: string;
+  namaPenerima?: string;
+  rekeningPengirim?: string;
+  namaPengirim?: string;
+
+  // Cek errors
+  nomorCek?: string;
+  namaBankPenerbit?: string;
+  tanggalCek?: string;
+  tanggalJatuhTempo?: string;
 }
 
 interface InvoiceOption {
@@ -82,6 +106,18 @@ export default function CreatePaymentPage() {
     proofUrl: "",
     invoiceId: "",
     userId: user?.id || "",
+
+    // Transfer Bank fields
+    rekeningPenerima: "",
+    namaPenerima: "",
+    rekeningPengirim: "",
+    namaPengirim: "",
+
+    // Cek fields
+    nomorCek: "",
+    namaBankPenerbit: "",
+    tanggalCek: "",
+    tanggalJatuhTempo: "",
   });
 
   const [formErrors, setFormErrors] = useState<PaymentFormErrors>({});
@@ -179,6 +215,38 @@ export default function CreatePaymentPage() {
       errors.amount = "Kelebihan Jumlah Pembayaran ditempatkan di catatan";
     }
 
+    // Validate Transfer Bank fields
+    if (formData.method === "TRANSFER_BANK") {
+      if (!formData.rekeningPenerima.trim()) {
+        errors.rekeningPenerima = "Rekening penerima wajib diisi";
+      }
+      if (!formData.namaPenerima.trim()) {
+        errors.namaPenerima = "Nama penerima wajib diisi";
+      }
+      if (!formData.rekeningPengirim.trim()) {
+        errors.rekeningPengirim = "Rekening pengirim wajib diisi";
+      }
+      if (!formData.namaPengirim.trim()) {
+        errors.namaPengirim = "Nama pengirim wajib diisi";
+      }
+    }
+
+    // Validate Cek fields
+    if (formData.method === "CEK") {
+      if (!formData.nomorCek.trim()) {
+        errors.nomorCek = "Nomor cek wajib diisi";
+      }
+      if (!formData.namaBankPenerbit.trim()) {
+        errors.namaBankPenerbit = "Nama bank penerbit wajib diisi";
+      }
+      if (!formData.tanggalCek) {
+        errors.tanggalCek = "Tanggal cek wajib diisi";
+      }
+      if (!formData.tanggalJatuhTempo) {
+        errors.tanggalJatuhTempo = "Tanggal jatuh tempo wajib diisi";
+      }
+    }
+
     setFormErrors(errors);
     return Object.keys(errors).length === 0;
   };
@@ -242,6 +310,37 @@ export default function CreatePaymentPage() {
         proofUrl: formData.proofUrl || undefined,
         invoiceId: formData.invoiceId,
         userId: formData.userId,
+
+        // Transfer Bank fields
+        rekeningPenerima:
+          formData.method === "TRANSFER_BANK"
+            ? formData.rekeningPenerima
+            : undefined,
+        namaPenerima:
+          formData.method === "TRANSFER_BANK"
+            ? formData.namaPenerima
+            : undefined,
+        rekeningPengirim:
+          formData.method === "TRANSFER_BANK"
+            ? formData.rekeningPengirim
+            : undefined,
+        namaPengirim:
+          formData.method === "TRANSFER_BANK"
+            ? formData.namaPengirim
+            : undefined,
+
+        // Cek fields
+        nomorCek: formData.method === "CEK" ? formData.nomorCek : undefined,
+        namaBankPenerbit:
+          formData.method === "CEK" ? formData.namaBankPenerbit : undefined,
+        tanggalCek:
+          formData.method === "CEK" && formData.tanggalCek
+            ? new Date(formData.tanggalCek)
+            : undefined,
+        tanggalJatuhTempo:
+          formData.method === "CEK" && formData.tanggalJatuhTempo
+            ? new Date(formData.tanggalJatuhTempo)
+            : undefined,
       });
 
       if (result.success) {
@@ -424,14 +523,155 @@ export default function CreatePaymentPage() {
             >
               <option value="">Pilih Metode</option>
               <option value="CASH">Cash</option>
-              <option value="BANK_TRANSFER">Transfer Bank</option>
-              <option value="CREDIT_CARD">Kartu Kredit</option>
-              <option value="DEBIT_CARD">Kartu Debit</option>
-              <option value="CHECK">Cek</option>
-              <option value="OTHER">Lainnya</option>
+              <option value="TRANSFER_BANK">Transfer Bank</option>
+              <option value="CEK">Cek</option>
             </select>
           </FormField>
         </div>
+
+        {/* Conditional Fields for Transfer Bank */}
+        {formData.method === "TRANSFER_BANK" && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <FormField
+              label="Rekening Penerima"
+              errorMessage={formErrors.rekeningPenerima}
+              required
+            >
+              <Input
+                type="text"
+                name="rekeningPenerima"
+                value={formData.rekeningPenerima}
+                onChange={e =>
+                  handleInputChange("rekeningPenerima", e.target.value)
+                }
+                placeholder="Nomor rekening penerima"
+              />
+            </FormField>
+
+            <FormField
+              label="Nama Penerima"
+              errorMessage={formErrors.namaPenerima}
+              required
+            >
+              <Input
+                type="text"
+                name="namaPenerima"
+                value={formData.namaPenerima}
+                onChange={e =>
+                  handleInputChange("namaPenerima", e.target.value)
+                }
+                placeholder="Nama penerima"
+              />
+            </FormField>
+
+            <FormField
+              label="Rekening Pengirim"
+              errorMessage={formErrors.rekeningPengirim}
+              required
+            >
+              <Input
+                type="text"
+                name="rekeningPengirim"
+                value={formData.rekeningPengirim}
+                onChange={e =>
+                  handleInputChange("rekeningPengirim", e.target.value)
+                }
+                placeholder="Nomor rekening pengirim"
+              />
+            </FormField>
+
+            <FormField
+              label="Nama Pengirim"
+              errorMessage={formErrors.namaPengirim}
+              required
+            >
+              <Input
+                type="text"
+                name="namaPengirim"
+                value={formData.namaPengirim}
+                onChange={e =>
+                  handleInputChange("namaPengirim", e.target.value)
+                }
+                placeholder="Nama pengirim"
+              />
+            </FormField>
+          </div>
+        )}
+
+        {/* Conditional Fields for Cek */}
+        {formData.method === "CEK" && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <FormField
+              label="Nomor Cek"
+              errorMessage={formErrors.nomorCek}
+              required
+            >
+              <Input
+                type="text"
+                name="nomorCek"
+                value={formData.nomorCek}
+                onChange={e => handleInputChange("nomorCek", e.target.value)}
+                placeholder="Nomor cek"
+              />
+            </FormField>
+
+            <FormField
+              label="Nama Bank Penerbit"
+              errorMessage={formErrors.namaBankPenerbit}
+              required
+            >
+              <Input
+                type="text"
+                name="namaBankPenerbit"
+                value={formData.namaBankPenerbit}
+                onChange={e =>
+                  handleInputChange("namaBankPenerbit", e.target.value)
+                }
+                placeholder="Nama bank penerbit cek"
+              />
+            </FormField>
+
+            <FormField
+              label="Tanggal Cek"
+              errorMessage={formErrors.tanggalCek}
+              required
+            >
+              <InputDate
+                value={
+                  formData.tanggalCek ? new Date(formData.tanggalCek) : null
+                }
+                onChange={date => {
+                  const dateString = date
+                    ? date.toISOString().split("T")[0]
+                    : "";
+                  handleInputChange("tanggalCek", dateString);
+                }}
+                placeholder="Pilih tanggal cek"
+              />
+            </FormField>
+
+            <FormField
+              label="Tanggal Jatuh Tempo"
+              errorMessage={formErrors.tanggalJatuhTempo}
+              required
+            >
+              <InputDate
+                value={
+                  formData.tanggalJatuhTempo
+                    ? new Date(formData.tanggalJatuhTempo)
+                    : null
+                }
+                onChange={date => {
+                  const dateString = date
+                    ? date.toISOString().split("T")[0]
+                    : "";
+                  handleInputChange("tanggalJatuhTempo", dateString);
+                }}
+                placeholder="Pilih tanggal jatuh tempo"
+              />
+            </FormField>
+          </div>
+        )}
 
         {/* Bukti Pembayaran */}
         {/* <FormField label="Bukti Pembayaran" errorMessage={formErrors.proofUrl}>

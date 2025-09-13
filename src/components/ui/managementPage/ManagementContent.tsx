@@ -4,6 +4,7 @@ import {
   CombinedSearchInput,
   DataRangePicker,
   DataTable,
+  StatusFilter,
 } from "@/components/ui";
 import { formatDate } from "@/utils/formatDate";
 
@@ -16,6 +17,11 @@ interface Column {
   render?: (value: any, row: any) => React.ReactNode;
 }
 
+interface StatusOption {
+  value: string;
+  label: string;
+}
+
 interface ManagementContentProps<T extends Record<string, any>> {
   sampleData: T[];
   columns: Column[];
@@ -26,6 +32,8 @@ interface ManagementContentProps<T extends Record<string, any>> {
   onFilteredDataChange?: (filteredData: T[]) => void; // New prop to expose filtered data
   disableRowLinks?: boolean; // New prop to disable row linking
   statusMapping?: Record<string, string> | Record<string, string[]>; // Support both mapping formats
+  statusFilterOptions?: StatusOption[]; // New prop for status filter options
+  statusFilterField?: keyof T; // Field to filter by status
 }
 
 const ManagementContent = <T extends Record<string, any>>({
@@ -38,6 +46,8 @@ const ManagementContent = <T extends Record<string, any>>({
   onFilteredDataChange, // New prop
   disableRowLinks = false, // New prop with default value
   statusMapping: customStatusMapping, // New prop for custom status mapping
+  statusFilterOptions, // New prop for status filter options
+  statusFilterField, // Field to filter by status
 }: ManagementContentProps<T>) => {
   // Status mapping untuk pencarian bahasa Indonesia
   const statusMapping = useMemo(() => {
@@ -176,26 +186,6 @@ const ManagementContent = <T extends Record<string, any>>({
     };
   }, []);
 
-  // const enhancedColumns = useMemo(() => {
-  //   return columns.map(column => {
-  //     // 1. Jika kolom punya properti 'cell' (seperti kolom harga)
-  //     // Ganti blok if yang lama dengan ini
-  //     if (column.cell && typeof column.cell === "function") {
-  //       // 1. Simpan fungsi 'cell' yang sudah divalidasi ke dalam konstanta baru
-  //       const cellFn = column.cell;
-
-  //       return {
-  //         ...column,
-  //         render: (value: any) => {
-  //           // 2. Panggil konstanta tersebut. Sekarang TypeScript yakin ini adalah fungsi.
-  //           return cellFn({ getValue: () => value });
-  //         },
-  //       };
-  //     }
-  //     return column;
-  //   });
-  // }, [columns, dateAccessor]);
-
   const enhancedColumns = useMemo(() => {
     return columns.map(column => {
       // Jika Anda tetap ingin mengkonversi 'cell' ke 'render' secara universal
@@ -214,6 +204,7 @@ const ManagementContent = <T extends Record<string, any>>({
   const [endDate, setEndDate] = useState(initialDateRange.endDate);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchOption, setSearchOption] = useState("all");
+  const [statusFilter, setStatusFilter] = useState(""); // New state for status filter
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const path = linkPath.toLowerCase();
@@ -233,6 +224,11 @@ const ManagementContent = <T extends Record<string, any>>({
     setSearchOption(option);
   };
 
+  const handleStatusFilter = (status: string) => {
+    setStatusFilter(status);
+    setCurrentPage(1); // Reset to first page when filter changes
+  };
+
   const handlePageSizeChange = (newPageSize: number) => {
     setPageSize(newPageSize);
     setCurrentPage(1); // Reset to the first page on page size change
@@ -245,6 +241,13 @@ const ManagementContent = <T extends Record<string, any>>({
       if (dateAccessor && item[dateAccessor]) {
         const itemDate = new Date(item[dateAccessor]);
         isWithinDateRange = itemDate >= startDate && itemDate <= endDate;
+      }
+
+      // Status filtering
+      let statusMatch = true;
+      if (statusFilter && statusFilterField) {
+        const itemStatus = String(item[statusFilterField]);
+        statusMatch = itemStatus === statusFilter;
       }
 
       // Search filtering with status mapping
@@ -307,12 +310,14 @@ const ManagementContent = <T extends Record<string, any>>({
         }
       }
 
-      return isWithinDateRange && searchMatch;
+      return isWithinDateRange && statusMatch && searchMatch;
     });
   }, [
     sampleData,
     searchQuery,
     searchOption,
+    statusFilter,
+    statusFilterField,
     startDate,
     endDate,
     dateAccessor,
@@ -350,13 +355,23 @@ const ManagementContent = <T extends Record<string, any>>({
             onDatesChange={handleDateChange}
           />
         </div>
-        <CombinedSearchInput
-          columns={enhancedColumns}
-          value={searchQuery}
-          onChange={handleSearch}
-          placeholder="Cari..."
-          filterColumnAccessor={columnFilterFunction}
-        />
+        <div className="flex flex-col md:flex-row gap-2 w-full md:w-auto">
+          <CombinedSearchInput
+            columns={enhancedColumns}
+            value={searchQuery}
+            onChange={handleSearch}
+            placeholder="Cari..."
+            filterColumnAccessor={columnFilterFunction}
+          />
+          {statusFilterOptions && statusFilterField && (
+            <StatusFilter
+              value={statusFilter}
+              onChange={handleStatusFilter}
+              options={statusFilterOptions}
+              placeholder="Status"
+            />
+          )}
+        </div>
       </div>
       <DataTable
         currentPage={currentPage}

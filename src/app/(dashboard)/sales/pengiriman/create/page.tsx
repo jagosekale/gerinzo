@@ -23,11 +23,24 @@ interface DeliveryFormData {
   helperId: string;
   deliveryDate: Date | null;
   notes: string;
+  deliveryItems: DeliveryItem[];
+}
+
+interface DeliveryItem {
+  invoiceItemId: string;
+  productId: string;
+  productName: string;
+  unit: string;
+  invoiceQuantity: number;
+  deliveryQuantity: number;
+  price: number;
+  totalPrice: number;
 }
 
 interface DeliveryFormErrors {
   invoiceId?: string;
   deliveryDate?: string;
+  deliveryItems?: string;
 }
 
 interface Invoice {
@@ -69,6 +82,14 @@ interface Invoice {
     status: string;
     returnReason: string | null;
   }[];
+  payments?: {
+    id: string;
+    paymentCode: string;
+    amount: number;
+    paymentDate: Date;
+    method: string;
+    status: string;
+  }[];
 }
 
 export default function CreateDeliveryPage() {
@@ -86,9 +107,31 @@ export default function CreateDeliveryPage() {
     helperId: user?.id || "",
     deliveryDate: new Date(),
     notes: "",
+    deliveryItems: [],
   });
 
   const [formErrors, setFormErrors] = useState<DeliveryFormErrors>({});
+
+  // Helper function to check payment status
+  const getPaymentStatus = (invoice: Invoice) => {
+    if (!invoice.payments || invoice.payments.length === 0) {
+      return { status: "UNPAID", message: "Belum Ada Pembayaran" };
+    }
+
+    const totalPaid = invoice.payments
+      .filter((payment: any) => payment.status === "CONFIRMED")
+      .reduce((sum: number, payment: any) => sum + payment.amount, 0);
+
+    const totalAmount = invoice.totalAmount;
+
+    if (totalPaid >= totalAmount) {
+      return { status: "PAID", message: "Lunas" };
+    } else if (totalPaid > 0) {
+      return { status: "PARTIAL", message: "Sebagian Lunas" };
+    }
+
+    return { status: "UNPAID", message: "Belum Lunas" };
+  };
 
   useEffect(() => {
     const fetchData = async () => {
@@ -117,6 +160,47 @@ export default function CreateDeliveryPage() {
 
     fetchData();
   }, [user]);
+
+  const handleDeliveryQuantityChange = (
+    invoiceItemId: string,
+    newQuantity: number
+  ) => {
+    setFormData(prev => ({
+      ...prev,
+      deliveryItems: prev.deliveryItems.map(item =>
+        item.invoiceItemId === invoiceItemId
+          ? {
+              ...item,
+              deliveryQuantity: newQuantity,
+              totalPrice: newQuantity * item.price,
+            }
+          : item
+      ),
+    }));
+  };
+
+  const handleSelectAllItems = () => {
+    setFormData(prev => ({
+      ...prev,
+      deliveryItems: prev.deliveryItems.map(item => ({
+        ...item,
+        deliveryQuantity: item.invoiceQuantity,
+        totalPrice: item.invoiceQuantity * item.price,
+      })),
+    }));
+  };
+
+  const handleClearAllItems = () => {
+    setFormData(prev => ({
+      ...prev,
+      deliveryItems: prev.deliveryItems.map(item => ({
+        ...item,
+        deliveryQuantity: 0,
+        totalPrice: 0,
+      })),
+    }));
+  };
+
   const handleInputChange = (
     field: keyof DeliveryFormData,
     value: string | Date | null
@@ -130,8 +214,33 @@ export default function CreateDeliveryPage() {
     if (field === "invoiceId" && value) {
       const invoice = invoices.find(inv => inv.id === value);
       setSelectedInvoice(invoice || null);
+
+      // Update delivery items based on selected invoice
+      if (invoice && invoice.invoiceItems) {
+        const deliveryItems: DeliveryItem[] = invoice.invoiceItems.map(
+          item => ({
+            invoiceItemId: item.id,
+            productId: item.products.id,
+            productName: item.products.name,
+            unit: item.products.unit,
+            invoiceQuantity: item.quantity,
+            deliveryQuantity: item.quantity, // Default to full quantity
+            price: item.price,
+            totalPrice: item.totalPrice,
+          })
+        );
+
+        setFormData(prev => ({
+          ...prev,
+          deliveryItems,
+        }));
+      }
     } else if (field === "invoiceId" && !value) {
       setSelectedInvoice(null);
+      setFormData(prev => ({
+        ...prev,
+        deliveryItems: [],
+      }));
     }
 
     // Clear error when user starts typing
@@ -140,12 +249,6 @@ export default function CreateDeliveryPage() {
         ...prev,
         [field]: undefined,
       }));
-    }
-
-    // Update selected invoice when invoice changes
-    if (field === "invoiceId" && typeof value === "string") {
-      const selected = invoices.find(invoice => invoice.id === value);
-      setSelectedInvoice(selected || null);
     }
   };
 
@@ -158,6 +261,26 @@ export default function CreateDeliveryPage() {
 
     if (!formData.deliveryDate) {
       errors.deliveryDate = "Tanggal pengiriman harus diisi";
+    }
+
+    // Validate delivery items
+    if (formData.deliveryItems.length === 0) {
+      errors.deliveryItems = "Harus ada minimal satu item untuk dikirim";
+    } else {
+      const hasValidItems = formData.deliveryItems.some(
+        item => item.deliveryQuantity > 0
+      );
+      if (!hasValidItems) {
+        errors.deliveryItems = "Minimal satu item harus memiliki quantity > 0";
+      }
+
+      const hasInvalidQuantity = formData.deliveryItems.some(
+        item => item.deliveryQuantity > item.invoiceQuantity
+      );
+      if (hasInvalidQuantity) {
+        errors.deliveryItems =
+          "Quantity pengiriman tidak boleh melebihi quantity invoice";
+      }
     }
 
     setFormErrors(errors);
@@ -175,13 +298,22 @@ export default function CreateDeliveryPage() {
     try {
       setIsSubmitting(true);
 
-      // Buat pengiriman dengan data sesungguhnya
+      // Prepare delivery items data
+      const deliveryItems = formData.deliveryItems
+        .filter(item => item.deliveryQuantity > 0)
+        .map(item => ({
+          invoiceItemId: item.invoiceItemId,
+          quantityToDeliver: item.deliveryQuantity,
+        }));
+
+      // Buat pengiriman dengan data sesungguhnya termasuk delivery items
       const result = await createDelivery({
         invoiceId: formData.invoiceId,
         helperId: formData.helperId,
         deliveryDate: formData.deliveryDate!,
         status: "PENDING",
         notes: formData.notes || undefined,
+        deliveryItems: deliveryItems,
       });
 
       if (result.success) {
@@ -235,7 +367,7 @@ export default function CreateDeliveryPage() {
         <FormField label="Invoice" errorMessage={formErrors.invoiceId} required>
           <Select
             searchable={true}
-            searchPlaceholder="Cari order..."
+            searchPlaceholder="Cari invoice..."
             value={formData.invoiceId}
             onChange={value => handleInputChange("invoiceId", value)}
             placeholder="Pilih Invoice"
@@ -313,6 +445,8 @@ export default function CreateDeliveryPage() {
               </div>
             )}
         </FormField>
+
+        {/* Display Invoice Information and Items */}
         {selectedInvoice && (
           <div className="mt-6 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg dark:text-gray-300">
             <h3 className="font-medium mb-2 text-gray-700 dark:text-gray-300">
@@ -342,166 +476,205 @@ export default function CreateDeliveryPage() {
               </div>
             </div>
 
-            {/* Item Invoice */}
-            {selectedInvoice.invoiceItems &&
-              selectedInvoice.invoiceItems.length > 0 && (
-                <div className="mt-4">
-                  <h3 className="font-semibold text-lg mb-3 text-gray-800 dark:text-gray-200">
-                    Detail Item Invoice
-                  </h3>
-                  <div className="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
-                    <table className="w-full min-w-[700px] table-auto bg-white dark:bg-gray-900">
-                      <thead>
-                        <tr className="bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
-                          <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700 dark:text-gray-300">
-                            Produk
-                          </th>
-                          <th className="px-4 py-3 text-center text-sm font-semibold text-gray-700 dark:text-gray-300 w-20">
-                            Qty
-                          </th>
-                          <th className="px-4 py-3 text-right text-sm font-semibold text-gray-700 dark:text-gray-300 w-28">
-                            Harga
-                          </th>
-                          <th className="px-4 py-3 text-right text-sm font-semibold text-gray-700 dark:text-gray-300 w-28">
-                            Diskon
-                          </th>
-                          <th className="px-4 py-3 text-right text-sm font-semibold text-gray-700 dark:text-gray-300 w-32">
-                            Total
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
-                        {selectedInvoice.invoiceItems.map((item, index) => (
-                          <tr
-                            key={index}
-                            className="hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
-                          >
-                            {/* Product */}
-                            <td className="px-4 py-3">
-                              <div className="flex flex-col">
-                                <span className="text-sm font-medium text-gray-900 dark:text-gray-100">
-                                  {item.products.name}
-                                </span>
-                                <span className="text-xs text-gray-500 dark:text-gray-400">
-                                  Kode: {item.products.id || "-"}
-                                </span>
-                              </div>
-                            </td>
+            {/* Item Invoice yang bisa diedit */}
+            {formData.deliveryItems && formData.deliveryItems.length > 0 && (
+              <div className="mt-4">
+                <h3 className="font-semibold text-lg mb-3 text-gray-800 dark:text-gray-200">
+                  Detail Item yang Akan Dikirim
+                </h3>
 
-                            {/* Quantity */}
-                            <td className="px-4 py-3 text-center">
-                              <div className="text-sm text-gray-700 dark:text-gray-300">
-                                <span className="font-medium">
-                                  {item.quantity}
-                                </span>
-                                <span className="text-xs ml-1 text-gray-500 dark:text-gray-400">
-                                  {item.products.unit}
-                                </span>
-                              </div>
-                            </td>
-
-                            {/* Price */}
-                            <td className="px-4 py-3 text-right">
-                              <span className="text-sm font-medium text-gray-900 dark:text-gray-100">
-                                {formatRupiah(item.price)}
-                              </span>
-                            </td>
-
-                            {/* Discount */}
-                            <td className="px-4 py-3 text-right">
-                              <span className="text-sm text-red-600 dark:text-red-400">
-                                {item.discount > 0 ? (
-                                  item.discountType === "PERCENTAGE" ? (
-                                    `${item.discount}%`
-                                  ) : (
-                                    formatRupiah(item.discount)
-                                  )
-                                ) : (
-                                  <span className="text-gray-400">-</span>
-                                )}
-                              </span>
-                            </td>
-
-                            {/* Total Price */}
-                            <td className="px-4 py-3 text-right">
-                              <span className="text-sm font-semibold text-blue-600 dark:text-blue-400">
-                                {formatRupiah(item.totalPrice)}
-                              </span>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                {/* Action Buttons */}
+                {/* <div className="mb-4 flex gap-2">
+                  <button
+                    type="button"
+                    onClick={handleSelectAllItems}
+                    className="px-3 py-1 text-sm bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition-colors"
+                  >
+                    Pilih Semua
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleClearAllItems}
+                    className="px-3 py-1 text-sm bg-gray-500 hover:bg-gray-600 text-white rounded-lg transition-colors"
+                  >
+                    Kosongkan
+                  </button>
+                </div> */}
+                {formErrors.deliveryItems && (
+                  <div className="mb-3 p-3 bg-red-50 dark:bg-red-900/20 rounded-lg border border-red-200 dark:border-red-800">
+                    <p className="text-sm text-red-600 dark:text-red-400">
+                      {formErrors.deliveryItems}
+                    </p>
                   </div>
-
-                  {/* Financial Summary */}
-                  <div className="mt-6 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 p-6 rounded-lg border border-blue-200 dark:border-blue-800">
-                    <h4 className="font-semibold text-lg mb-4 text-blue-800 dark:text-blue-200 flex items-center">
-                      <svg
-                        className="w-5 h-5 mr-2"
-                        fill="currentColor"
-                        viewBox="0 0 20 20"
-                      >
-                        <path d="M4 4a2 2 0 00-2 2v4a2 2 0 002 2V6h10a2 2 0 00-2-2H4zm2 6a2 2 0 012-2h8a2 2 0 012 2v4a2 2 0 01-2 2H8a2 2 0 01-2-2v-4zm6 4a2 2 0 100-4 2 2 0 000 4z" />
-                      </svg>
-                      Ringkasan Keuangan
-                    </h4>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                      <div className="space-y-3">
-                        <div className="flex justify-between items-center py-2 border-b border-blue-200/50 dark:border-blue-700/50">
-                          <span className="text-gray-700 dark:text-gray-300 font-medium">
-                            Subtotal:
-                          </span>
-                          <span className="font-semibold text-gray-900 dark:text-gray-100">
-                            {formatRupiah(selectedInvoice.subtotal)}
-                          </span>
-                        </div>
-                        <div className="flex justify-between items-center py-2">
-                          <span className="text-gray-700 dark:text-gray-300 font-medium">
-                            Diskon:
-                          </span>
-                          <span className="font-semibold text-red-600 dark:text-red-400">
-                            -{formatRupiah(selectedInvoice.discount)}
-                            {selectedInvoice.discountType === "PERCENTAGE" && (
-                              <span className="text-xs ml-1">
-                                ({selectedInvoice.discount}%)
+                )}
+                <div className="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
+                  <table className="w-full min-w-[700px] table-auto bg-white dark:bg-gray-900">
+                    <thead>
+                      <tr className="bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
+                        <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700 dark:text-gray-300">
+                          Produk
+                        </th>
+                        <th className="px-4 py-3 text-center text-sm font-semibold text-gray-700 dark:text-gray-300 w-20">
+                          Qty Invoice
+                        </th>
+                        <th className="px-4 py-3 text-center text-sm font-semibold text-gray-700 dark:text-gray-300 w-32">
+                          Qty Kirim
+                        </th>
+                        <th className="px-4 py-3 text-right text-sm font-semibold text-gray-700 dark:text-gray-300 w-28">
+                          Harga
+                        </th>
+                        <th className="px-4 py-3 text-right text-sm font-semibold text-gray-700 dark:text-gray-300 w-32">
+                          Total
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
+                      {formData.deliveryItems.map((item, index) => (
+                        <tr
+                          key={index}
+                          className="hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+                        >
+                          {/* Product */}
+                          <td className="px-4 py-3">
+                            <div className="flex flex-col">
+                              <span className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                                {item.productName}
                               </span>
-                            )}
-                          </span>
-                        </div>
-                        <div className="flex justify-between items-center py-2">
-                          <span className="text-gray-700 dark:text-gray-300 font-medium">
-                            Biaya Pengiriman:
-                          </span>
-                          <span className="font-semibold text-gray-900 dark:text-gray-100">
-                            {formatRupiah(selectedInvoice.shippingCost || 0)}
-                          </span>
-                        </div>
+                              <span className="text-xs text-gray-500 dark:text-gray-400">
+                                ID: {item.productId}
+                              </span>
+                            </div>
+                          </td>
+
+                          {/* Invoice Quantity */}
+                          <td className="px-4 py-3 text-center">
+                            <div className="text-sm text-gray-700 dark:text-gray-300">
+                              <span className="font-medium">
+                                {item.invoiceQuantity}
+                              </span>
+                              <span className="text-xs ml-1 text-gray-500 dark:text-gray-400">
+                                {item.unit}
+                              </span>
+                            </div>
+                          </td>
+
+                          {/* Delivery Quantity (Editable) */}
+                          <td className="px-4 py-3 text-center">
+                            <div className="text-sm text-gray-700 dark:text-gray-300">
+                              <span className="font-medium">
+                                {item.deliveryQuantity}
+                              </span>
+                              <span className="text-xs ml-1 text-gray-500 dark:text-gray-400">
+                                {item.unit}
+                              </span>
+                            </div>
+                          </td>
+
+                          {/* Price */}
+                          <td className="px-4 py-3 text-right">
+                            <span className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                              {formatRupiah(item.price)}
+                            </span>
+                          </td>
+
+                          {/* Total Price */}
+                          <td className="px-4 py-3 text-right">
+                            <span className="text-sm font-semibold text-blue-600 dark:text-blue-400">
+                              {formatRupiah(item.totalPrice)}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Delivery Summary */}
+                <div className="mt-4 bg-gradient-to-r from-green-50 to-blue-50 dark:from-green-900/20 dark:to-blue-900/20 p-4 rounded-lg border border-green-200 dark:border-green-800">
+                  <h4 className="font-semibold text-lg mb-3 text-green-800 dark:text-green-200 flex items-center">
+                    <svg
+                      className="w-5 h-5 mr-2"
+                      fill="currentColor"
+                      viewBox="0 0 20 20"
+                    >
+                      <path d="M8 16.5a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zM15 16.5a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0z" />
+                      <path d="M3 4a1 1 0 00-1 1v10a1 1 0 001 1h1.05a2.5 2.5 0 014.9 0H10a1 1 0 001-1V5a1 1 0 00-1-1H3zM14 7a1 1 0 00-1 1v6.05A2.5 2.5 0 0115.95 16H17a1 1 0 001-1V8a1 1 0 00-1-1h-3z" />
+                    </svg>
+                    Ringkasan Pengiriman
+                  </h4>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="text-center p-3 bg-white dark:bg-gray-800 rounded-lg">
+                      <div className="text-2xl font-bold text-green-600 dark:text-green-400">
+                        {formData.deliveryItems.reduce(
+                          (sum, item) => sum + item.deliveryQuantity,
+                          0
+                        )}
                       </div>
-                      <div className="space-y-3">
-                        <div className="flex justify-between items-center py-2 border-b border-blue-200/50 dark:border-blue-700/50">
-                          <span className="text-gray-700 dark:text-gray-300 font-medium">
-                            Pajak ({selectedInvoice.taxPercentage}%):
-                          </span>
-                          <span className="font-semibold text-gray-900 dark:text-gray-100">
-                            {formatRupiah(selectedInvoice.tax)}
-                          </span>
-                        </div>
-                        <div className="flex justify-between items-center py-3 px-4 bg-white dark:bg-gray-800 rounded-lg border-2 border-blue-300 dark:border-blue-600">
-                          <span className="font-bold text-lg text-blue-800 dark:text-blue-200">
-                            Total Amount:
-                          </span>
-                          <span className="font-bold text-xl text-blue-600 dark:text-blue-400">
-                            {formatRupiah(selectedInvoice.totalAmount)}
-                          </span>
-                        </div>
+                      <div className="text-sm text-gray-600 dark:text-gray-400">
+                        Total Qty Kirim
+                      </div>
+                    </div>
+                    <div className="text-center p-3 bg-white dark:bg-gray-800 rounded-lg">
+                      <div className="text-2xl font-bold text-blue-600 dark:text-blue-400">
+                        {
+                          formData.deliveryItems.filter(
+                            item => item.deliveryQuantity > 0
+                          ).length
+                        }
+                      </div>
+                      <div className="text-sm text-gray-600 dark:text-gray-400">
+                        Item Dikirim
+                      </div>
+                    </div>
+                    <div className="text-center p-3 bg-white dark:bg-gray-800 rounded-lg">
+                      <div className="text-2xl font-bold text-purple-600 dark:text-purple-400">
+                        {formatRupiah(
+                          selectedInvoice.totalAmount
+                        )}
+                      </div>
+                      <div className="text-sm text-gray-600 dark:text-gray-400">
+                        Total Nilai Kirim
                       </div>
                     </div>
                   </div>
+
+                  {/* Partial Delivery Warning */}
+                  {formData.deliveryItems.some(
+                    item =>
+                      item.deliveryQuantity < item.invoiceQuantity &&
+                      item.deliveryQuantity > 0
+                  ) && (
+                    <div className="mt-3 p-3 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg border border-yellow-200 dark:border-yellow-800">
+                      <div className="flex items-center">
+                        <svg
+                          className="w-5 h-5 text-yellow-600 dark:text-yellow-400 mr-2"
+                          fill="currentColor"
+                          viewBox="0 0 20 20"
+                        >
+                          <path
+                            fillRule="evenodd"
+                            d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
+                            clipRule="evenodd"
+                          />
+                        </svg>
+                        <div>
+                          <p className="text-sm font-medium text-yellow-800 dark:text-yellow-200">
+                            ⚠️ Pengiriman Sebagian
+                          </p>
+                          <p className="text-xs text-yellow-700 dark:text-yellow-300 mt-1">
+                            Beberapa item tidak dikirim dalam jumlah penuh.
+                            Pastikan ini sesuai dengan kebutuhan.
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
-              )}
+              </div>
+            )}
           </div>
-        )}{" "}
+        )}
+
         <Input
           name="helper"
           type="hidden"
@@ -509,16 +682,7 @@ export default function CreateDeliveryPage() {
           readOnly
           className="mt-1 block w-full bg-gray-100 cursor-default dark:bg-gray-800"
         />
-        <FormField
-          label="Tanggal Pengiriman"
-          errorMessage={formErrors.deliveryDate}
-          required
-        >
-          <InputDate
-            value={formData.deliveryDate}
-            onChange={value => handleInputChange("deliveryDate", value)}
-          />
-        </FormField>
+
         <FormField label="Catatan">
           <InputTextArea
             name="notes"

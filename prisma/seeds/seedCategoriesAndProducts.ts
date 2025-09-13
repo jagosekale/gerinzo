@@ -4,6 +4,20 @@ import { v4 as uuid } from "uuid";
 export async function seedCategoriesAndProducts(prisma: PrismaClient) {
   console.log("📦 Creating categories and products...");
 
+  // Get active tax
+  const activeTax = await prisma.taxs.findFirst({
+    where: { isActive: true },
+  });
+
+  if (!activeTax) {
+    throw new Error("No active tax found. Please seed taxes first.");
+  }
+
+  const taxRate = parseFloat(activeTax.nominal) / 100; // Convert percentage to decimal
+  console.log(
+    `📊 Using active tax: ${activeTax.nominal}% (${activeTax.notes})`
+  );
+
   const oilCategory = await prisma.categories.create({
     data: {
       id: uuid(),
@@ -24,10 +38,12 @@ export async function seedCategoriesAndProducts(prisma: PrismaClient) {
       unit: "Krat",
       price: 60000, // Rp 5,000 per botol x 12 botol = Rp 60,000 per krat
       cost: 54000, // Cost margin ~90%
+      sellingPrice: Math.round(60000 * (1 + taxRate)), // Auto-calculate with tax
       minStock: 20,
       currentStock: 100,
       bottlesPerCrate: 12, // 12 botol per krat untuk ukuran di bawah 800ml
       categoryId: oilCategory.id,
+      taxId: activeTax.id, // Link to active tax
       updatedAt: new Date(),
     },
     {
@@ -38,10 +54,12 @@ export async function seedCategoriesAndProducts(prisma: PrismaClient) {
       unit: "Krat",
       price: 120000, // Rp 10,000 per botol x 12 botol = Rp 120,000 per krat
       cost: 108000, // Cost margin ~90%
+      sellingPrice: Math.round(120000 * (1 + taxRate)), // Auto-calculate with tax
       minStock: 20,
       currentStock: 100,
       bottlesPerCrate: 12, // 12 botol per krat untuk ukuran di bawah 800ml
       categoryId: oilCategory.id,
+      taxId: activeTax.id, // Link to active tax
       updatedAt: new Date(),
     },
     {
@@ -52,10 +70,12 @@ export async function seedCategoriesAndProducts(prisma: PrismaClient) {
       unit: "Krat",
       price: 384000, // Rp 16,000 per botol x 24 botol = Rp 384,000 per krat
       cost: 345600, // Cost margin ~90%
+      sellingPrice: Math.round(384000 * (1 + taxRate)), // Auto-calculate with tax
       minStock: 15,
       currentStock: 100,
       bottlesPerCrate: 24, // 24 botol per krat untuk ukuran 800ml ke atas
       categoryId: oilCategory.id,
+      taxId: activeTax.id, // Link to active tax
       updatedAt: new Date(),
     },
     {
@@ -66,10 +86,12 @@ export async function seedCategoriesAndProducts(prisma: PrismaClient) {
       unit: "Krat",
       price: 432000, // Rp 18,000 per botol x 24 botol = Rp 432,000 per krat
       cost: 388800, // Cost margin ~90%
+      sellingPrice: Math.round(432000 * (1 + taxRate)), // Auto-calculate with tax
       minStock: 15,
       currentStock: 100,
       bottlesPerCrate: 24, // 24 botol per krat untuk ukuran 800ml ke atas
       categoryId: oilCategory.id,
+      taxId: activeTax.id, // Link to active tax
       updatedAt: new Date(),
     },
     {
@@ -80,10 +102,12 @@ export async function seedCategoriesAndProducts(prisma: PrismaClient) {
       unit: "Krat",
       price: 480000, // Rp 20,000 per botol x 24 botol = Rp 480,000 per krat
       cost: 432000, // Cost margin ~90%
+      sellingPrice: Math.round(480000 * (1 + taxRate)), // Auto-calculate with tax
       minStock: 15,
       currentStock: 100,
       bottlesPerCrate: 24, // 24 botol per krat untuk ukuran 800ml ke atas
       categoryId: oilCategory.id,
+      taxId: activeTax.id, // Link to active tax
       updatedAt: new Date(),
     },
     {
@@ -94,16 +118,25 @@ export async function seedCategoriesAndProducts(prisma: PrismaClient) {
       unit: "Krat",
       price: 432000, // Rp 18,000 per botol x 24 botol = Rp 432,000 per krat (lebih murah dari Indana)
       cost: 388800, // Cost margin ~90%
+      sellingPrice: Math.round(432000 * (1 + taxRate)), // Auto-calculate with tax
       minStock: 15,
       currentStock: 100,
       bottlesPerCrate: 24, // 24 botol per krat untuk ukuran 800ml ke atas
       categoryId: oilCategory.id,
+      taxId: activeTax.id, // Link to active tax
       updatedAt: new Date(),
     },
   ];
 
   for (const productData of productsToCreate) {
     await prisma.products.create({ data: productData });
+    console.log(
+      `✅ Created product: ${
+        productData.name
+      } - Price: Rp ${productData.price.toLocaleString()} → Selling Price: Rp ${productData.sellingPrice?.toLocaleString()} (with ${
+        activeTax.nominal
+      }% tax)`
+    );
   }
 
   console.log("✅ Categories and products created.");

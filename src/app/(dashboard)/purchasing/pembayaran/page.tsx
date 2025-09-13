@@ -96,6 +96,14 @@ const columns = [
 
 const excludedAccessors = ["paymentDate", "notes", "reference"];
 
+// Status filter options for Payment
+const paymentStatusOptions = [
+  { value: "PENDING", label: "Menunggu" },
+  { value: "CLEARED", label: "Berhasil" },
+  { value: "CANCELED", label: "Dibatalkan" },
+  { value: "PARTIALLY_PAID", label: "Dibayar Sebagian" },
+];
+
 export default function PembayaranPage() {
   const data = useSharedData();
 
@@ -114,6 +122,8 @@ export default function PembayaranPage() {
         emptyMessage="Belum ada data pembayaran"
         linkPath={`/${data.module}/${data.subModule}`}
         statusMapping={PAYMENT_STATUS_MAPPING}
+        statusFilterOptions={paymentStatusOptions}
+        statusFilterField="status"
       />
     </div>
   );

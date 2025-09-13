@@ -42,6 +42,7 @@ export type InvoiceData = {
 
   // Bank Info & Terms
   bankInfo: string;
+  bankInfo2?: string; // Optional second bank account
 
   // Representative
   representative: string;
@@ -361,15 +362,22 @@ export function generateInvoicePdf(data: InvoiceData) {
   y += 13;
   doc.text(data.bankInfo, left + 20, y); // Added 20pt indentation
   y += 13;
+
+  // Display second bank account if available
+  if (data.bankInfo2) {
+    doc.text(data.bankInfo2, left + 20, y);
+    y += 13;
+  }
+
   doc.text(paymentTerms, left, y);
 
   // TTD & Penutup
   y += 45;
   doc.setFont("helvetica", "bold");
-  doc.text(data.companyName, pageWidth - 180, y);
+  doc.text("Admin" + data.companyName, pageWidth - 180, y);
   y += 45; // Increased space for signature
   doc.setFont("helvetica", "normal");
-  doc.text(data.representative, pageWidth - 180, y);
+  doc.text("", pageWidth - 180, y);
 
   doc.save(`invoice_${data.invoiceNo}.pdf`);
 }

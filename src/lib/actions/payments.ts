@@ -21,6 +21,18 @@ export type PaymentFormData = {
   proofUrl?: string;
   invoiceId: string;
   userId: string;
+
+  // Transfer Bank fields
+  rekeningPenerima?: string;
+  namaPenerima?: string;
+  rekeningPengirim?: string;
+  namaPengirim?: string;
+
+  // Cek fields
+  nomorCek?: string;
+  namaBankPenerbit?: string;
+  tanggalCek?: Date;
+  tanggalJatuhTempo?: Date;
 };
 
 export type PaymentWithDetails = Payments & {
@@ -282,6 +294,18 @@ export async function createPayment(data: PaymentFormData) {
           status: paymentStatus,
           invoiceId: data.invoiceId,
           userId: data.userId,
+
+          // Transfer Bank fields
+          rekeningPenerima: data.rekeningPenerima || null,
+          namaPenerima: data.namaPenerima || null,
+          rekeningPengirim: data.rekeningPengirim || null,
+          namaPengirim: data.namaPengirim || null,
+
+          // Cek fields
+          nomorCek: data.nomorCek || null,
+          namaBankPenerbit: data.namaBankPenerbit || null,
+          tanggalCek: data.tanggalCek || null,
+          tanggalJatuhTempo: data.tanggalJatuhTempo || null,
         },
       });
 
@@ -510,6 +534,18 @@ export async function updatePayment(id: string, data: PaymentFormData) {
           status: paymentStatus, // Use the potentially auto-updated status
           invoiceId: data.invoiceId,
           userId: data.userId,
+
+          // Transfer Bank fields
+          rekeningPenerima: data.rekeningPenerima || null,
+          namaPenerima: data.namaPenerima || null,
+          rekeningPengirim: data.rekeningPengirim || null,
+          namaPengirim: data.namaPengirim || null,
+
+          // Cek fields
+          nomorCek: data.nomorCek || null,
+          namaBankPenerbit: data.namaBankPenerbit || null,
+          tanggalCek: data.tanggalCek || null,
+          tanggalJatuhTempo: data.tanggalJatuhTempo || null,
         },
       });
 
@@ -700,6 +736,170 @@ export async function deletePayment(id: string) {
       success: false,
       error:
         error instanceof Error ? error.message : "Gagal menghapus pembayaran",
+    };
+  }
+}
+
+// Create payment from delivery module with auto-generated code and date
+export async function createPaymentFromDelivery(data: {
+  amount: number;
+  method: string;
+  notes?: string;
+  invoiceId: string;
+  userId: string;
+  // Transfer Bank fields
+  rekeningPenerima?: string;
+  namaPenerima?: string;
+  rekeningPengirim?: string;
+  namaPengirim?: string;
+  // Cek fields
+  nomorCek?: string;
+  namaBankPenerbit?: string;
+  tanggalCek?: string;
+  tanggalJatuhTempo?: string;
+}) {
+  try {
+    // Generate payment code
+    const lastPayment = await db.payments.findFirst({
+      orderBy: { createdAt: "desc" },
+      select: { paymentCode: true },
+    });
+
+    let newPaymentCode: string;
+    if (lastPayment && lastPayment.paymentCode) {
+      const lastNumber = parseInt(lastPayment.paymentCode.replace("PAY", ""));
+      newPaymentCode = `PAY${String(lastNumber + 1).padStart(6, "0")}`;
+    } else {
+      newPaymentCode = "PAY000001";
+    }
+
+    // Validate invoice exists
+    const invoice = await db.invoices.findUnique({
+      where: { id: data.invoiceId },
+      select: {
+        id: true,
+        totalAmount: true,
+        paidAmount: true,
+        remainingAmount: true,
+        paymentStatus: true,
+      },
+    });
+
+    if (!invoice) {
+      return {
+        success: false,
+        error: "Invoice tidak ditemukan",
+      };
+    }
+
+    // Validate payment amount
+    if (data.amount <= 0) {
+      return {
+        success: false,
+        error: "Jumlah pembayaran harus lebih dari 0",
+      };
+    }
+
+    if (data.amount > invoice.remainingAmount) {
+      return {
+        success: false,
+        error: `Jumlah pembayaran tidak boleh melebihi sisa tagihan (${invoice.remainingAmount})`,
+      };
+    }
+
+    // Validate method-specific fields
+    if (data.method === "Transfer Bank") {
+      if (
+        !data.rekeningPenerima ||
+        !data.namaPenerima ||
+        !data.rekeningPengirim ||
+        !data.namaPengirim
+      ) {
+        return {
+          success: false,
+          error: "Semua field Transfer Bank harus diisi",
+        };
+      }
+    }
+
+    if (data.method === "Cek") {
+      if (
+        !data.nomorCek ||
+        !data.namaBankPenerbit ||
+        !data.tanggalCek ||
+        !data.tanggalJatuhTempo
+      ) {
+        return {
+          success: false,
+          error: "Semua field Cek harus diisi",
+        };
+      }
+    }
+
+    const result = await db.$transaction(async tx => {
+      // Create payment with PENDING status (waiting for admin confirmation)
+      const payment = await tx.payments.create({
+        data: {
+          paymentCode: newPaymentCode,
+          paymentDate: new Date(), // Auto-generated current date
+          amount: data.amount,
+          method: data.method,
+          notes: data.notes,
+          status: PaidStatus.PENDING, // Always PENDING for delivery module payments
+          invoiceId: data.invoiceId,
+          userId: data.userId,
+          // Transfer Bank fields
+          rekeningPenerima: data.rekeningPenerima || null,
+          namaPenerima: data.namaPenerima || null,
+          rekeningPengirim: data.rekeningPengirim || null,
+          namaPengirim: data.namaPengirim || null,
+          // Cek fields
+          nomorCek: data.nomorCek || null,
+          namaBankPenerbit: data.namaBankPenerbit || null,
+          tanggalCek: data.tanggalCek ? new Date(data.tanggalCek) : null,
+          tanggalJatuhTempo: data.tanggalJatuhTempo
+            ? new Date(data.tanggalJatuhTempo)
+            : null,
+        },
+        include: {
+          invoice: {
+            include: {
+              customer: {
+                select: {
+                  id: true,
+                  name: true,
+                  code: true,
+                },
+              },
+            },
+          },
+          user: {
+            select: {
+              id: true,
+              name: true,
+            },
+          },
+        },
+      });
+
+      return payment;
+    });
+
+    revalidatePath("/purchasing/pembayaran");
+    revalidatePath("/sales/invoice");
+    revalidatePath("/purchasing/daftar-po");
+    revalidatePath("/sales/pengiriman");
+    revalidatePath("/sales/surat-jalan");
+    revalidatePath("/sales/invoice-cancellation");
+    revalidatePath("/inventory/produk");
+
+    return { success: true, data: result };
+  } catch (error) {
+    console.error("Error creating payment from delivery:", error);
+    return {
+      success: false,
+      error:
+        error instanceof Error ? error.message : "Gagal membuat pembayaran",
     };
   }
 }

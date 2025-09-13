@@ -54,6 +54,15 @@ const columns = [
 
 const excludedAccessors = ["poDate", "dateline", "notes", "totalPayment"];
 
+// Status filter options for Purchase Order
+const purchaseOrderStatusOptions = [
+  { value: "PENDING", label: "Menunggu" },
+  { value: "PROCESSING", label: "Diproses" },
+  { value: "READY_FOR_DELIVERY", label: "Siap Kirim" },
+  { value: "COMPLETED", label: "Selesai" },
+  { value: "CANCELLED", label: "Dibatalkan" },
+];
+
 export default function DaftarPOPage() {
   const data = useSharedData();
 
@@ -72,6 +81,8 @@ export default function DaftarPOPage() {
         emptyMessage="Belum ada data purchase order"
         linkPath={`/${data.module}/${data.subModule}`}
         statusMapping={PURCHASE_ORDER_STATUS_MAPPING}
+        statusFilterOptions={purchaseOrderStatusOptions}
+        statusFilterField="status"
       />
     </div>
   );

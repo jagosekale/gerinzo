@@ -21,6 +21,7 @@ import {
   getAvailableOrders,
   getProductsWithStock,
 } from "@/lib/actions/purchaseOrders";
+import { getActiveTax } from "@/lib/actions/taxes";
 import { useRouter, useParams } from "next/navigation";
 import { useSharedData } from "@/contexts/StaticData";
 import { toast } from "sonner";
@@ -52,6 +53,7 @@ interface PurchaseOrderFormData {
   totalDiscount: number;
   totalTax: number;
   taxPercentage: number | null;
+  taxAmount: number; // Nominal pajak yang akan disimpan
   shippingCost: number;
   totalPayment: number;
   paymentDeadline: Date | null;
@@ -117,6 +119,7 @@ interface Order {
       name: string;
       unit: string;
       price: number;
+      sellingPrice?: number | null;
     };
   }[];
 }
@@ -126,6 +129,7 @@ interface Product {
   name: string;
   unit: string;
   price: number;
+  sellingPrice?: number | null;
   currentStock: number;
   code: string;
 }
@@ -163,6 +167,7 @@ export default function EditPurchaseOrderPage() {
     totalDiscount: 0,
     totalTax: 0,
     taxPercentage: null,
+    taxAmount: 0, // Nominal pajak yang akan disimpan
     shippingCost: 0,
     totalPayment: 0,
     paymentDeadline: null,
@@ -207,10 +212,11 @@ export default function EditPurchaseOrderPage() {
         // Only fetch data if user is available and we have purchaseOrderId
         if (!user?.id || !purchaseOrderId) return;
 
-        const [orders, products, purchaseOrder] = await Promise.all([
+        const [orders, products, purchaseOrder, activeTax] = await Promise.all([
           getAvailableOrders(purchaseOrderId), // Pass current PO ID to include its order
           getProductsWithStock(),
           getPurchaseOrderById(purchaseOrderId),
+          getActiveTax(),
         ]);
 
         if (!purchaseOrder) {
@@ -262,7 +268,18 @@ export default function EditPurchaseOrderPage() {
           totalAmount: purchaseOrder.totalAmount,
           totalDiscount: purchaseOrder.totalDiscount,
           totalTax: purchaseOrder.totalTax,
-          taxPercentage: purchaseOrder.taxPercentage,
+          taxPercentage:
+            purchaseOrder.taxPercentage !== null
+              ? purchaseOrder.taxPercentage
+              : activeTax
+              ? parseFloat(activeTax.nominal)
+              : null,
+          taxAmount:
+            purchaseOrder.taxAmount !== null
+              ? purchaseOrder.taxAmount
+              : activeTax
+              ? parseFloat(activeTax.nominal)
+              : 0,
           shippingCost: purchaseOrder.shippingCost || 0,
           totalPayment: purchaseOrder.totalPayment,
           paymentDeadline: purchaseOrder.paymentDeadline
@@ -319,21 +336,13 @@ export default function EditPurchaseOrderPage() {
     // Total diskon keseluruhan (item + order level) - untuk tampilan saja
     const totalDiscount = totalItemDiscount + orderLevelDiscountAmount;
 
-    // Taxable amount adalah subtotal dikurangi order level discount saja
-    // (diskon item sudah dikurangi di subtotal)
-    const taxableAmount = subtotal - orderLevelDiscountAmount;
-    const totalTax = Math.max(
-      0,
-      (taxableAmount * (formData.taxPercentage || 0)) / 100
-    );
+    // Pajak hanya ditampilkan sebagai informasi, tidak dihitung dalam total
+    const totalTax = 0; // Hapus kalkulasi pajak
 
-    // Total pembayaran: subtotal - order level discount + tax + shipping
+    // Total pembayaran: subtotal - order level discount + shipping (tanpa pajak)
     // (diskon item sudah dikurangi di subtotal)
     const totalPayment =
-      subtotal -
-      orderLevelDiscountAmount +
-      totalTax +
-      (formData.shippingCost || 0);
+      subtotal - orderLevelDiscountAmount + (formData.shippingCost || 0);
 
     return {
       subtotal,
@@ -433,7 +442,7 @@ export default function EditPurchaseOrderPage() {
 
     if (order) {
       const items: PurchaseOrderItemFormData[] = order.orderItems.map(item => {
-        const price = item.products.price;
+        const price = item.products.sellingPrice || item.products.price;
         const quantity = item.quantity;
         const discount = item.discount || 0;
         const priceAfterDiscount = price - discount;
@@ -495,13 +504,14 @@ export default function EditPurchaseOrderPage() {
     if (field === "productId") {
       const product = availableProducts.find(p => p.id === value);
       if (product) {
-        currentItem.price = product.price;
+        currentItem.price = product.sellingPrice || product.price;
         const itemDiscountAmount = calculateItemDiscount(
-          product.price,
+          product.sellingPrice || product.price,
           currentItem.discount || 0,
           currentItem.discountType || "AMOUNT"
         );
-        const priceAfterDiscount = product.price - itemDiscountAmount;
+        const priceAfterDiscount =
+          (product.sellingPrice || product.price) - itemDiscountAmount;
         currentItem.totalPrice =
           priceAfterDiscount * (currentItem.quantity || 0);
       }
@@ -1085,6 +1095,10 @@ export default function EditPurchaseOrderPage() {
                       colSpan={5}
                     >
                       Subtotal:
+                      <div className="text-xs font-normal text-gray-500 dark:text-gray-400 mt-1">
+                        (Pajak {formData.taxPercentage || 0}% sudah dihitung
+                        dalam subtotal)
+                      </div>
                     </td>
                     <td className="font-bold border border-gray-200 dark:border-gray-600 px-2 py-2 text-m text-right dark:text-gray-100">
                       {formatRupiah(formData.totalAmount)}
@@ -1099,48 +1113,6 @@ export default function EditPurchaseOrderPage() {
         <div className="mt-6 border-t pt-4 border-gray-200 dark:border-gray-600">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-4">
-              <FormField
-                label="Potongan Keseluruhan"
-                errorMessage={formErrors.orderLevelDiscount}
-              >
-                <div className="flex gap-2">
-                  <div className="relative flex-1">
-                    <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500">
-                      {formData.orderLevelDiscountType === "PERCENTAGE"
-                        ? "%"
-                        : "Rp"}
-                    </span>
-                    <Input
-                      type="text"
-                      name="orderLevelDiscount"
-                      value={formData.orderLevelDiscount.toLocaleString(
-                        "id-ID"
-                      )}
-                      onChange={e => {
-                        const value =
-                          parseFloat(e.target.value.replace(/\D/g, "")) || 0;
-                        handleInputChange("orderLevelDiscount", value);
-                      }}
-                      className="pl-10"
-                      placeholder="0"
-                    />
-                  </div>
-                  <select
-                    name="orderLevelDiscountType"
-                    value={formData.orderLevelDiscountType}
-                    onChange={e =>
-                      handleInputChange(
-                        "orderLevelDiscountType",
-                        e.target.value as "AMOUNT" | "PERCENTAGE"
-                      )
-                    }
-                    className={`w-24 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-900 dark:text-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 ${""}`}
-                  >
-                    <option value="AMOUNT">Rp</option>
-                    <option value="PERCENTAGE">%</option>
-                  </select>
-                </div>
-              </FormField>
               <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-lg">
                 <h4 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
                   Detail Potongan
@@ -1175,6 +1147,44 @@ export default function EditPurchaseOrderPage() {
               </div>
             </div>
             <div className="space-y-3">
+              <div className="flex justify-between">
+                <span className="text-gray-700 dark:text-gray-300">
+                  Potongan Keseluruhan:
+                </span>
+                <div className="flex gap-2">
+                  <select
+                    name="orderLevelDiscountType"
+                    value={formData.orderLevelDiscountType}
+                    onChange={e =>
+                      handleInputChange(
+                        "orderLevelDiscountType",
+                        e.target.value as "AMOUNT" | "PERCENTAGE"
+                      )
+                    }
+                    className="w-14 px-1 py-1 text-sm border border-gray-300 dark:border-gray-600 rounded dark:bg-gray-900 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  >
+                    <option value="AMOUNT">Rp</option>
+                    <option value="PERCENTAGE">%</option>
+                  </select>
+                  <div className="w-25">
+                    <Input
+                      type="text"
+                      name="orderLevelDiscount"
+                      value={formData.orderLevelDiscount.toLocaleString(
+                        "id-ID"
+                      )}
+                      onChange={e => {
+                        const value =
+                          parseFloat(e.target.value.replace(/\D/g, "")) || 0;
+                        handleInputChange("orderLevelDiscount", value);
+                      }}
+                      className="py-1 text-sm h-8"
+                      placeholder="0"
+                    />
+                  </div>
+                </div>
+              </div>
+
               {/* Sub setelah potongan */}
               <div className="flex justify-between">
                 <span className="text-gray-700 dark:text-gray-300">
@@ -1185,33 +1195,6 @@ export default function EditPurchaseOrderPage() {
                     calculations.subtotal -
                       calculations.orderLevelDiscountAmount
                   )}
-                </span>
-              </div>
-              {/* Pajak */}
-              <div className="flex justify-between items-center">
-                <div className="flex flex-col gap-1">
-                  <div className="flex items-center gap-2 text-gray-600 dark:text-gray-400">
-                    <span>Pajak</span>
-                    <TaxSelect
-                      value={formData.taxPercentage?.toString() || ""}
-                      onChange={value => {
-                        const taxPercentage =
-                          value === "" ? null : parseFloat(value);
-                        handleInputChange("taxPercentage", taxPercentage);
-                      }}
-                      name="taxPercentage"
-                      returnValue="percentage"
-                      className={`dark:bg-gray-700 dark:text-gray-300 dark:border-gray-600 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500 ${""}`}
-                    />
-                  </div>
-                  {formErrors.taxPercentage && (
-                    <div className="text-xs text-red-500">
-                      {formErrors.taxPercentage}
-                    </div>
-                  )}
-                </div>
-                <span className="font-medium text-gray-900 dark:text-gray-100">
-                  {formatRupiah(formData.totalTax)}
                 </span>
               </div>
 

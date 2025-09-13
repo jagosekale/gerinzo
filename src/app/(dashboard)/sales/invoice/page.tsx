@@ -75,12 +75,27 @@ const columns = [
   },
 ];
 
-const excludedAccessors = ["invoiceDate", "dueDate", "notes", "totalAmount"];
+const excludedAccessors = [
+  "invoiceDate",
+  "dueDate",
+  "notes",
+  "totalAmount",
+  "status",
+];
+
+// Status filter options for Invoice
+const invoiceStatusOptions = [
+  { value: "DRAFT", label: "Draft" },
+  { value: "SENT", label: "Terkirim" },
+  { value: "DELIVERED", label: "Dikirim" },
+  { value: "PAID", label: "Dibayar" },
+  { value: "COMPLETED", label: "Selesai" },
+  { value: "CANCELLED", label: "Dibatalkan" },
+  { value: "RETURNED", label: "Dikembalikan" },
+];
 
 export default function InvoicePage() {
   const data = useSharedData();
-
-  console.log(data);
 
   // Add safety checks for data
   if (!data) {
@@ -106,6 +121,8 @@ export default function InvoicePage() {
         emptyMessage="Belum ada data invoice"
         linkPath={`/${data.module}/${data.subModule}`}
         statusMapping={INVOICE_STATUS_MAPPING}
+        statusFilterOptions={invoiceStatusOptions}
+        statusFilterField="status"
       />
     </div>
   );

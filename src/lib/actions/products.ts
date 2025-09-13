@@ -4,6 +4,29 @@ import db from "@/lib/db";
 import { Products } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 
+// Utility function to calculate selling price with tax and round to thousands
+export async function calculateSellingPrice(
+  basePrice: number,
+  taxPercentage: number
+): Promise<number | 0> {
+  const priceWithTax = basePrice * (1 + taxPercentage / 100);
+  // Round to nearest thousand (e.g., 1500 becomes 2000, 1200 becomes 1000)
+  return Math.ceil(priceWithTax / 1000) * 1000;
+}
+
+// Get active tax from database
+export async function getActiveTaxForProducts() {
+  try {
+    const activeTax = await (db as any).taxs.findFirst({
+      where: { isActive: true },
+    });
+    return activeTax;
+  } catch (error) {
+    console.error("Error fetching active tax:", error);
+    return null;
+  }
+}
+
 export type ProductFormData = {
   code: string;
   name: string;
@@ -11,10 +34,12 @@ export type ProductFormData = {
   unit: string;
   price: number;
   cost: number;
+  sellingPrice?: number;
   minStock: number;
   currentStock: number;
   isActive: boolean;
   categoryId: string;
+  taxId?: string;
   bottlesPerCrate?: number | null;
 };
 
@@ -36,6 +61,14 @@ export async function getProducts(): Promise<ProductWithCategory[]> {
             name: true,
           },
         },
+        // TODO: Uncomment after Prisma client is regenerated
+        // tax: {
+        //   select: {
+        //     id: true,
+        //     nominal: true,
+        //     isActive: true,
+        //   },
+        // },
       },
       orderBy: {
         createdAt: "desc",
@@ -56,6 +89,8 @@ export async function getProductById(id: string): Promise<Products | null> {
       where: { id },
       include: {
         category: true,
+        // TODO: Uncomment after Prisma client is regenerated
+        // tax: true,
       },
     });
 
@@ -69,20 +104,31 @@ export async function getProductById(id: string): Promise<Products | null> {
 // Create new product
 export async function createProduct(data: ProductFormData) {
   try {
+    // Create basic product data first
+    const productData: any = {
+      code: data.code,
+      name: data.name,
+      description: data.description || null,
+      unit: data.unit,
+      price: data.price,
+      cost: data.cost,
+      minStock: data.minStock,
+      currentStock: data.currentStock,
+      isActive: data.isActive,
+      categoryId: data.categoryId,
+      bottlesPerCrate: data.bottlesPerCrate || undefined,
+    };
+
+    // Add new fields if they exist in the schema
+    if (data.sellingPrice !== undefined) {
+      productData.sellingPrice = data.sellingPrice;
+    }
+    if (data.taxId) {
+      productData.taxId = data.taxId;
+    }
+
     const product = await db.products.create({
-      data: {
-        code: data.code,
-        name: data.name,
-        description: data.description || null,
-        unit: data.unit,
-        price: data.price,
-        cost: data.cost,
-        minStock: data.minStock,
-        currentStock: data.currentStock,
-        isActive: data.isActive,
-        categoryId: data.categoryId,
-        bottlesPerCrate: data.bottlesPerCrate || undefined,
-      },
+      data: productData,
     });
 
     revalidatePath("/inventory/produk");
@@ -102,20 +148,31 @@ export async function createProduct(data: ProductFormData) {
 // Update product
 export async function updateProduct(id: string, data: ProductFormData) {
   try {
+    // Create basic product data first
+    const productData: any = {
+      name: data.name,
+      description: data.description || null,
+      unit: data.unit,
+      price: data.price,
+      cost: data.cost,
+      minStock: data.minStock,
+      currentStock: data.currentStock,
+      isActive: data.isActive,
+      categoryId: data.categoryId,
+      bottlesPerCrate: data.bottlesPerCrate || undefined,
+    };
+
+    // Add new fields if they exist in the schema
+    if (data.sellingPrice !== undefined) {
+      productData.sellingPrice = data.sellingPrice;
+    }
+    if (data.taxId) {
+      productData.taxId = data.taxId;
+    }
+
     const product = await db.products.update({
       where: { id },
-      data: {
-        name: data.name,
-        description: data.description || null,
-        unit: data.unit,
-        price: data.price,
-        cost: data.cost,
-        minStock: data.minStock,
-        currentStock: data.currentStock,
-        isActive: data.isActive,
-        categoryId: data.categoryId,
-        bottlesPerCrate: data.bottlesPerCrate || undefined,
-      },
+      data: productData,
     });
 
     revalidatePath("/inventory/produk");

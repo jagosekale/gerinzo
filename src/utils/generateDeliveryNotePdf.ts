@@ -313,7 +313,7 @@ export function generateDeliveryNotePdf(data: DeliveryNoteData) {
 
   // Warehouse Staff
   doc.setFont("helvetica", "normal").setFontSize(10);
-  doc.text("Manajer Marketing", left, y);
+  doc.text("Admin" + data.companyName, left, y);
   doc.text("Penerima", left + 400, y);
   doc.text("Driver", left + 200, y);
 

@@ -9,14 +9,17 @@ export async function seedTaxes() {
     {
       nominal: "0",
       notes: "Bebas Pajak",
+      isActive: false,
     },
     {
       nominal: "11",
       notes: "PPN 11%",
+      isActive: true, // Set PPN 11% sebagai aktif
     },
     {
       nominal: "12",
       notes: "PPN 12%",
+      isActive: false,
     },
   ];
 

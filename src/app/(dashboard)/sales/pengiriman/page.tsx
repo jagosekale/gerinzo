@@ -36,23 +36,6 @@ const columns = [
     header: "Helper",
     accessor: "helper.name",
   },
-
-  {
-    header: "Catatan",
-    accessor: "notes",
-    render: (value: string) => {
-      return value ? (
-        <span
-          className="text-sm text-gray-600 dark:text-gray-400 truncate max-w-xs"
-          title={value}
-        >
-          {value.length > 50 ? `${value.substring(0, 50)}...` : value}
-        </span>
-      ) : (
-        <span className="text-gray-400 italic">-</span>
-      );
-    },
-  },
   {
     header: "Status",
     accessor: "status",

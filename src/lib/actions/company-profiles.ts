@@ -12,7 +12,11 @@ export type CompanyProfileFormData = {
   phone?: string;
   owner: string;
   bankAccountNumber: string;
-  accountType: string;
+  bankAccountNumber2?: string;
+  accountType1: string;
+  accountType2?: string;
+  accountHolderName1?: string;
+  accountHolderName2?: string;
   isActive: boolean;
 };
 
@@ -79,7 +83,11 @@ export async function createCompanyProfile(data: CompanyProfileFormData) {
         phone: data.phone || null,
         owner: data.owner,
         bankAccountNumber: data.bankAccountNumber,
-        accountType: data.accountType,
+        bankAccountNumber2: data.bankAccountNumber2 || null,
+        accountType1: data.accountType1,
+        accountType2: data.accountType2 || null,
+        accountHolderName1: data.accountHolderName1 || null,
+        accountHolderName2: data.accountHolderName2 || null,
         isActive: data.isActive,
       },
     });
@@ -122,7 +130,11 @@ export async function updateCompanyProfile(
         phone: data.phone || null,
         owner: data.owner,
         bankAccountNumber: data.bankAccountNumber,
-        accountType: data.accountType,
+        bankAccountNumber2: data.bankAccountNumber2 || null,
+        accountType1: data.accountType1,
+        accountType2: data.accountType2 || null,
+        accountHolderName1: data.accountHolderName1 || null,
+        accountHolderName2: data.accountHolderName2 || null,
         isActive: data.isActive,
       },
     });

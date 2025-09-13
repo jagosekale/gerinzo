@@ -11,7 +11,7 @@ const columns = [
   { header: "Nama", accessor: "name" },
   {
     header: "Harga",
-    accessor: "price",
+    accessor: "sellingPrice",
     // Tambahkan fungsi cell untuk memformat harga
     cell: (info: { getValue: () => number }) => formatRupiah(info.getValue()),
   },

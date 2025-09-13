@@ -11,11 +11,13 @@ import { ConfirmationModal } from "@/components/ui/common/ConfirmationModal";
 interface TaxFormData {
   nominal: string;
   notes: string;
+  isActive: boolean;
 }
 
 interface TaxFormErrors {
   nominal?: string;
   notes?: string;
+  isActive?: string;
 }
 
 export default function EditTaxPage() {
@@ -30,6 +32,7 @@ export default function EditTaxPage() {
   const [formData, setFormData] = useState<TaxFormData>({
     nominal: "",
     notes: "",
+    isActive: false,
   });
 
   const data = useSharedData();
@@ -47,6 +50,7 @@ export default function EditTaxPage() {
           setFormData({
             nominal: taxData.nominal,
             notes: taxData.notes || "",
+            isActive: taxData.isActive || false,
           });
         } else {
           toast.error("Pajak tidak ditemukan.");
@@ -85,7 +89,10 @@ export default function EditTaxPage() {
     return Object.keys(errors).length === 0;
   };
 
-  const handleInputChange = (field: keyof TaxFormData, value: string) => {
+  const handleInputChange = (
+    field: keyof TaxFormData,
+    value: string | boolean
+  ) => {
     setFormData({ ...formData, [field]: value });
 
     if (formErrors[field as keyof TaxFormErrors]) {
@@ -107,6 +114,7 @@ export default function EditTaxPage() {
       const result = await updateTax(taxId, {
         nominal: formData.nominal.trim(),
         notes: formData.notes.trim() || undefined,
+        isActive: formData.isActive,
       });
 
       if (result.success) {
@@ -223,6 +231,33 @@ export default function EditTaxPage() {
           />
           <p className="text-xs text-gray-500 mt-1">
             {formData.notes.length}/500 karakter
+          </p>
+        </FormField>
+
+        <FormField
+          label="Status Aktif"
+          htmlFor="isActive"
+          errorMessage={formErrors.isActive}
+        >
+          <div className="flex items-center space-x-2">
+            <input
+              type="checkbox"
+              id="isActive"
+              name="isActive"
+              checked={formData.isActive}
+              onChange={e => handleInputChange("isActive", e.target.checked)}
+              className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600"
+            />
+            <label
+              htmlFor="isActive"
+              className="text-sm text-gray-700 dark:text-gray-300"
+            >
+              Jadikan pajak ini sebagai pajak aktif
+            </label>
+          </div>
+          <p className="text-xs text-gray-500 mt-1">
+            Hanya satu pajak yang dapat aktif pada satu waktu. Mengaktifkan
+            pajak ini akan menonaktifkan pajak lainnya.
           </p>
         </FormField>
       </ManagementForm>

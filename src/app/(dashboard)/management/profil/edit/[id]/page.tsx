@@ -28,7 +28,11 @@ interface CompanyProfile {
   phone: string | null;
   owner: string;
   bankAccountNumber: string;
-  accountType: string;
+  bankAccountNumber2?: string | null;
+  accountType1: string;
+  accountType2?: string | null;
+  accountHolderName1?: string | null;
+  accountHolderName2?: string | null;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -60,7 +64,11 @@ export default function EditProfilPage({ params }: EditProfilPageProps) {
     phone: "",
     owner: "",
     bankAccountNumber: "",
-    accountType: "Perusahaan",
+    bankAccountNumber2: "",
+    accountType1: "Perusahaan",
+    accountType2: "",
+    accountHolderName1: "",
+    accountHolderName2: "",
     isActive: true,
   });
 
@@ -85,7 +93,11 @@ export default function EditProfilPage({ params }: EditProfilPageProps) {
             phone: result.phone || "",
             owner: result.owner,
             bankAccountNumber: result.bankAccountNumber,
-            accountType: result.accountType,
+            bankAccountNumber2: result.bankAccountNumber2 || "",
+            accountType1: result.accountType1,
+            accountType2: result.accountType2 || "",
+            accountHolderName1: result.accountHolderName1 || "",
+            accountHolderName2: result.accountHolderName2 || "",
             isActive: result.isActive,
           });
         } else {
@@ -166,7 +178,7 @@ export default function EditProfilPage({ params }: EditProfilPageProps) {
   if (!hasPermission) {
     return (
       <div className="flex items-center justify-center h-64">
-        <p className="text-red-500">
+        <p className="text-red-500 dark:text-red-400">
           Anda tidak memiliki akses ke halaman ini.
         </p>
       </div>
@@ -176,7 +188,9 @@ export default function EditProfilPage({ params }: EditProfilPageProps) {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <p>Memuat data profil perusahaan...</p>
+        <p className="text-gray-600 dark:text-gray-400">
+          Memuat data profil perusahaan...
+        </p>
       </div>
     );
   }
@@ -184,7 +198,9 @@ export default function EditProfilPage({ params }: EditProfilPageProps) {
   if (!companyProfile) {
     return (
       <div className="flex items-center justify-center h-64">
-        <p className="text-red-500">Profil perusahaan tidak ditemukan</p>
+        <p className="text-red-500 dark:text-red-400">
+          Profil perusahaan tidak ditemukan
+        </p>
       </div>
     );
   }
@@ -204,7 +220,7 @@ export default function EditProfilPage({ params }: EditProfilPageProps) {
               Kembali
             </Button>
             <div>
-              <h1 className="text-2xl font-bold text-gray-900">
+              <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
                 Edit Profil Perusahaan
               </h1>
               {/* <p className="text-sm text-gray-500">
@@ -217,8 +233,8 @@ export default function EditProfilPage({ params }: EditProfilPageProps) {
             <span
               className={`px-2 py-1 rounded text-xs font-medium ${
                 companyProfile.isActive
-                  ? "bg-green-100 text-green-800"
-                  : "bg-red-100 text-red-800"
+                  ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
+                  : "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
               }`}
             >
               {companyProfile.isActive ? "Aktif" : "Tidak Aktif"}
@@ -228,9 +244,9 @@ export default function EditProfilPage({ params }: EditProfilPageProps) {
 
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* Informasi Perusahaan */}
-          <div className="bg-white rounded-lg shadow">
-            <div className="px-6 py-4 border-b border-gray-200">
-              <h3 className="text-lg font-medium text-gray-900 flex items-center gap-2">
+          <div className="bg-white dark:bg-gray-800 rounded-lg shadow">
+            <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+              <h3 className="text-lg font-medium text-gray-900 dark:text-white flex items-center gap-2">
                 <Building2 className="h-5 w-5" />
                 Informasi Perusahaan
               </h3>
@@ -238,7 +254,7 @@ export default function EditProfilPage({ params }: EditProfilPageProps) {
             <div className="px-6 py-4 space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                     Nama Perusahaan *
                   </label>
                   <Input
@@ -251,7 +267,7 @@ export default function EditProfilPage({ params }: EditProfilPageProps) {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                     Pemilik Perusahaan *
                   </label>
                   <Input
@@ -266,7 +282,7 @@ export default function EditProfilPage({ params }: EditProfilPageProps) {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                   Alamat *
                 </label>
                 <InputTextArea
@@ -281,7 +297,7 @@ export default function EditProfilPage({ params }: EditProfilPageProps) {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                     Kota *
                   </label>
                   <Input
@@ -294,7 +310,7 @@ export default function EditProfilPage({ params }: EditProfilPageProps) {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                     Nomor Telepon
                   </label>
                   <Input
@@ -310,50 +326,122 @@ export default function EditProfilPage({ params }: EditProfilPageProps) {
           </div>
 
           {/* Informasi Perbankan */}
-          <div className="bg-white rounded-lg shadow">
-            <div className="px-6 py-4 border-b border-gray-200">
-              <h3 className="text-lg font-medium text-gray-900">
+          <div className="bg-white dark:bg-gray-800 rounded-lg shadow">
+            <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+              <h3 className="text-lg font-medium text-gray-900 dark:text-white">
                 Informasi Perbankan
               </h3>
             </div>
-            <div className="px-6 py-4 space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Nomor Rekening *
-                  </label>
-                  <Input
-                    name="bankAccount"
-                    type="text"
-                    value={formData.bankAccountNumber}
-                    onChange={e =>
-                      handleInputChange("bankAccountNumber", e.target.value)
-                    }
-                    placeholder="Masukkan nomor rekening"
-                    required
-                  />
+            <div className="px-6 py-4 space-y-6">
+              {/* Rekening Bank 1 */}
+              <div>
+                <h4 className="text-md font-semibold text-gray-700 dark:text-gray-300 mb-4">
+                  Rekening Bank 1
+                </h4>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      Nomor Rekening *
+                    </label>
+                    <Input
+                      name="bankAccount"
+                      type="text"
+                      value={formData.bankAccountNumber}
+                      onChange={e =>
+                        handleInputChange("bankAccountNumber", e.target.value)
+                      }
+                      placeholder="Masukkan nomor rekening utama"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      Jenis Nasabah *
+                    </label>
+                    <Input
+                      name="accountType1"
+                      type="text"
+                      value={formData.accountType1}
+                      onChange={e =>
+                        handleInputChange("accountType1", e.target.value)
+                      }
+                      placeholder="Masukkan jenis nasabah (contoh: Perusahaan, Perorangan, UMKM, Korporasi)"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      Nama Penerima *
+                    </label>
+                    <Input
+                      name="accountHolderName1"
+                      type="text"
+                      value={formData.accountHolderName1}
+                      onChange={e =>
+                        handleInputChange("accountHolderName1", e.target.value)
+                      }
+                      placeholder="Masukkan nama penerima rekening"
+                      required
+                    />
+                  </div>
                 </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Jenis Nasabah *
-                  </label>
-                  <Input
-                    name="accountType"
-                    type="text"
-                    value={formData.accountType}
-                    onChange={e =>
-                      handleInputChange("accountType", e.target.value)
-                    }
-                    placeholder="Masukkan jenis nasabah (contoh: Perusahaan, Perorangan, UMKM, Korporasi)"
-                    required
-                  />
+              </div>
+
+              {/* Rekening Bank 2 */}
+              <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
+                <h4 className="text-md font-semibold text-gray-700 dark:text-gray-300 mb-4">
+                  Rekening Bank 2 (Opsional)
+                </h4>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      Nomor Rekening
+                    </label>
+                    <Input
+                      name="bankAccount2"
+                      type="text"
+                      value={formData.bankAccountNumber2}
+                      onChange={e =>
+                        handleInputChange("bankAccountNumber2", e.target.value)
+                      }
+                      placeholder="Masukkan nomor rekening kedua (opsional)"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      Jenis Nasabah
+                    </label>
+                    <Input
+                      name="accountType2"
+                      type="text"
+                      value={formData.accountType2}
+                      onChange={e =>
+                        handleInputChange("accountType2", e.target.value)
+                      }
+                      placeholder="Masukkan jenis nasabah untuk rekening kedua"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      Nama Penerima
+                    </label>
+                    <Input
+                      name="accountHolderName2"
+                      type="text"
+                      value={formData.accountHolderName2}
+                      onChange={e =>
+                        handleInputChange("accountHolderName2", e.target.value)
+                      }
+                      placeholder="Masukkan nama penerima rekening kedua"
+                    />
+                  </div>
                 </div>
               </div>
             </div>
           </div>
 
           {/* Status & Actions */}
-          <div className="bg-white rounded-lg shadow">
+          <div className="bg-white dark:bg-gray-800 rounded-lg shadow">
             {/* <div className="px-6 py-4 border-b border-gray-200">
               <h3 className="text-lg font-medium text-gray-900">
                 Status & Tindakan
@@ -378,7 +466,7 @@ export default function EditProfilPage({ params }: EditProfilPageProps) {
                 </label>
               </div> */}
 
-              <div className="flex items-center justify-between border-t border-gray-200">
+              <div className="flex items-center justify-between border-t border-gray-200 dark:border-gray-700">
                 <Button
                   type="button"
                   variant="outline"
@@ -405,15 +493,15 @@ export default function EditProfilPage({ params }: EditProfilPageProps) {
         {/* Delete Confirmation Modal */}
         {showDeleteConfirm && (
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-            <div className="bg-white rounded-lg shadow-lg w-full max-w-md mx-4">
-              <div className="px-6 py-4 border-b border-gray-200">
-                <h3 className="text-lg font-medium text-red-600 flex items-center gap-2">
+            <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg w-full max-w-md mx-4">
+              <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+                <h3 className="text-lg font-medium text-red-600 dark:text-red-400 flex items-center gap-2">
                   <AlertTriangle className="h-5 w-5" />
                   Konfirmasi Hapus
                 </h3>
               </div>
               <div className="px-6 py-4 space-y-4">
-                <p className="text-sm text-gray-600">
+                <p className="text-sm text-gray-600 dark:text-gray-400">
                   Apakah Anda yakin ingin menghapus profil perusahaan ini?
                   Tindakan ini tidak dapat dibatalkan.
                 </p>

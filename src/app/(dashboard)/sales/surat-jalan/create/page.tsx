@@ -471,13 +471,13 @@ export default function CreateDeliveryNotePage() {
               </div>
             </div>
 
-            {/* Item Invoice */}
+            {/* Item Surat Jalan */}
             {selectedInvoice.invoiceItems &&
               selectedInvoice.invoiceItems.length > 0 && (
                 <div className="mt-6">
                   <div className="flex justify-between items-center mb-4">
                     <h3 className="text-lg font-medium text-gray-900 dark:text-gray-300">
-                      Item Invoice
+                      Item Surat Jalan
                     </h3>
                   </div>
                   <div className="overflow-x-auto shadow-sm">

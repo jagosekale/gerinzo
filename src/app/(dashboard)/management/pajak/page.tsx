@@ -16,9 +16,27 @@ const columns = [
       return new Date(value).toLocaleDateString("id-ID");
     },
   },
+  {
+    header: "Status",
+    accessor: "isActive",
+    cell: (info: { getValue: () => boolean }) => {
+      const isActive = info.getValue();
+      return (
+        <span
+          className={`px-2 py-1 rounded-full text-xs font-medium ${
+            isActive
+              ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300"
+              : "bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-300"
+          }`}
+        >
+          {isActive ? "Aktif" : "Tidak Aktif"}
+        </span>
+      );
+    },
+  },
 ];
 
-const excludedAccessors = ["nominal", "notes"];
+const excludedAccessors = ["nominal", "notes", "isActive"];
 
 export default function TaxPage() {
   const data = useSharedData();

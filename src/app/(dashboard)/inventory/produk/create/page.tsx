@@ -10,7 +10,12 @@ import {
   ManagementForm,
   Select,
 } from "@/components/ui";
-import { createProduct } from "@/lib/actions/products";
+import { createProduct, getActiveTaxForProducts } from "@/lib/actions/products";
+import {
+  calculateSellingPrice,
+  validateProductData,
+  formatCurrency,
+} from "@/utils/productCalculations";
 import { getActiveCategories } from "@/lib/actions/categories";
 import { useRouter } from "next/navigation";
 import { useSharedData } from "@/contexts/StaticData";
@@ -23,10 +28,12 @@ interface ProductFormData {
   unit: string;
   price: number;
   cost: number;
+  sellingPrice: number;
   minStock: number;
   currentStock: number;
   isActive: boolean;
   categoryId: string;
+  taxId: string;
   bottlesPerCrate: number | null;
 }
 
@@ -37,9 +44,11 @@ interface ProductFormErrors {
   unit?: string;
   price?: string;
   cost?: string;
+  sellingPrice?: string;
   minStock?: string;
   currentStock?: string;
   categoryId?: string;
+  taxId?: string;
   isActive?: string;
   bottlesPerCrate?: string;
 }
@@ -50,6 +59,12 @@ interface Category {
   isActive: boolean;
 }
 
+interface Tax {
+  id: string;
+  nominal: string;
+  isActive: boolean;
+}
+
 export default function CreateProductPage() {
   const data = useSharedData();
   const router = useRouter();
@@ -57,6 +72,7 @@ export default function CreateProductPage() {
   const [isLoadingData, setIsLoadingData] = useState(true);
   const [errorLoadingData, setErrorLoadingData] = useState<string | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [activeTax, setActiveTax] = useState<Tax | null>(null);
 
   const [formData, setFormData] = useState<ProductFormData>({
     code: "",
@@ -65,10 +81,12 @@ export default function CreateProductPage() {
     unit: "",
     price: 0,
     cost: 0,
+    sellingPrice: 0,
     minStock: 0,
     currentStock: 0,
     isActive: true,
     categoryId: "",
+    taxId: "",
     bottlesPerCrate: null,
   });
 
@@ -80,14 +98,24 @@ export default function CreateProductPage() {
         setIsLoadingData(true);
         setErrorLoadingData(null);
 
-        // Fetch Categories
-        const categoriesData = await getActiveCategories();
+        // Fetch Categories and active tax
+        const [categoriesData, activeTaxData] = await Promise.all([
+          getActiveCategories(),
+          getActiveTaxForProducts(),
+        ]);
+
         const mappedCategories = categoriesData.map(cat => ({
           id: cat.id,
           name: cat.name,
           isActive: cat.isActive,
         }));
         setCategories(mappedCategories);
+        setActiveTax(activeTaxData);
+
+        // Set default tax if available
+        if (activeTaxData) {
+          setFormData(prev => ({ ...prev, taxId: activeTaxData.id }));
+        }
 
         // Tidak generate kode otomatis, biarkan user input manual
       } catch (error: any) {
@@ -105,54 +133,23 @@ export default function CreateProductPage() {
     fetchData();
   }, []);
 
+  // Auto-calculation pajak dihapus sesuai revisi
+  // Harga jual tetap bisa dihitung manual atau otomatis tapi tidak berdasarkan pajak
+  useEffect(() => {
+    if (formData.price > 0 && activeTax) {
+      const taxPercentage = parseFloat(activeTax.nominal);
+      const calculatedSellingPrice = calculateSellingPrice(
+        formData.price,
+        taxPercentage
+      );
+      setFormData(prev => ({ ...prev, sellingPrice: calculatedSellingPrice }));
+    }
+  }, [formData.price, activeTax]);
+
   const validateForm = (): boolean => {
-    const errors: ProductFormErrors = {};
-
-    if (!formData.code.trim()) {
-      errors.code = "Kode produk tidak boleh kosong.";
-    }
-
-    if (!formData.name.trim()) {
-      errors.name = "Nama produk wajib diisi";
-    } else if (formData.name.trim().length < 2) {
-      errors.name = "Nama produk minimal 2 karakter";
-    }
-
-    if (!formData.unit.trim()) {
-      errors.unit = "Satuan wajib diisi";
-    }
-
-    if (formData.price <= 0) {
-      errors.price = "Harga jual harus lebih dari 0";
-    }
-
-    if (formData.cost < 0) {
-      errors.cost = "HPP tidak boleh negatif";
-    }
-
-    if (formData.minStock < 0) {
-      errors.minStock = "Stok minimum tidak boleh negatif";
-    }
-
-    if (formData.currentStock < 0) {
-      errors.currentStock = "Stok saat ini tidak boleh negatif";
-    }
-
-    if (!formData.categoryId) {
-      errors.categoryId = "Kategori wajib dipilih";
-    }
-
-    if (formData.description && formData.description.length > 500) {
-      errors.description = "Deskripsi tidak boleh lebih dari 500 karakter";
-    }
-
-    if (formData.bottlesPerCrate !== null && formData.bottlesPerCrate <= 0) {
-      errors.bottlesPerCrate =
-        "Jumlah botol per krat harus lebih dari 0 jika diisi";
-    }
-
+    const { errors, isValid } = validateProductData(formData);
     setFormErrors(errors);
-    return Object.keys(errors).length === 0;
+    return isValid;
   };
 
   const handleInputChange = (
@@ -184,10 +181,12 @@ export default function CreateProductPage() {
         unit: formData.unit.trim(),
         price: formData.price,
         cost: formData.cost,
+        sellingPrice: formData.sellingPrice,
         minStock: formData.minStock,
         currentStock: formData.currentStock,
         isActive: formData.isActive,
         categoryId: formData.categoryId,
+        taxId: formData.taxId || undefined,
         bottlesPerCrate: formData.bottlesPerCrate,
       });
 
@@ -385,6 +384,9 @@ export default function CreateProductPage() {
               min="0"
               step="0.01"
             />
+            <p className="text-xs text-gray-500 mt-1">
+              Harga dasar sebelum ditambah pajak
+            </p>
           </FormField>
 
           <FormField
@@ -406,6 +408,37 @@ export default function CreateProductPage() {
             />
           </FormField>
         </div>
+
+        <FormField
+          label="Harga Jual (Termasuk Pajak)"
+          htmlFor="sellingPrice"
+          required
+          errorMessage={formErrors.sellingPrice}
+        >
+          <Input
+            format="rupiah"
+            type="number"
+            name="sellingPrice"
+            value={formData.sellingPrice.toString()}
+            onChange={e =>
+              handleInputChange("sellingPrice", parseFloat(e.target.value) || 0)
+            }
+            min="0"
+            step="1000"
+          />
+          <div className="text-xs text-gray-500 mt-1">
+            {activeTax ? (
+              <span>
+                Pajak aktif saat ini: {activeTax.nominal}% (kalkulasi pajak
+                sudah terakumulasi pada barang)
+              </span>
+            ) : (
+              <span className="text-amber-600">
+                Tidak ada pajak aktif saat ini
+              </span>
+            )}
+          </div>
+        </FormField>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <FormField
