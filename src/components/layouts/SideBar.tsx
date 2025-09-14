@@ -254,6 +254,14 @@ export default function SideBar({
             children: [],
             roles: ["OWNER", "ADMIN"],
           },
+          {
+            id: "tukar-guling",
+            label: "Tukar Guling",
+            icon: "🔄",
+            href: "/sales/tukar",
+            children: [],
+            roles: ["OWNER", "ADMIN"],
+          },
         ],
       },
       {
@@ -410,6 +418,14 @@ export default function SideBar({
             href: "/management/kategori",
             children: [],
             roles: ["WAREHOUSE", "OWNER"],
+          },
+          {
+            id: "kustomer",
+            label: "Kostumer",
+            icon: "👥",
+            href: "/management/kustomer",
+            children: [],
+            roles: ["OWNER", "ADMIN"],
           },
           {
             id: "pajak",

@@ -156,7 +156,7 @@ export async function deleteCustomer(id: string) {
       return {
         success: false,
         error:
-          "Cannot delete customer with existing transactions. Please remove all related records first.",
+          "Tidak dapat menghapus customer yang memiliki transaksi. Harap hapus semua data terkait terlebih dahulu.",
       };
     }
 
@@ -168,7 +168,7 @@ export async function deleteCustomer(id: string) {
     return { success: true };
   } catch (error) {
     console.error("Error deleting customer:", error);
-    return { success: false, error: "Failed to delete customer" };
+    return { success: false, error: "Gagal Menghapus kustomer" };
   }
 }
 

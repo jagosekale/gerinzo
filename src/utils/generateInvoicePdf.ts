@@ -374,7 +374,7 @@ export function generateInvoicePdf(data: InvoiceData) {
   // TTD & Penutup
   y += 45;
   doc.setFont("helvetica", "bold");
-  doc.text("Admin" + data.companyName, pageWidth - 180, y);
+  doc.text("Admin " + data.companyName, pageWidth - 180, y);
   y += 45; // Increased space for signature
   doc.setFont("helvetica", "normal");
   doc.text("", pageWidth - 180, y);

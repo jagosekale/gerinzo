@@ -31,7 +31,6 @@ model Store {
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
   fieldVisits FieldVisit[]
-  orders      Orders[]
 
   @@map("stores")
 }
@@ -87,6 +86,8 @@ model Products {
   salesReturnItems     SalesReturnItems[]
   stockMovements       StockMovements[]
   stockOpnameItems     StockOpnameItems[]
+  oldSwapItems         SwapDetails[]      @relation("OldSwapItem")
+  replacementSwapItems SwapDetails[]      @relation("ReplacementSwapItem")
 
   @@map("products")
 }
@@ -124,6 +125,7 @@ model Users {
   stockOpnames          StockOpnames[]
   transactions          Transactions[]
   userNotifications     UserNotifications[]
+  createdSwaps          Swaps[]             @relation("SwapCreator")
 
   @@map("users")
 }
@@ -235,7 +237,6 @@ model Orders {
   dueDate              DateTime
   discountType         DiscountType?    @default(OVERALL)
   paymentDeadline      DateTime?
-  storeId              String?
   paymentType          PaymentType      @default(IMMEDIATE)
   discountUnit         DiscountUnit     @default(AMOUNT)
   totalDiscount        Float            @default(0)
@@ -243,7 +244,6 @@ model Orders {
   orderItems           OrderItems[]
   customer             Customers        @relation(fields: [customerId], references: [id])
   sales                Users            @relation(fields: [salesId], references: [id])
-  store                Store?           @relation(fields: [storeId], references: [id])
   purchaseOrders       PurchaseOrders[]
   salesReturns         SalesReturns[]
   StockMovements       StockMovements[]
@@ -333,6 +333,7 @@ model Invoices {
   updater           Users?            @relation("InvoiceUpdater", fields: [updatedBy], references: [id])
   payments          Payments[]
   salesReturns      SalesReturns[]
+  swaps             Swaps[]
 
   @@map("invoices")
 }
@@ -430,12 +431,14 @@ model StockMovements {
   ManagementStockItemsId String?
   stockOpnameItemId      String?
   productionItemsId      String?
+  swapId                 String?
   managementStockItemId  ManagementStockItems? @relation(fields: [ManagementStockItemsId], references: [id])
   orderId                Orders?               @relation(fields: [ordersId], references: [id])
   products               Products              @relation(fields: [productId], references: [id])
   productionLogItemId    ProductionItems?      @relation(fields: [productionItemsId], references: [id])
   stockOpnameItem        StockOpnameItems?     @relation(fields: [stockOpnameItemId], references: [id], onDelete: Cascade)
   users                  Users                 @relation(fields: [userId], references: [id])
+  swap                   Swaps?                @relation(fields: [swapId], references: [id])
 
   @@map("stock_movements")
 }
@@ -861,6 +864,8 @@ enum StockMovementType {
   ADJUSTMENT_IN
   ADJUSTMENT_OUT
   OPNAME_ADJUSTMENT
+  SWAP_OUT
+  SWAP_IN
 }
 
 enum TransactionType {
@@ -937,4 +942,45 @@ enum DeliveryItemStatus {
   PARTIALLY_RETURNED
   RETURNED
   CANCELLED
+}
+
+model Swaps {
+  id             String           @id @default(cuid())
+  invoiceId      String
+  swapDate       DateTime         @default(now())
+  status         SwapStatus       @default(PENDING)
+  notes          String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  createdBy      String?
+  code           String           @unique
+  invoice        Invoices         @relation(fields: [invoiceId], references: [id])
+  creator        Users?           @relation("SwapCreator", fields: [createdBy], references: [id])
+  swapDetails    SwapDetails[]
+  stockMovements StockMovements[]
+
+  @@map("swaps")
+}
+
+model SwapDetails {
+  id                   String   @id @default(cuid())
+  swapId               String
+  oldItemId            String
+  replacementItemId    String
+  oldItemCogs          Float
+  replacementItemCogs  Float
+  quantity             Float    @default(1)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  swap                 Swaps    @relation(fields: [swapId], references: [id], onDelete: Cascade)
+  oldItem              Products @relation("OldSwapItem", fields: [oldItemId], references: [id])
+  replacementItem      Products @relation("ReplacementSwapItem", fields: [replacementItemId], references: [id])
+
+  @@map("swap_details")
+}
+
+enum SwapStatus {
+  PENDING
+  COMPLETED
+  CANCELED
 }

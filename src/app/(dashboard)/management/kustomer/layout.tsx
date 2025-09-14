@@ -14,7 +14,7 @@ export default async function KustomerLayout({
   // Data defined or fetched on the server side
   const myStaticData = {
     module: "management",
-    subModule: "Kostumer",
+    subModule: "kustomer",
     allowedRole: ["OWNER", "ADMIN"],
     data: await getCustomers(), // Await the async function
   };

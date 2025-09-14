@@ -13,6 +13,7 @@ export type StockMovementFormData = {
   userId: string;
   ordersId?: string;
   productionItemsId?: string;
+  swapId?: string;
 };
 
 export type StockMovementWithRelations = StockMovements & {
@@ -37,6 +38,11 @@ export type StockMovementWithRelations = StockMovements & {
       id: string;
       productionDate: Date;
     };
+  } | null;
+  swap?: {
+    id: string;
+    code: string;
+    swapDate: Date;
   } | null;
 };
 
@@ -106,6 +112,13 @@ export async function getStockMovements(
               },
             },
           },
+          swap: {
+            select: {
+              id: true,
+              code: true,
+              swapDate: true,
+            },
+          },
         },
         orderBy: {
           movementDate: "desc",
@@ -166,6 +179,13 @@ export async function getAllStockMovements(): Promise<
             },
           },
         },
+        swap: {
+          select: {
+            id: true,
+            code: true,
+            swapDate: true,
+          },
+        },
       },
       orderBy: {
         movementDate: "desc",
@@ -219,6 +239,13 @@ export async function getStockMovementById(
             },
           },
         },
+        swap: {
+          select: {
+            id: true,
+            code: true,
+            swapDate: true,
+          },
+        },
       },
     });
 
@@ -250,10 +277,12 @@ export async function createStockMovement(data: StockMovementFormData) {
       case "PRODUCTION_IN":
       case "RETURN_IN":
       case "ADJUSTMENT_IN":
+      case "SWAP_IN":
         newStock = previousStock + data.quantity;
         break;
       case "SALES_OUT":
       case "ADJUSTMENT_OUT":
+      case "SWAP_OUT":
         newStock = previousStock - data.quantity;
         if (newStock < 0) {
           return { success: false, error: "Insufficient stock" };
@@ -266,7 +295,7 @@ export async function createStockMovement(data: StockMovementFormData) {
     }
 
     // Create stock movement and update product stock in a transaction
-    const result = await db.$transaction(async (tx) => {
+    const result = await db.$transaction(async tx => {
       const stockMovement = await tx.stockMovements.create({
         data: {
           type: data.type,
@@ -279,6 +308,7 @@ export async function createStockMovement(data: StockMovementFormData) {
           userId: data.userId,
           ordersId: data.ordersId,
           productionItemsId: data.productionItemsId,
+          swapId: data.swapId,
         },
       });
 
@@ -323,7 +353,7 @@ export async function updateStockMovement(
       };
     }
 
-    const result = await db.$transaction(async (tx) => {
+    const result = await db.$transaction(async tx => {
       // Revert the previous stock change
       const revertedStock = currentMovement.previousStock;
 
@@ -404,7 +434,7 @@ export async function deleteStockMovement(id: string) {
       };
     }
 
-    const result = await db.$transaction(async (tx) => {
+    const result = await db.$transaction(async tx => {
       // Revert the stock change
       await tx.products.update({
         where: { id: stockMovement.productId },
@@ -516,6 +546,19 @@ export async function getStockMovementTypes(): Promise<
       label: "Penyesuaian Opname",
       description: "Penyesuaian dari hasil Stok Opname",
       allowManualCreation: true,
+    },
+    {
+      value: "SWAP_IN",
+      label: "Tukar Guling Masuk",
+      description:
+        "Stok masuk dari barang yang dikembalikan dalam tukar guling",
+      allowManualCreation: false,
+    },
+    {
+      value: "SWAP_OUT",
+      label: "Tukar Guling Keluar",
+      description: "Stok keluar untuk barang pengganti dalam tukar guling",
+      allowManualCreation: false,
     },
   ];
 }

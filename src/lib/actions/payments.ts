@@ -2,6 +2,7 @@
 "use server";
 
 import db from "@/lib/db";
+import { generateCodeByTable } from "@/utils/getCode";
 import {
   Payments,
   PaymentStatus,
@@ -21,6 +22,7 @@ export type PaymentFormData = {
   proofUrl?: string;
   invoiceId: string;
   userId: string;
+  status?: string; // Add status field
 
   // Transfer Bank fields
   rekeningPenerima?: string;
@@ -269,17 +271,30 @@ export async function createPayment(data: PaymentFormData) {
       let newPaymentStatus: PaymentStatus;
       let paymentStatus: PaidStatus; // Determine status based on payment amount
 
-      if (newRemainingAmount <= 0) {
-        newPaymentStatus = "PAID";
-        // Automatically set payment status to CLEARED if invoice is fully paid
-        paymentStatus = "CLEARED" as PaidStatus;
-      } else if (newPaidAmount > 0) {
-        newPaymentStatus = "PARTIALLY_PAID";
-        // Set payment status to PARTIALLY_PAID if invoice is partially paid
-        paymentStatus = "PARTIALLY_PAID" as PaidStatus;
+      // Use status from form data if provided, otherwise calculate automatically
+      if (data.status) {
+        paymentStatus = data.status as PaidStatus;
       } else {
-        newPaymentStatus = "UNPAID";
-        paymentStatus = "PARTIALLY_PAID" as PaidStatus;
+        // Auto-calculate status based on payment amount
+        if (newRemainingAmount <= 0) {
+          newPaymentStatus = "PAID";
+          paymentStatus = "CLEARED" as PaidStatus;
+        } else if (newPaidAmount > 0) {
+          newPaymentStatus = "PARTIALLY_PAID";
+          paymentStatus = "PARTIALLY_PAID" as PaidStatus;
+        } else {
+          newPaymentStatus = "UNPAID";
+          paymentStatus = "PARTIALLY_PAID" as PaidStatus;
+        }
+      }
+
+      // Set invoice payment status based on payment status
+      if (paymentStatus === "CLEARED") {
+        newPaymentStatus = newRemainingAmount <= 0 ? "PAID" : "PARTIALLY_PAID";
+      } else if (paymentStatus === "PARTIALLY_PAID") {
+        newPaymentStatus = "PARTIALLY_PAID";
+      } else {
+        newPaymentStatus = newPaidAmount > 0 ? "PARTIALLY_PAID" : "UNPAID";
       }
 
       // Create payment with potentially updated status
@@ -508,17 +523,30 @@ export async function updatePayment(id: string, data: PaymentFormData) {
       let newPaymentStatus: PaymentStatus;
       let paymentStatus: PaidStatus; // Determine status based on payment amount
 
-      if (newRemainingAmount <= 0) {
-        newPaymentStatus = "PAID";
-        // Automatically set payment status to CLEARED if invoice is fully paid
-        paymentStatus = "CLEARED" as PaidStatus;
-      } else if (newPaidAmount > 0) {
-        newPaymentStatus = "PARTIALLY_PAID";
-        // Set payment status to PARTIALLY_PAID if invoice is partially paid
-        paymentStatus = "PARTIALLY_PAID" as PaidStatus;
+      // Use status from form data if provided, otherwise calculate automatically
+      if (data.status) {
+        paymentStatus = data.status as PaidStatus;
       } else {
-        newPaymentStatus = "UNPAID";
-        paymentStatus = "PARTIALLY_PAID" as PaidStatus;
+        // Auto-calculate status based on payment amount
+        if (newRemainingAmount <= 0) {
+          newPaymentStatus = "PAID";
+          paymentStatus = "CLEARED" as PaidStatus;
+        } else if (newPaidAmount > 0) {
+          newPaymentStatus = "PARTIALLY_PAID";
+          paymentStatus = "PARTIALLY_PAID" as PaidStatus;
+        } else {
+          newPaymentStatus = "UNPAID";
+          paymentStatus = "PARTIALLY_PAID" as PaidStatus;
+        }
+      }
+
+      // Set invoice payment status based on payment status
+      if (paymentStatus === "CLEARED") {
+        newPaymentStatus = newRemainingAmount <= 0 ? "PAID" : "PARTIALLY_PAID";
+      } else if (paymentStatus === "PARTIALLY_PAID") {
+        newPaymentStatus = "PARTIALLY_PAID";
+      } else {
+        newPaymentStatus = newPaidAmount > 0 ? "PARTIALLY_PAID" : "UNPAID";
       }
 
       // Update payment
@@ -740,6 +768,45 @@ export async function deletePayment(id: string) {
   }
 }
 
+// Get unique payment methods from existing data
+export async function getPaymentMethods(): Promise<string[]> {
+  try {
+    const payments = await db.payments.findMany({
+      select: {
+        method: true,
+      },
+      distinct: ["method"],
+    });
+
+    // Define default methods yang akan selalu ada
+    const defaultMethods = ["CASH", "TRANSFER_BANK", "CEK"];
+    
+    // Filter dan normalize methods dari database
+    const dbMethods = payments
+      .map(p => p.method)
+      .filter(Boolean)
+      .map(method => method.trim()) // Hapus whitespace
+      .filter(method => method.length > 0); // Pastikan tidak kosong
+
+    // Buat Set untuk normalisasi case insensitive comparison
+    const defaultMethodsNormalized = new Set(defaultMethods.map(m => m.toUpperCase()));
+    
+    // Filter dbMethods yang tidak sama dengan default methods (case insensitive)
+    const uniqueDbMethods = dbMethods.filter(method => 
+      !defaultMethodsNormalized.has(method.toUpperCase())
+    );
+    
+    // Gabungkan: default methods + unique db methods
+    const allMethods = [...defaultMethods, ...uniqueDbMethods];
+
+    return allMethods;
+  } catch (error) {
+    console.error("Error fetching payment methods:", error);
+    // Return default methods if query fails
+    return ["CASH", "TRANSFER_BANK", "CEK"];
+  }
+}
+
 // Create payment from delivery module with auto-generated code and date
 export async function createPaymentFromDelivery(data: {
   amount: number;
@@ -766,12 +833,7 @@ export async function createPaymentFromDelivery(data: {
     });
 
     let newPaymentCode: string;
-    if (lastPayment && lastPayment.paymentCode) {
-      const lastNumber = parseInt(lastPayment.paymentCode.replace("PAY", ""));
-      newPaymentCode = `PAY${String(lastNumber + 1).padStart(6, "0")}`;
-    } else {
-      newPaymentCode = "PAY000001";
-    }
+    newPaymentCode = await generateCodeByTable("Payments");
 
     // Validate invoice exists
     const invoice = await db.invoices.findUnique({

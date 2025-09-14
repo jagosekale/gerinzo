@@ -6,6 +6,8 @@ const getTableAbbreviation = (tableName: string): string | null => {
   switch (tableName) {
     case "Categories":
       return "KTG";
+    case "Swaps":
+      return "TRG";
     case "Customers":
       return "CST";
     case "Products":
@@ -32,6 +34,10 @@ const getTableAbbreviation = (tableName: string): string | null => {
       return "EXP";
     case "Expenses":
       return "EXP";
+    case "swaps":
+      return "SWP";
+    case "Swaps":
+      return "SWP";
     // Tambahkan singkatan untuk tabel lain yang akan memiliki kode
     // case 'Users': return 'USR'; // Contoh jika Users juga punya kode format ini
     // case 'Orders': return 'ORD'; // Contoh jika Orders juga punya kode format ini

@@ -30,6 +30,7 @@ interface Product {
   id: string;
   name: string;
   price: number;
+  sellingPrice?: number | null;
   unit: string;
   currentStock: number;
   bottlesPerCrate: number;
@@ -408,10 +409,10 @@ export default function EditOrderPage({
       return;
     }
 
-    if (!deliveryAddress) {
-      toast.error("Masukkan alamat pengiriman.");
-      return;
-    }
+    // if (!deliveryAddress) {
+    //   toast.error("Masukkan alamat pengiriman.");
+    //   return;
+    // }
 
     if (paymentType === "DEFERRED" && !paymentDeadline) {
       toast.error("Masukkan batas waktu pembayaran untuk pembayaran kredit.");
@@ -463,7 +464,6 @@ export default function EditOrderPage({
               productId: item.productId,
               quantity: item.quantity,
               crates: item.crates || 0,
-              price: item.price,
               discount: item.discount || 0,
               discountType: item.discountType || "AMOUNT",
             })),
@@ -732,7 +732,7 @@ export default function EditOrderPage({
                     </h4>
                   </div>
                   <div className="grid grid-cols-1 gap-6">
-                    <div className="min-w-0">
+                    {/* <div className="min-w-0">
                       <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">
                         Alamat Pengiriman *
                       </label>
@@ -743,7 +743,7 @@ export default function EditOrderPage({
                         rows={3}
                         className="block w-full px-4 py-4 text-sm sm:text-base border-0 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none rounded-xl shadow-lg transition-all duration-200 resize-none bg-white/80 dark:bg-gray-700/80 focus:ring-2 focus:ring-purple-500 focus:border-transparent hover:shadow-xl"
                       />
-                    </div>
+                    </div> */}
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
                       <div className="min-w-0">

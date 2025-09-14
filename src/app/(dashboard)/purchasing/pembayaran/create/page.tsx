@@ -11,7 +11,11 @@ import {
   Select,
   InputFileUpload,
 } from "@/components/ui";
-import { createPayment, getAvailableInvoices } from "@/lib/actions/payments";
+import {
+  createPayment,
+  getAvailableInvoices,
+  getPaymentMethods,
+} from "@/lib/actions/payments";
 import { useRouter } from "next/navigation";
 import { useSharedData } from "@/contexts/StaticData";
 import { toast } from "sonner";
@@ -29,6 +33,7 @@ interface PaymentFormData {
   proofUrl: string;
   invoiceId: string;
   userId: string;
+  status: string; // Added status field
 
   // Transfer Bank fields
   rekeningPenerima: string;
@@ -51,6 +56,7 @@ interface PaymentFormErrors {
   notes?: string;
   proofUrl?: string;
   invoiceId?: string;
+  status?: string; // Added status error field
 
   // Transfer Bank errors
   rekeningPenerima?: string;
@@ -92,6 +98,7 @@ export default function CreatePaymentPage() {
   const [availableInvoices, setAvailableInvoices] = useState<InvoiceOption[]>(
     []
   );
+  const [paymentMethods, setPaymentMethods] = useState<string[]>([]);
   const [selectedInvoice, setSelectedInvoice] = useState<InvoiceOption | null>(
     null
   );
@@ -106,6 +113,7 @@ export default function CreatePaymentPage() {
     proofUrl: "",
     invoiceId: "",
     userId: user?.id || "",
+    status: "PENDING", // Default status
 
     // Transfer Bank fields
     rekeningPenerima: "",
@@ -129,9 +137,13 @@ export default function CreatePaymentPage() {
   useEffect(() => {
     const loadData = async () => {
       try {
-        const [invoices] = await Promise.all([getAvailableInvoices()]);
+        const [invoices, methods] = await Promise.all([
+          getAvailableInvoices(),
+          getPaymentMethods(),
+        ]);
 
         setAvailableInvoices(invoices);
+        setPaymentMethods(methods);
 
         // Generate payment code
         const code = await generateCodeByTable("Payments");
@@ -309,7 +321,8 @@ export default function CreatePaymentPage() {
         notes: formData.notes || undefined,
         proofUrl: formData.proofUrl || undefined,
         invoiceId: formData.invoiceId,
-        userId: formData.userId,
+        userId: user?.id || formData.userId, // Use current user
+        status: formData.status, // Add status to submission
 
         // Transfer Bank fields
         rekeningPenerima:
@@ -522,9 +535,47 @@ export default function CreatePaymentPage() {
               }`}
             >
               <option value="">Pilih Metode</option>
-              <option value="CASH">Cash</option>
-              <option value="TRANSFER_BANK">Transfer Bank</option>
-              <option value="CEK">Cek</option>
+              {paymentMethods.map(method => (
+                <option key={method} value={method}>
+                  {method === "CASH"
+                    ? "Cash"
+                    : method === "TRANSFER_BANK"
+                    ? "Transfer Bank"
+                    : method === "CEK"
+                    ? "Cek"
+                    : method}
+                </option>
+              ))}
+            </select>
+          </FormField>
+
+          {/* Hidden User Field */}
+          <input
+            type="hidden"
+            name="userId"
+            value={user?.id || formData.userId}
+          />
+
+          {/* Status Payment */}
+          <FormField
+            label="Status Pembayaran"
+            errorMessage={formErrors.status}
+            required
+          >
+            <select
+              value={formData.status}
+              onChange={e => handleInputChange("status", e.target.value)}
+              className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-800 dark:text-white ${
+                formErrors.status
+                  ? "border-red-500 dark:border-red-500 bg-red-50 dark:bg-red-900/10"
+                  : "border-gray-300 dark:border-gray-600"
+              }`}
+            >
+              <option value="">Pilih Status</option>
+              <option value="PENDING">Menunggu</option>
+              <option value="CLEARED">Berhasil</option>
+              <option value="CANCELED">Dibatalkan</option>
+              <option value="PARTIALLY_PAID">Dibayar Sebagian</option>
             </select>
           </FormField>
         </div>

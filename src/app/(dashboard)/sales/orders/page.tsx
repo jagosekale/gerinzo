@@ -1,33 +1,36 @@
 "use client";
 
-import { useState, useRef, useEffect, useTransition } from "react";
-import { createPortal } from "react-dom";
-import { ShoppingCart, Plus, Trash2, Users, ChevronDown } from "lucide-react";
+import { useState, useEffect, useTransition } from "react";
+import { ShoppingCart, Plus, Trash2, Users, Search } from "lucide-react";
 import { toast } from "sonner";
 import { createOrder } from "@/lib/actions/orders";
-import { getStores } from "@/lib/actions/stores";
+import { getActiveCustomers } from "@/lib/actions/customers";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import Loading from "@/components/ui/common/Loading";
 import { Button } from "@/components/ui/common";
 import { getProducts } from "@/lib/actions/products";
 import { formatRupiah } from "@/utils/formatRupiah";
 
-interface Store {
-  id: string;
-  name: string;
-  address: string;
-  city: string | null;
-  phone: string | null;
-}
-
 interface Product {
   id: string;
   name: string;
   price: number;
+  sellingPrice?: number | null;
   unit: string;
   currentStock: number;
   isActive: boolean;
   bottlesPerCrate: number;
+}
+
+interface Customer {
+  id: string;
+  code: string;
+  name: string;
+  email?: string | null;
+  phone?: string | null;
+  address: string;
+  city: string;
+  isActive: boolean;
 }
 
 interface OrderItem {
@@ -42,36 +45,26 @@ interface OrderItem {
 export default function OrdersPage() {
   const { user, loading: userLoading } = useCurrentUser();
   const [isSaving, setIsSaving] = useState(false);
-  const [stores, setStores] = useState<Store[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
+  const [loadingCustomers, setLoadingCustomers] = useState(true);
   const [, startTransition] = useTransition();
 
+  // Customer selection states
+  const [customerSelectionType, setCustomerSelectionType] = useState<
+    "existing" | "new"
+  >("existing");
+  const [selectedCustomerId, setSelectedCustomerId] = useState("");
+  const [customerSearchTerm, setCustomerSearchTerm] = useState("");
+
   // Form states
-  const [selectedStore, setSelectedStore] = useState("");
-  const [storeName, setStoreName] = useState("");
-  const [storeAddress, setStoreAddress] = useState("");
-  const [storeCity, setStoreCity] = useState("");
-  const [useExistingStore, setUseExistingStore] = useState(true);
   const [customerName, setCustomerName] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
+  const [customerAddress, setCustomerAddress] = useState("");
   const [customerCity, setCustomerCity] = useState("");
   const [notes, setNotes] = useState("");
-
-  // Store search states
-  const [storeSearchQuery, setStoreSearchQuery] = useState("");
-  const [showStoreDropdown, setShowStoreDropdown] = useState(false);
-  const [filteredStores, setFilteredStores] = useState<Store[]>([]);
-  const [dropdownPosition, setDropdownPosition] = useState({
-    top: 0,
-    left: 0,
-    width: 0,
-  });
-
-  // Refs for dropdown functionality
-  const storeInputRef = useRef<HTMLInputElement>(null);
-  const dropdownRef = useRef<HTMLDivElement>(null);
 
   // New form states for shipping, discount, and payment
   const [deliveryAddress, setDeliveryAddress] = useState("");
@@ -98,7 +91,7 @@ export default function OrdersPage() {
 
   // Helper function to get bottles per crate from product data
   const getBottlesPerCrate = (productName: string): number => {
-    const product = products.find((p) => p.name === productName);
+    const product = products.find(p => p.name === productName);
     return product?.bottlesPerCrate || 24; // default to 24 if product not found
   };
 
@@ -110,68 +103,9 @@ export default function OrdersPage() {
 
   // Load data on component mount
   useEffect(() => {
-    loadStores();
     loadProducts();
+    loadCustomers();
   }, []);
-
-  // Close dropdown when clicking outside
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (
-        dropdownRef.current &&
-        !dropdownRef.current.contains(event.target as Node) &&
-        storeInputRef.current &&
-        !storeInputRef.current.contains(event.target as Node)
-      ) {
-        setShowStoreDropdown(false);
-      }
-    };
-
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
-  }, []);
-
-  // Auto-populate customer info when store is selected
-  useEffect(() => {
-    if (useExistingStore && selectedStore) {
-      const selectedStoreData = stores.find(
-        (store) => store.id === selectedStore
-      );
-      if (selectedStoreData) {
-        // Auto-populate customer information based on store
-        setCustomerName(selectedStoreData.name);
-        setCustomerPhone(selectedStoreData.phone || "");
-        setCustomerEmail(""); // Reset email as stores might not have email
-        setCustomerCity(selectedStoreData.city || ""); // Auto-fill city from store
-        setDeliveryAddress(selectedStoreData.address);
-      }
-    } else if (!useExistingStore) {
-      // Reset when switching to new store
-      setCustomerName("");
-      setCustomerPhone("");
-      setCustomerEmail("");
-      setCustomerCity("");
-      setDeliveryAddress("");
-      setStoreSearchQuery("");
-      setSelectedStore("");
-      setShowStoreDropdown(false);
-      setStoreCity("");
-    }
-  }, [selectedStore, useExistingStore, stores]);
-
-  const loadStores = async () => {
-    try {
-      const result = await getStores();
-      if (result.success) {
-        setStores(result.data);
-        setFilteredStores(result.data);
-      }
-    } catch (error) {
-      console.error("Error loading stores:", error);
-    }
-  };
 
   const loadProducts = async () => {
     try {
@@ -185,56 +119,53 @@ export default function OrdersPage() {
     }
   };
 
-  const handleStoreSearch = (query: string) => {
-    setStoreSearchQuery(query);
-    if (query.trim() === "") {
-      setFilteredStores(stores);
-      setShowStoreDropdown(false);
-    } else {
-      const filtered = stores.filter(
-        (store) =>
-          store.name.toLowerCase().includes(query.toLowerCase()) ||
-          store.address.toLowerCase().includes(query.toLowerCase()) ||
-          (store.city && store.city.toLowerCase().includes(query.toLowerCase()))
-      );
-      setFilteredStores(filtered);
-      setShowStoreDropdown(true);
-
-      // Calculate dropdown position
-      if (storeInputRef.current) {
-        const rect = storeInputRef.current.getBoundingClientRect();
-        setDropdownPosition({
-          top: rect.bottom + window.scrollY + 8,
-          left: rect.left + window.scrollX,
-          width: rect.width,
-        });
-      }
-
-      // Clear selected store if it's not in the filtered results
-      if (
-        selectedStore &&
-        !filtered.find((store) => store.id === selectedStore)
-      ) {
-        setSelectedStore("");
-      }
+  const loadCustomers = async () => {
+    try {
+      setLoadingCustomers(true);
+      const customers = await getActiveCustomers();
+      setCustomers(customers);
+    } catch (error) {
+      console.error("Error loading customers:", error);
+    } finally {
+      setLoadingCustomers(false);
     }
   };
 
-  const handleStoreSelect = (storeId: string, storeName: string) => {
-    setSelectedStore(storeId);
-    setStoreSearchQuery(storeName);
-    setShowStoreDropdown(false);
-
-    // Auto-populate customer info
-    const selectedStore = stores.find((store) => store.id === storeId);
-    if (selectedStore) {
-      setCustomerName(selectedStore.name);
-      setCustomerPhone(selectedStore.phone || "");
-      setCustomerEmail(""); // Reset email as stores might not have email
-      setCustomerCity(selectedStore.city || ""); // Auto-fill city from store
-      setDeliveryAddress(selectedStore.address);
+  // Handle customer selection
+  const handleCustomerSelection = (customerId: string) => {
+    const customer = customers.find(c => c.id === customerId);
+    if (customer) {
+      setSelectedCustomerId(customerId);
+      setCustomerName(customer.name);
+      setCustomerEmail(customer.email || "");
+      setCustomerPhone(customer.phone || "");
+      setCustomerAddress(customer.address);
+      setCustomerCity(customer.city);
+      setCustomerSearchTerm(customer.name);
     }
   };
+
+  // Reset customer form when switching to new customer
+  const handleCustomerTypeChange = (type: "existing" | "new") => {
+    setCustomerSelectionType(type);
+    if (type === "new") {
+      setSelectedCustomerId("");
+      setCustomerName("");
+      setCustomerEmail("");
+      setCustomerPhone("");
+      setCustomerAddress("");
+      setCustomerCity("");
+      setCustomerSearchTerm("");
+    }
+  };
+
+  // Filter customers based on search term
+  const filteredCustomers = customers.filter(
+    customer =>
+      customer.name.toLowerCase().includes(customerSearchTerm.toLowerCase()) ||
+      customer.code.toLowerCase().includes(customerSearchTerm.toLowerCase()) ||
+      (customer.phone && customer.phone.includes(customerSearchTerm))
+  );
 
   const addItem = () => {
     setItems([
@@ -348,23 +279,8 @@ export default function OrdersPage() {
       return;
     }
 
-    if (useExistingStore && !selectedStore) {
-      toast.error("Pilih toko terlebih dahulu.");
-      return;
-    }
-
-    if (!useExistingStore && !storeName) {
-      toast.error("Masukkan nama toko.");
-      return;
-    }
-
-    if (!useExistingStore && !storeAddress) {
-      toast.error("Masukkan alamat toko.");
-      return;
-    }
-
-    if (!useExistingStore && !storeCity) {
-      toast.error("Masukkan nama kota toko.");
+    if (customerSelectionType === "existing" && !selectedCustomerId) {
+      toast.error("Pilih customer yang sudah ada atau ganti ke customer baru.");
       return;
     }
 
@@ -383,10 +299,10 @@ export default function OrdersPage() {
       return;
     }
 
-    if (!deliveryAddress) {
-      toast.error("Masukkan alamat pengiriman.");
-      return;
-    }
+    // if (!deliveryAddress) {
+    //   toast.error("Masukkan alamat pengiriman.");
+    //   return;
+    // }
 
     if (paymentType === "DEFERRED" && !paymentDeadline) {
       toast.error("Masukkan tenggat pembayaran.");
@@ -395,7 +311,7 @@ export default function OrdersPage() {
 
     if (
       items.some(
-        (item) => !item.productName || item.quantity <= 0 || item.price <= 0
+        item => !item.productName || item.quantity <= 0 || item.price <= 0
       )
     ) {
       toast.error("Lengkapi semua item produk dengan benar.");
@@ -410,7 +326,7 @@ export default function OrdersPage() {
           console.log("=== SUBMITTING ORDER CREATE ===");
           console.log(
             "Items being sent to createOrder:",
-            items.map((item) => ({
+            items.map(item => ({
               productName: item.productName,
               quantity: item.quantity,
               crates: item.crates,
@@ -423,13 +339,15 @@ export default function OrdersPage() {
 
           const result = await createOrder({
             salesId: user.id, // Use current user ID
-            storeId: useExistingStore ? selectedStore : undefined,
-            storeName: useExistingStore ? undefined : storeName,
-            storeAddress: useExistingStore ? undefined : storeAddress,
-            storeCity: useExistingStore ? undefined : storeCity,
+            customerId:
+              customerSelectionType === "existing"
+                ? selectedCustomerId
+                : undefined,
             customerName,
             customerEmail: customerEmail || undefined,
             customerPhone: customerPhone || undefined,
+            customerAddress: customerAddress || undefined,
+            customerCity: customerCity || undefined,
             items,
             notes: notes || undefined,
             deliveryAddress: deliveryAddress || undefined,
@@ -448,20 +366,15 @@ export default function OrdersPage() {
           if (result.success) {
             toast.success(result.message);
 
-            // Reload stores to include any newly created store
-            await loadStores();
-
             // Reset form
-            setSelectedStore("");
-            setStoreName("");
-            setStoreAddress("");
-            setStoreCity("");
-            setStoreSearchQuery("");
-            setShowStoreDropdown(false);
-            // filteredStores will be updated automatically by loadStores()
+            setCustomerSelectionType("existing");
+            setSelectedCustomerId("");
+            setCustomerSearchTerm("");
             setCustomerName("");
             setCustomerEmail("");
             setCustomerPhone("");
+            setCustomerAddress("");
+            setCustomerCity("");
             setNotes("");
             setDeliveryAddress("");
             setOrderDiscount(0);
@@ -496,7 +409,7 @@ export default function OrdersPage() {
     }
   };
 
-  if (userLoading || loadingProducts) {
+  if (userLoading || loadingProducts || loadingCustomers) {
     return <Loading />;
   }
 
@@ -574,219 +487,175 @@ export default function OrdersPage() {
             </div>
 
             <div className="p-6 sm:p-8 space-y-6 sm:space-y-8">
-              {/* Store Selection */}
+              {/* Customer Information */}
               <div className="relative">
                 <div className="absolute inset-0 bg-gradient-to-r from-blue-50 to-purple-50 dark:from-blue-900/10 dark:to-purple-900/10 rounded-xl -z-10"></div>
                 <div className="relative bg-white/60 dark:bg-gray-800/60 backdrop-blur-sm rounded-xl p-6 border border-gray-200/50 dark:border-gray-700/50">
                   <label className="flex items-center text-sm font-semibold text-gray-800 dark:text-gray-200 mb-4">
                     <div className="w-2 h-2 bg-gradient-to-r from-blue-500 to-purple-500 rounded-full mr-3"></div>
-                    Pilih Toko *
+                    Informasi Customer *
                   </label>
 
-                  {/* Toggle between existing and new store */}
+                  {/* Customer Selection Type */}
                   <div className="mb-6">
-                    <div className="grid grid-cols-2 gap-3 p-1 bg-gray-100 dark:bg-gray-700 rounded-lg">
-                      <label
-                        className={`flex items-center justify-center px-4 py-3 rounded-md cursor-pointer transition-all duration-200 ${
-                          useExistingStore
-                            ? "bg-gradient-to-r from-blue-500 to-purple-600 text-white shadow-lg transform scale-105"
-                            : "text-gray-700 dark:text-gray-300 hover:bg-white/50 dark:hover:bg-gray-600"
-                        }`}
-                      >
+                    <div className="flex items-center space-x-4 mb-4">
+                      <label className="flex items-center">
                         <input
                           type="radio"
-                          name="storeType"
-                          checked={useExistingStore}
-                          onChange={() => setUseExistingStore(true)}
-                          className="sr-only"
+                          value="existing"
+                          checked={customerSelectionType === "existing"}
+                          onChange={() => handleCustomerTypeChange("existing")}
+                          className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600"
                         />
-                        <span className="text-sm font-medium">
-                          Pilih dari daftar toko
+                        <span className="ml-2 text-sm font-medium text-gray-700 dark:text-gray-300">
+                          Customer Yang Sudah Ada
                         </span>
                       </label>
-                      <label
-                        className={`flex items-center justify-center px-4 py-3 rounded-md cursor-pointer transition-all duration-200 ${
-                          !useExistingStore
-                            ? "bg-gradient-to-r from-blue-500 to-purple-600 text-white shadow-lg transform scale-105"
-                            : "text-gray-700 dark:text-gray-300 hover:bg-white/50 dark:hover:bg-gray-600"
-                        }`}
-                      >
+                      <label className="flex items-center">
                         <input
                           type="radio"
-                          name="storeType"
-                          checked={!useExistingStore}
-                          onChange={() => setUseExistingStore(false)}
-                          className="sr-only"
+                          value="new"
+                          checked={customerSelectionType === "new"}
+                          onChange={() => handleCustomerTypeChange("new")}
+                          className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600"
                         />
-                        <span className="text-sm font-medium">Toko baru</span>
+                        <span className="ml-2 text-sm font-medium text-gray-700 dark:text-gray-300">
+                          Customer Baru
+                        </span>
                       </label>
                     </div>
                   </div>
 
-                  {useExistingStore ? (
-                    <>
-                      {/* Modern Searchable Input with Portal Dropdown */}
+                  {/* Customer Selection for Existing Customer */}
+                  {customerSelectionType === "existing" && (
+                    <div className="mb-6">
+                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                        Cari Customer *
+                      </label>
                       <div className="relative">
+                        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                          <Search className="h-5 w-5 text-gray-400" />
+                        </div>
                         <input
-                          ref={storeInputRef}
                           type="text"
-                          value={storeSearchQuery}
-                          onChange={(e) => handleStoreSearch(e.target.value)}
-                          onFocus={() => {
-                            if (storeSearchQuery.trim() !== "") {
-                              setShowStoreDropdown(true);
-                              if (storeInputRef.current) {
-                                const rect =
-                                  storeInputRef.current.getBoundingClientRect();
-                                setDropdownPosition({
-                                  top: rect.bottom + window.scrollY + 8,
-                                  left: rect.left + window.scrollX,
-                                  width: rect.width,
-                                });
-                              }
-                            }
-                          }}
-                          placeholder="Cari dan pilih toko berdasarkan nama, alamat, atau kota..."
-                          className="block w-full px-4 py-4 text-base border-0 bg-white/80 dark:bg-gray-700/80 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent rounded-xl shadow-lg transition-all duration-200 hover:shadow-xl"
-                        />
-                        <ChevronDown
-                          className={`absolute right-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400 transition-transform ${
-                            showStoreDropdown ? "rotate-180" : ""
-                          }`}
+                          value={customerSearchTerm}
+                          onChange={e => setCustomerSearchTerm(e.target.value)}
+                          placeholder="Cari berdasarkan nama, kode, atau telepon"
+                          className="block w-full pl-10 pr-4 py-3 text-base border-0 bg-white/80 dark:bg-gray-600/80 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent rounded-lg shadow-sm transition-all duration-200 hover:shadow-md"
                         />
                       </div>
 
-                      {/* Portal Dropdown */}
-                      {showStoreDropdown &&
-                        typeof window !== "undefined" &&
-                        createPortal(
-                          <div
-                            ref={dropdownRef}
-                            style={{
-                              position: "absolute",
-                              top: dropdownPosition.top,
-                              left: dropdownPosition.left,
-                              width: dropdownPosition.width,
-                              zIndex: 9999,
-                            }}
-                            className="bg-white/95 dark:bg-gray-800/95 backdrop-blur-xl border border-blue-200/50 dark:border-blue-700/50 rounded-xl shadow-2xl max-h-64 overflow-auto"
-                          >
-                            {filteredStores.length > 0 ? (
-                              filteredStores.map((store) => (
-                                <button
-                                  key={store.id}
-                                  type="button"
-                                  onClick={() =>
-                                    handleStoreSelect(store.id, store.name)
-                                  }
-                                  className="w-full px-4 py-3 text-left hover:bg-blue-50/70 dark:hover:bg-blue-900/30 border-b border-blue-100/50 dark:border-blue-800/30 last:border-b-0 focus:outline-none focus:bg-blue-100/70 dark:focus:bg-blue-900/40 transition-all"
-                                >
-                                  <div className="font-semibold text-gray-900 dark:text-white">
-                                    {store.name}
-                                  </div>
-                                  <div className="text-sm text-gray-600 dark:text-gray-300 truncate">
-                                    {store.address}
-                                  </div>
-                                  {store.city && (
-                                    <div className="text-xs text-blue-600 dark:text-blue-400 font-medium mt-1">
-                                      📍 {store.city}
-                                    </div>
-                                  )}
-                                </button>
-                              ))
-                            ) : storeSearchQuery ? (
-                              <div className="px-4 py-3">
-                                <div className="text-base text-red-600 dark:text-red-400 text-center font-medium">
-                                  Tidak ditemukan toko dengan kata kunci "
-                                  {storeSearchQuery}"
-                                </div>
+                      {/* Customer Dropdown */}
+                      {customerSearchTerm && filteredCustomers.length > 0 && (
+                        <div className="mt-2 max-h-60 overflow-y-auto bg-white dark:bg-gray-700 rounded-lg shadow-lg border border-gray-200 dark:border-gray-600">
+                          {filteredCustomers.map(customer => (
+                            <div
+                              key={customer.id}
+                              onClick={() =>
+                                handleCustomerSelection(customer.id)
+                              }
+                              className="p-3 hover:bg-gray-50 dark:hover:bg-gray-600 cursor-pointer border-b border-gray-100 dark:border-gray-600 last:border-b-0"
+                            >
+                              <div className="font-medium text-gray-900 dark:text-white">
+                                {customer.name}
                               </div>
-                            ) : null}
-                          </div>,
-                          document.body
-                        )}
-
-                      {/* Search results info */}
-                      {storeSearchQuery && !showStoreDropdown && (
-                        <div className="mt-2 text-sm text-blue-600 dark:text-blue-400 font-medium">
-                          {filteredStores.length > 0
-                            ? `Ditemukan ${filteredStores.length} dari ${stores.length} toko`
-                            : `Tidak ditemukan toko dengan kata kunci "${storeSearchQuery}"`}
+                              <div className="text-sm text-gray-500 dark:text-gray-400">
+                                {customer.code} •{" "}
+                                {customer.phone || "Tidak ada telepon"} •{" "}
+                                {customer.city}
+                              </div>
+                            </div>
+                          ))}
                         </div>
                       )}
-                    </>
-                  ) : (
-                    <div className="space-y-4">
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                          Nama Toko *
-                        </label>
-                        <input
-                          type="text"
-                          value={storeName}
-                          onChange={(e) => setStoreName(e.target.value)}
-                          placeholder="Masukkan nama toko"
-                          className="block w-full px-4 py-4 text-base border-0 bg-white/80 dark:bg-gray-700/80 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent rounded-xl shadow-lg transition-all duration-200 hover:shadow-xl"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                          Alamat Toko *
-                        </label>
-                        <input
-                          type="text"
-                          value={storeAddress}
-                          onChange={(e) => setStoreAddress(e.target.value)}
-                          placeholder="Masukkan alamat toko lengkap"
-                          className="block w-full px-4 py-4 text-base border-0 bg-white/80 dark:bg-gray-700/80 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent rounded-xl shadow-lg transition-all duration-200 hover:shadow-xl"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                          Nama Kota *
-                        </label>
-                        <input
-                          type="text"
-                          value={storeCity}
-                          onChange={(e) => setStoreCity(e.target.value)}
-                          placeholder="Masukkan nama kota"
-                          className="block w-full px-4 py-4 text-base border-0 bg-white/80 dark:bg-gray-700/80 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent rounded-xl shadow-lg transition-all duration-200 hover:shadow-xl"
-                        />
-                      </div>
                     </div>
                   )}
+
+                  <div className="space-y-4">
+                    {/* Customer Name */}
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                        Nama Customer *
+                      </label>
+                      <input
+                        type="text"
+                        value={customerName}
+                        onChange={e => setCustomerName(e.target.value)}
+                        placeholder="Masukkan nama customer"
+                        disabled={
+                          customerSelectionType === "existing" &&
+                          selectedCustomerId !== ""
+                        }
+                        className={`block w-full px-4 py-3 text-base border-0 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent rounded-lg shadow-sm transition-all duration-200 hover:shadow-md ${
+                          customerSelectionType === "existing" &&
+                          selectedCustomerId !== ""
+                            ? "bg-gray-100 dark:bg-gray-600 cursor-not-allowed"
+                            : "bg-white/80 dark:bg-gray-600/80"
+                        }`}
+                      />
+                    </div>
+
+                    {/* Customer Address */}
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                        Alamat Customer
+                      </label>
+                      <textarea
+                        value={customerAddress}
+                        onChange={e => setCustomerAddress(e.target.value)}
+                        placeholder="Masukkan alamat customer"
+                        rows={3}
+                        disabled={
+                          customerSelectionType === "existing" &&
+                          selectedCustomerId !== ""
+                        }
+                        className={`block w-full px-4 py-3 text-base border-0 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent rounded-lg shadow-sm transition-all duration-200 hover:shadow-md resize-none ${
+                          customerSelectionType === "existing" &&
+                          selectedCustomerId !== ""
+                            ? "bg-gray-100 dark:bg-gray-600 cursor-not-allowed"
+                            : "bg-white/80 dark:bg-gray-600/80"
+                        }`}
+                      />
+                    </div>
+
+                    {/* Customer City */}
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                        Kota Customer
+                      </label>
+                      <input
+                        type="text"
+                        value={customerCity}
+                        onChange={e => setCustomerCity(e.target.value)}
+                        placeholder="Masukkan kota customer"
+                        disabled={
+                          customerSelectionType === "existing" &&
+                          selectedCustomerId !== ""
+                        }
+                        className={`block w-full px-4 py-3 text-base border-0 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent rounded-lg shadow-sm transition-all duration-200 hover:shadow-md ${
+                          customerSelectionType === "existing" &&
+                          selectedCustomerId !== ""
+                            ? "bg-gray-100 dark:bg-gray-600 cursor-not-allowed"
+                            : "bg-white/80 dark:bg-gray-600/80"
+                        }`}
+                      />
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              {/* Customer Information */}
+              {/* Customer Contact Information */}
               <div className="relative">
                 <div className="absolute inset-0 bg-gradient-to-r from-green-50 to-blue-50 dark:from-green-900/10 dark:to-blue-900/10 rounded-xl -z-10"></div>
                 <div className="relative bg-white/60 dark:bg-gray-800/60 backdrop-blur-sm rounded-xl p-6 border border-gray-200/50 dark:border-gray-700/50">
                   <div className="flex items-center justify-between mb-6">
                     <h4 className="flex items-center text-lg font-bold text-gray-900 dark:text-white">
                       <div className="w-2 h-2 bg-gradient-to-r from-green-500 to-blue-500 rounded-full mr-3"></div>
-                      Informasi Customer
+                      Informasi Kontak Customer
                     </h4>
-                    {useExistingStore && selectedStore && (
-                      <span className="text-xs font-medium text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30 px-3 py-1 rounded-full">
-                        Auto-filled • Dapat diedit
-                      </span>
-                    )}
                   </div>
                   <div className="grid grid-cols-1 gap-4 sm:gap-6">
-                    <div className="min-w-0">
-                      <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">
-                        Nama Customer *
-                      </label>
-                      <input
-                        type="text"
-                        value={customerName}
-                        onChange={(e) => setCustomerName(e.target.value)}
-                        placeholder="Masukkan nama customer"
-                        className="block w-full px-4 py-4 text-sm sm:text-base border-0 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none rounded-xl shadow-lg transition-all duration-200 bg-white/80 dark:bg-gray-700/80 focus:ring-2 focus:ring-green-500 focus:border-transparent hover:shadow-xl"
-                      />
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div className="min-w-0">
                         <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">
                           Email Customer
@@ -794,9 +663,18 @@ export default function OrdersPage() {
                         <input
                           type="email"
                           value={customerEmail}
-                          onChange={(e) => setCustomerEmail(e.target.value)}
+                          onChange={e => setCustomerEmail(e.target.value)}
                           placeholder="email@customer.com"
-                          className="block w-full px-4 py-4 text-sm sm:text-base border-0 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none rounded-xl shadow-lg transition-all duration-200 bg-white/80 dark:bg-gray-700/80 focus:ring-2 focus:ring-green-500 focus:border-transparent hover:shadow-xl"
+                          disabled={
+                            customerSelectionType === "existing" &&
+                            selectedCustomerId !== ""
+                          }
+                          className={`block w-full px-4 py-4 text-sm sm:text-base border-0 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none rounded-xl shadow-lg transition-all duration-200 focus:ring-2 focus:ring-green-500 focus:border-transparent hover:shadow-xl ${
+                            customerSelectionType === "existing" &&
+                            selectedCustomerId !== ""
+                              ? "bg-gray-100 dark:bg-gray-600 cursor-not-allowed"
+                              : "bg-white/80 dark:bg-gray-700/80"
+                          }`}
                         />
                       </div>
                       <div className="min-w-0">
@@ -806,27 +684,18 @@ export default function OrdersPage() {
                         <input
                           type="tel"
                           value={customerPhone}
-                          onChange={(e) => setCustomerPhone(e.target.value)}
+                          onChange={e => setCustomerPhone(e.target.value)}
                           placeholder="Contoh: 081234567890"
-                          className="block w-full px-4 py-4 text-sm sm:text-base border-0 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none rounded-xl shadow-lg transition-all duration-200 bg-white/80 dark:bg-gray-700/80 focus:ring-2 focus:ring-green-500 focus:border-transparent hover:shadow-xl"
-                        />
-                      </div>
-                      <div className="min-w-0">
-                        <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">
-                          Kota Toko
-                        </label>
-                        <input
-                          type="text"
-                          value={customerCity}
-                          onChange={(e) => setCustomerCity(e.target.value)}
-                          placeholder="Kota toko akan terisi otomatis"
-                          disabled={useExistingStore && !!selectedStore}
-                          className={`block w-full px-4 py-4 text-sm sm:text-base border-0 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none rounded-xl shadow-lg transition-all duration-200 ${
-                            useExistingStore && selectedStore
+                          disabled={
+                            customerSelectionType === "existing" &&
+                            selectedCustomerId !== ""
+                          }
+                          className={`block w-full px-4 py-4 text-sm sm:text-base border-0 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none rounded-xl shadow-lg transition-all duration-200 focus:ring-2 focus:ring-green-500 focus:border-transparent hover:shadow-xl ${
+                            customerSelectionType === "existing" &&
+                            selectedCustomerId !== ""
                               ? "bg-gray-100 dark:bg-gray-600 cursor-not-allowed"
-                              : "bg-white/80 dark:bg-gray-700/80 focus:ring-2 focus:ring-green-500 focus:border-transparent hover:shadow-xl"
+                              : "bg-white/80 dark:bg-gray-700/80"
                           }`}
-                          readOnly={useExistingStore && !!selectedStore}
                         />
                       </div>
                     </div>
@@ -843,25 +712,20 @@ export default function OrdersPage() {
                       <div className="w-2 h-2 bg-gradient-to-r from-purple-500 to-pink-500 rounded-full mr-3"></div>
                       Informasi Pengiriman & Pembayaran
                     </h4>
-                    {useExistingStore && selectedStore && (
-                      <span className="text-xs font-medium text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-900/30 px-3 py-1 rounded-full">
-                        Auto-filled • Dapat diedit
-                      </span>
-                    )}
                   </div>
                   <div className="grid grid-cols-1 gap-6">
-                    <div className="min-w-0">
+                    {/* <div className="min-w-0">
                       <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">
                         Alamat Pengiriman *
                       </label>
                       <textarea
                         value={deliveryAddress}
-                        onChange={(e) => setDeliveryAddress(e.target.value)}
+                        onChange={e => setDeliveryAddress(e.target.value)}
                         placeholder="Masukkan alamat lengkap pengiriman"
                         rows={3}
                         className="block w-full px-4 py-4 text-sm sm:text-base border-0 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none rounded-xl shadow-lg transition-all duration-200 resize-none bg-white/80 dark:bg-gray-700/80 focus:ring-2 focus:ring-purple-500 focus:border-transparent hover:shadow-xl"
                       />
-                    </div>
+                    </div> */}
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
                       <div className="min-w-0">
@@ -874,7 +738,7 @@ export default function OrdersPage() {
                             value={
                               shippingCost > 0 ? formatRupiah(shippingCost) : ""
                             }
-                            onChange={(e) => {
+                            onChange={e => {
                               const value = e.target.value.replace(
                                 /[^0-9]/g,
                                 ""
@@ -938,9 +802,7 @@ export default function OrdersPage() {
                             <input
                               type="date"
                               value={paymentDeadline}
-                              onChange={(e) =>
-                                setPaymentDeadline(e.target.value)
-                              }
+                              onChange={e => setPaymentDeadline(e.target.value)}
                               min={new Date().toISOString().split("T")[0]}
                               className="block w-full px-4 py-4 text-sm sm:text-base border-0 bg-white/80 dark:bg-gray-700/80 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent rounded-xl shadow-lg transition-all duration-200 hover:shadow-xl"
                             />
@@ -968,7 +830,7 @@ export default function OrdersPage() {
                                 ? formatRupiah(orderDiscount)
                                 : ""
                             }
-                            onChange={(e) => {
+                            onChange={e => {
                               if (orderDiscountUnit === "PERCENTAGE") {
                                 setOrderDiscount(Number(e.target.value));
                               } else {
@@ -1009,7 +871,7 @@ export default function OrdersPage() {
                         </div>
                         <select
                           value={orderDiscountUnit}
-                          onChange={(e) =>
+                          onChange={e =>
                             setOrderDiscountUnit(e.target.value as any)
                           }
                           className="w-32 py-4 px-3 bg-white/80 dark:bg-gray-700/80 backdrop-blur-sm text-gray-900 dark:text-white border-0 rounded-xl shadow-lg focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all duration-200 hover:shadow-xl"
@@ -1059,9 +921,9 @@ export default function OrdersPage() {
                             <div className="relative">
                               <select
                                 value={item.productName}
-                                onChange={(e) => {
+                                onChange={e => {
                                   const selectedProduct = products.find(
-                                    (p) => p.name === e.target.value
+                                    p => p.name === e.target.value
                                   );
                                   updateItem(
                                     index,
@@ -1072,7 +934,7 @@ export default function OrdersPage() {
                                     updateItem(
                                       index,
                                       "price",
-                                      selectedProduct.price
+                                      selectedProduct.sellingPrice || 0
                                     );
                                   }
                                   // Reset crates and quantity when product changes
@@ -1084,7 +946,7 @@ export default function OrdersPage() {
                                 <option value="">Pilih Produk</option>
                                 {products
                                   .filter(
-                                    (product) =>
+                                    product =>
                                       product.isActive &&
                                       product.currentStock > 0 &&
                                       // Exclude products already selected in other items
@@ -1094,14 +956,16 @@ export default function OrdersPage() {
                                           otherItem.productName === product.name
                                       )
                                   )
-                                  .map((product) => (
+                                  .map(product => (
                                     <option
                                       key={product.id}
                                       value={product.name}
                                     >
                                       {product.name} - Rp{" "}
-                                      {product.price.toLocaleString("id-ID")} (
-                                      {product.unit}) - Stock:{" "}
+                                      {(
+                                        product.sellingPrice || 0
+                                      ).toLocaleString("id-ID")}{" "}
+                                      ({product.unit}) - Stock:{" "}
                                       {product.currentStock}
                                     </option>
                                   ))}
@@ -1135,7 +999,7 @@ export default function OrdersPage() {
                               <input
                                 type="number"
                                 value={item.crates || 0}
-                                onChange={(e) =>
+                                onChange={e =>
                                   updateCrateAndQuantity(
                                     index,
                                     Number(e.target.value)
@@ -1159,7 +1023,7 @@ export default function OrdersPage() {
                               <input
                                 type="number"
                                 value={item.quantity}
-                                onChange={(e) =>
+                                onChange={e =>
                                   updateItem(index, "quantity", e.target.value)
                                 }
                                 placeholder="1"
@@ -1178,7 +1042,7 @@ export default function OrdersPage() {
                                 <input
                                   type="number"
                                   value={item.price}
-                                  onChange={(e) =>
+                                  onChange={e =>
                                     updateItem(index, "price", e.target.value)
                                   }
                                   placeholder="0"
@@ -1215,7 +1079,7 @@ export default function OrdersPage() {
                                         ? formatRupiah(item.discount)
                                         : ""
                                     }
-                                    onChange={(e) => {
+                                    onChange={e => {
                                       if (item.discountType === "PERCENTAGE") {
                                         updateItem(
                                           index,
@@ -1259,7 +1123,7 @@ export default function OrdersPage() {
                                 </div>
                                 <select
                                   value={item.discountType || "AMOUNT"}
-                                  onChange={(e) =>
+                                  onChange={e =>
                                     updateItem(
                                       index,
                                       "discountType",
@@ -1418,7 +1282,7 @@ export default function OrdersPage() {
                   </label>
                   <textarea
                     value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
+                    onChange={e => setNotes(e.target.value)}
                     rows={3}
                     className="block w-full border-0 bg-white/80 dark:bg-gray-700/80 backdrop-blur-sm text-gray-900 dark:text-white rounded-xl px-4 py-4 text-sm placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-slate-500 focus:border-transparent shadow-lg transition-all duration-200 hover:shadow-xl resize-none"
                     placeholder="Catatan tambahan untuk order ini (opsional)..."

@@ -2,6 +2,7 @@
 
 import db from "@/lib/db";
 import { revalidatePath } from "next/cache";
+import { generateCodeByTable } from "@/utils/getCode";
 
 interface OrderItem {
   productName: string;
@@ -14,13 +15,12 @@ interface OrderItem {
 
 export async function createOrder({
   salesId,
-  storeId,
-  storeName,
-  storeAddress,
-  storeCity,
+  customerId,
   customerName,
   customerEmail,
   customerPhone,
+  customerAddress,
+  customerCity,
   items,
   notes,
   deliveryAddress,
@@ -33,13 +33,12 @@ export async function createOrder({
   requiresConfirmation = false,
 }: {
   salesId: string;
-  storeId?: string;
-  storeName?: string;
-  storeAddress?: string;
-  storeCity?: string;
+  customerId?: string;
   customerName: string;
   customerEmail?: string;
   customerPhone?: string;
+  customerAddress?: string;
+  customerCity?: string;
   items: OrderItem[];
   notes?: string;
   deliveryAddress?: string;
@@ -53,13 +52,7 @@ export async function createOrder({
 }) {
   try {
     // Validate required fields
-    if (
-      !salesId ||
-      (!storeId && !storeName) ||
-      !customerName ||
-      !items ||
-      items.length === 0
-    ) {
+    if (!salesId || !customerName || !items || items.length === 0) {
       return {
         success: false,
         error: "Missing required fields",
@@ -90,26 +83,38 @@ export async function createOrder({
     let subtotal = 0;
     let totalItemDiscounts = 0;
 
-    // Calculate subtotal and item-level discounts
+    // Calculate subtotal and item-level discounts using actual product prices
     for (const item of items) {
+      // Find product to get selling price
+      const product = await db.products.findFirst({
+        where: { name: item.productName },
+      });
+
+      if (!product) {
+        throw new Error(`Produk ${item.productName} tidak ditemukan`);
+      }
+
+      const productPrice = product.sellingPrice || 0;
+
       // Krat langsung dikali harga, bukan quantity dikali harga
-      const itemSubtotal = (item.crates || 0) * item.price;
+      const itemSubtotal = (item.crates || 0) * productPrice;
       subtotal += itemSubtotal;
 
       // Calculate item-level discount
       if (item.discount && item.discount > 0) {
         // Diskon item mengurangi harga terlebih dahulu kemudian dikali crates
-        let priceAfterDiscount = item.price;
+        let priceAfterDiscount = productPrice;
 
         if (item.discountType === "PERCENTAGE") {
-          priceAfterDiscount = item.price - (item.price * item.discount) / 100;
+          priceAfterDiscount =
+            productPrice - (productPrice * item.discount) / 100;
         } else {
           // AMOUNT discount type (default)
-          priceAfterDiscount = item.price - item.discount;
+          priceAfterDiscount = productPrice - item.discount;
         }
 
         // Hitung selisih dengan harga asli dikali crates
-        const originalTotal = (item.crates || 0) * item.price;
+        const originalTotal = (item.crates || 0) * productPrice;
         const discountedTotal =
           (item.crates || 0) * Math.max(0, priceAfterDiscount);
 
@@ -131,63 +136,66 @@ export async function createOrder({
     const totalDiscount = totalItemDiscounts + orderLevelDiscount;
     const totalAmount = subtotal - totalDiscount + (shippingCost || 0);
 
-    let finalStoreId: string = storeId || "";
-
-    // Handle store creation if needed
-    if (!storeId && storeName) {
-      const existingStore = await db.store.findFirst({
-        where: {
-          name: {
-            equals: storeName,
-            mode: "insensitive",
-          },
-        },
-      });
-
-      if (existingStore) {
-        finalStoreId = existingStore.id;
-      } else {
-        const newStore = await db.store.create({
-          data: {
-            name: storeName,
-            address:
-              storeAddress && storeAddress.trim()
-                ? storeAddress.trim()
-                : `Alamat belum diverifikasi (${new Date().toLocaleDateString()})`,
-            city: storeCity || null,
-            phone: customerPhone || null, // Use customer phone as store phone for new stores
-          },
-        });
-        finalStoreId = newStore.id;
-      }
-    }
-
-    // Handle customer creation
-    const existingCustomer = await db.customers.findFirst({
-      where: {
-        name: { equals: customerName, mode: "insensitive" },
-      },
-    });
-
+    // Handle customer logic
     let finalCustomerId: string;
 
-    if (existingCustomer) {
+    if (customerId) {
+      // Use existing customer if customerId is provided
+      const existingCustomer = await db.customers.findUnique({
+        where: { id: customerId },
+      });
+
+      if (!existingCustomer) {
+        return {
+          success: false,
+          error: "Customer tidak ditemukan",
+        };
+      }
+
       finalCustomerId = existingCustomer.id;
     } else {
-      const newCustomer = await db.customers.create({
-        data: {
-          id: `cust_${Date.now()}`, // Generate unique ID
-          code: `CUST-${Date.now()}`, // Generate unique customer code
-          name: customerName,
-          email: customerEmail || null,
-          phone: customerPhone || null,
-          address:
-            deliveryAddress || storeAddress || "Alamat belum diverifikasi",
-          city: storeCity || "Unknown", // Use store city or default
-          updatedAt: new Date(),
+      // Create new customer or find by name
+      const existingCustomer = await db.customers.findFirst({
+        where: {
+          name: { equals: customerName, mode: "insensitive" },
         },
       });
-      finalCustomerId = newCustomer.id;
+
+      if (existingCustomer) {
+        finalCustomerId = existingCustomer.id;
+
+        // Update existing customer information if provided
+        if (customerEmail || customerPhone || customerAddress || customerCity) {
+          await db.customers.update({
+            where: { id: existingCustomer.id },
+            data: {
+              ...(customerEmail && { email: customerEmail }),
+              ...(customerPhone && { phone: customerPhone }),
+              ...(customerAddress && { address: customerAddress }),
+              ...(customerCity && { city: customerCity }),
+              updatedAt: new Date(),
+            },
+          });
+        }
+      } else {
+        // Generate customer code using getCode.ts
+        const customerCode = await generateCodeByTable("Customers");
+
+        const newCustomer = await db.customers.create({
+          data: {
+            id: `cust_${Date.now()}`, // Generate unique ID
+            code: customerCode, // Use generated code from getCode.ts
+            name: customerName,
+            email: customerEmail || null,
+            phone: customerPhone || null,
+            address:
+              customerAddress || deliveryAddress || "Alamat belum diverifikasi",
+            city: customerCity || "Unknown",
+            updatedAt: new Date(),
+          },
+        });
+        finalCustomerId = newCustomer.id;
+      }
     }
 
     // Generate order number with format ORD-YYYYMM-XXX
@@ -236,7 +244,7 @@ export async function createOrder({
             ? new Date()
             : paymentDeadline || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // Immediate or deadline/7 days default
         deliveryAddress:
-          deliveryAddress || storeAddress || "Alamat belum ditentukan",
+          deliveryAddress || customerAddress || "Alamat belum ditentukan",
         discount: discountType === "OVERALL" ? discount || 0 : 0,
         discountType: (discountType as any) || "OVERALL",
         discountUnit: (discountUnit as any) || "AMOUNT",
@@ -283,16 +291,19 @@ export async function createOrder({
         // Continue creating the order item but log the issue
       }
 
-      // Create order item
+      // Get selling price from database, fallback to 0 if null
+      const productPrice = product.sellingPrice || 0;
+
+      // Create order item using product selling price from database
       const orderItem = await db.orderItems.create({
         data: {
           orderId: order.id,
           productId: product.id,
           quantity: item.crates || 0, // Simpan krat ke kolom quantity
-          price: item.price,
+          price: productPrice, // Use sellingPrice from database
           discount: item.discount || 0,
           discountType: item.discountType || "AMOUNT",
-          totalPrice: (item.crates || 0) * item.price,
+          totalPrice: (item.crates || 0) * productPrice,
         },
       });
 
@@ -652,7 +663,6 @@ export async function updateOrder({
     productId: string;
     quantity: number;
     crates?: number;
-    price: number;
     discount?: number;
     discountType?: "AMOUNT" | "PERCENTAGE";
   }>;
@@ -700,26 +710,38 @@ export async function updateOrder({
     let subtotal = 0;
     let totalItemDiscounts = 0;
 
-    // Calculate subtotal and item-level discounts
+    // Calculate subtotal and item-level discounts using database prices
     for (const item of items) {
+      // Get product to fetch selling price
+      const product = await db.products.findUnique({
+        where: { id: item.productId },
+      });
+
+      if (!product) {
+        throw new Error(`Produk dengan ID ${item.productId} tidak ditemukan`);
+      }
+
+      const productPrice = product.sellingPrice || 0;
+
       // Krat langsung dikali harga, bukan quantity dikali harga
-      const itemSubtotal = (item.crates || 0) * item.price;
+      const itemSubtotal = (item.crates || 0) * productPrice;
       subtotal += itemSubtotal;
 
       // Calculate item-level discount
       if (item.discount && item.discount > 0) {
         // Diskon item mengurangi harga terlebih dahulu kemudian dikali crates
-        let priceAfterDiscount = item.price;
+        let priceAfterDiscount = productPrice;
 
         if (item.discountType === "PERCENTAGE") {
-          priceAfterDiscount = item.price - (item.price * item.discount) / 100;
+          priceAfterDiscount =
+            productPrice - (productPrice * item.discount) / 100;
         } else {
           // AMOUNT discount type (default)
-          priceAfterDiscount = item.price - item.discount;
+          priceAfterDiscount = productPrice - item.discount;
         }
 
         // Hitung selisih dengan harga asli dikali crates
-        const originalTotal = (item.crates || 0) * item.price;
+        const originalTotal = (item.crates || 0) * productPrice;
         const discountedTotal =
           (item.crates || 0) * Math.max(0, priceAfterDiscount);
 
@@ -792,10 +814,21 @@ export async function updateOrder({
     // Create new order items
     console.log("Creating order items:", items);
     for (const item of items) {
+      // Get product to fetch selling price
+      const product = await db.products.findUnique({
+        where: { id: item.productId },
+      });
+
+      if (!product) {
+        throw new Error(`Produk dengan ID ${item.productId} tidak ditemukan`);
+      }
+
+      const productPrice = product.sellingPrice || 0;
+
       console.log("Creating item:", {
         productId: item.productId,
         quantity: item.quantity,
-        price: item.price,
+        price: productPrice,
         discount: item.discount,
       });
 
@@ -804,10 +837,10 @@ export async function updateOrder({
           orderId,
           productId: item.productId,
           quantity: item.crates || 0, // Simpan krat ke kolom quantity
-          price: item.price,
+          price: productPrice, // Use selling price from database
           discount: item.discount || 0,
           discountType: item.discountType || "AMOUNT",
-          totalPrice: (item.crates || 0) * item.price,
+          totalPrice: (item.crates || 0) * productPrice,
         },
       });
     }

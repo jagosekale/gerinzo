@@ -55,26 +55,21 @@ export async function createCreditNote(data: CreditNoteFormData) {
       // Generate credit note number
       const creditNoteNo = await generateCreditNoteNumber();
 
-      // Calculate totals
+      // Calculate totals (match frontend logic: total = qty × harga per unit)
+      // Note: item.unitPrice adalah harga sebelum diskon dari database
+      // Frontend menampilkan total tanpa mengurangi diskon lagi, jadi backend juga tidak perlu mengurangi diskon
       let subtotal = 0;
-      let totalDiscount = 0;
       let totalTax = 0;
 
       for (const item of data.returnItems) {
         const lineSubtotal = item.quantity * item.unitPrice;
-        const lineDiscount =
-          item.discountType === "PERCENTAGE"
-            ? (lineSubtotal * item.discount) / 100
-            : item.discount;
-        const lineTax =
-          ((lineSubtotal - lineDiscount) * (item.taxRate || 0)) / 100;
+        const lineTax = (lineSubtotal * (item.taxRate || 0)) / 100;
 
         subtotal += lineSubtotal;
-        totalDiscount += lineDiscount;
         totalTax += lineTax;
       }
 
-      const total = subtotal - totalDiscount + totalTax;
+      const total = subtotal + totalTax;
 
       // Create credit note
       const creditNote = await tx.credit_notes.create({
@@ -96,12 +91,9 @@ export async function createCreditNote(data: CreditNoteFormData) {
       // Create credit note items and restore stock
       const stockMovements = [];
       for (const item of data.returnItems) {
-        // Create credit note line
-        const lineTotal =
-          item.quantity * item.unitPrice -
-          (item.discountType === "PERCENTAGE"
-            ? (item.quantity * item.unitPrice * item.discount) / 100
-            : item.discount);
+        // Create credit note line (match frontend logic: total = qty × harga per unit)
+        // Frontend sudah menampilkan harga sebelum diskon, jadi tidak perlu kurangi diskon lagi
+        const lineTotal = item.quantity * item.unitPrice;
 
         await tx.credit_note_lines.create({
           data: {
@@ -191,7 +183,7 @@ export async function createCreditNote(data: CreditNoteFormData) {
       // Update invoice totalAmount - reduce by credit note total
       const currentInvoice = await tx.invoices.findUnique({
         where: { id: data.invoiceId },
-        select: { totalAmount: true },
+        select: { totalAmount: true, remainingAmount: true },
       });
 
       if (!currentInvoice) {
@@ -203,10 +195,16 @@ export async function createCreditNote(data: CreditNoteFormData) {
         currentInvoice.totalAmount - total
       );
 
+      const newInvoiceRemainingAmount = Math.max(
+        0,
+        currentInvoice.remainingAmount - total
+      );
+
       await tx.invoices.update({
         where: { id: data.invoiceId },
         data: {
           totalAmount: newInvoiceTotalAmount,
+          remainingAmount: newInvoiceRemainingAmount,
           updatedAt: new Date(),
         },
       });

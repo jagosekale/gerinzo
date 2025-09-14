@@ -407,6 +407,7 @@ export default function EditInvoicePage() {
         const result = await getCreditNotesByInvoice(invoiceId);
 
         if (result.success && result.data) {
+          console.log("Credit notes data received:", result.data);
           setCreditNotes(result.data || []);
         } else {
           // Credit notes are optional, just log the error silently
@@ -459,10 +460,19 @@ export default function EditInvoicePage() {
     // Pajak hanya ditampilkan sebagai informasi, tidak dihitung dalam total
     const totalTax = 0; // Hapus kalkulasi pajak
 
-    // Total pembayaran: subtotal - order level discount + shipping (tanpa pajak)
+    // Hitung total credit notes untuk dikurangi dari total pembayaran
+    const totalCreditNotes = creditNotes.reduce(
+      (sum, cn) => sum + (cn.total || 0),
+      0
+    );
+
+    // Total pembayaran: subtotal - order level discount + shipping - credit notes (tanpa pajak)
     // (diskon item sudah dikurangi di subtotal)
     const totalAmount =
-      subtotal - orderLevelDiscountAmount + (formData.shippingCost || 0);
+      subtotal -
+      orderLevelDiscountAmount +
+      (formData.shippingCost || 0) -
+      totalCreditNotes;
 
     return {
       subtotal,
@@ -471,6 +481,7 @@ export default function EditInvoicePage() {
       totalDiscount,
       totalTax,
       totalAmount,
+      totalCreditNotes, // Add credit notes total to calculations
     };
   }, [
     formData.items,
@@ -480,6 +491,7 @@ export default function EditInvoicePage() {
     formData.shippingCost,
     calculateItemDiscount,
     calculateOrderLevelDiscount,
+    creditNotes, // Add creditNotes as dependency
   ]);
 
   // Update formData when calculations change
@@ -1567,7 +1579,7 @@ export default function EditInvoicePage() {
                         Harga Per Krat
                       </th>
                       <th className="border border-gray-200 dark:border-gray-600 px-2 py-2 text-left text-m font-medium text-gray-700 dark:text-gray-300 w-[160px]">
-                        Potonganongan
+                        Potongan
                       </th>
                       <th className="border border-gray-200 dark:border-gray-600 px-2 py-2 text-left text-m font-medium text-gray-700 dark:text-gray-300 w-[140px]">
                         Total
@@ -2079,54 +2091,61 @@ export default function EditInvoicePage() {
                       <h6 className="text-sm font-medium text-yellow-800 dark:text-yellow-200">
                         Item yang dikembalikan:
                       </h6>
-                      <div className="bg-white dark:bg-gray-800 rounded border border-yellow-200 dark:border-yellow-700 overflow-x-auto">
-                        <table className="w-full text-sm">
-                          <thead className="bg-yellow-100 dark:bg-yellow-900/30">
-                            <tr>
-                              <th className="px-3 py-2 text-left text-yellow-800 dark:text-yellow-200">
-                                Produk
-                              </th>
-                              <th className="px-3 py-2 text-center text-yellow-800 dark:text-yellow-200">
-                                Qty
-                              </th>
-                              <th className="px-3 py-2 text-right text-yellow-800 dark:text-yellow-200">
-                                Harga
-                              </th>
-                              <th className="px-3 py-2 text-right text-yellow-800 dark:text-yellow-200">
-                                Total
-                              </th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {creditNote.creditNoteLines?.map(
-                              (line: any, index: number) => (
-                                <tr
-                                  key={index}
-                                  className="border-t border-yellow-200 dark:border-yellow-700"
-                                >
-                                  <td className="px-3 py-2 text-gray-900 dark:text-gray-100">
-                                    {line.product?.name || "Unknown Product"}
-                                    {line.product?.code && (
-                                      <span className="text-xs text-gray-500 ml-2">
-                                        ({line.product.code})
-                                      </span>
-                                    )}
-                                  </td>
-                                  <td className="px-3 py-2 text-center text-gray-900 dark:text-gray-100">
-                                    {line.qty} {line.product?.unit || "pcs"}
-                                  </td>
-                                  <td className="px-3 py-2 text-right text-gray-900 dark:text-gray-100">
-                                    {formatRupiah(line.unitPrice)}
-                                  </td>
-                                  <td className="px-3 py-2 text-right text-gray-900 dark:text-gray-100">
-                                    {formatRupiah(line.lineTotal)}
-                                  </td>
-                                </tr>
-                              )
-                            )}
-                          </tbody>
-                        </table>
-                      </div>
+                      {creditNote.credit_note_lines &&
+                      creditNote.credit_note_lines.length > 0 ? (
+                        <div className="bg-white dark:bg-gray-800 rounded border border-yellow-200 dark:border-yellow-700 overflow-x-auto">
+                          <table className="w-full text-sm">
+                            <thead className="bg-yellow-100 dark:bg-yellow-900/30">
+                              <tr>
+                                <th className="px-3 py-2 text-left text-yellow-800 dark:text-yellow-200">
+                                  Produk
+                                </th>
+                                <th className="px-3 py-2 text-center text-yellow-800 dark:text-yellow-200">
+                                  Qty
+                                </th>
+                                <th className="px-3 py-2 text-right text-yellow-800 dark:text-yellow-200">
+                                  Harga
+                                </th>
+                                <th className="px-3 py-2 text-right text-yellow-800 dark:text-yellow-200">
+                                  Total
+                                </th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {creditNote.credit_note_lines.map(
+                                (line: any, index: number) => (
+                                  <tr
+                                    key={index}
+                                    className="border-t border-yellow-200 dark:border-yellow-700"
+                                  >
+                                    <td className="px-3 py-2 text-gray-900 dark:text-gray-100">
+                                      {line.products?.name || "Unknown Product"}
+                                      {line.products?.code && (
+                                        <span className="text-xs text-gray-500 ml-2">
+                                          ({line.products.code})
+                                        </span>
+                                      )}
+                                    </td>
+                                    <td className="px-3 py-2 text-center text-gray-900 dark:text-gray-100">
+                                      {line.qty} {line.products?.unit || "pcs"}
+                                    </td>
+                                    <td className="px-3 py-2 text-right text-gray-900 dark:text-gray-100">
+                                      {formatRupiah(line.unitPrice)}
+                                    </td>
+                                    <td className="px-3 py-2 text-right text-gray-900 dark:text-gray-100">
+                                      {formatRupiah(line.lineTotal)}
+                                    </td>
+                                  </tr>
+                                )
+                              )}
+                            </tbody>
+                          </table>
+                        </div>
+                      ) : (
+                        <div className="text-sm text-yellow-700 dark:text-yellow-300 italic">
+                          Tidak ada detail item yang dikembalikan
+                        </div>
+                      )}
                     </div>
                   </div>
                 ))}

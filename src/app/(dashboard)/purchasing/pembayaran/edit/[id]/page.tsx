@@ -15,8 +15,8 @@ import {
   updatePayment,
   getPaymentById,
   getAvailableInvoices,
-  getAvailableUsers,
   deletePayment,
+  getPaymentMethods,
 } from "@/lib/actions/payments";
 import { useRouter, useParams } from "next/navigation";
 import { useSharedData } from "@/contexts/StaticData";
@@ -24,6 +24,7 @@ import { toast } from "sonner";
 import { ConfirmationModal } from "@/components/ui/common/ConfirmationModal";
 import { formatRupiah } from "@/utils/formatRupiah";
 import { formatInputRupiah, parseInputRupiah } from "@/utils/formatInput";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
 
 interface PaymentFormData {
   paymentCode: string;
@@ -34,6 +35,7 @@ interface PaymentFormData {
   proofUrl: string;
   invoiceId: string;
   userId: string;
+  status: string; // Added status field
 
   // Transfer Bank fields
   rekeningPenerima: string;
@@ -57,6 +59,7 @@ interface PaymentFormErrors {
   proofUrl?: string;
   invoiceId?: string;
   userId?: string;
+  status?: string; // Added status error field
 
   // Transfer Bank errors
   rekeningPenerima?: string;
@@ -96,6 +99,7 @@ export default function EditPaymentPage() {
   const router = useRouter();
   const params = useParams();
   const paymentId = params.id as string;
+  const { user } = useCurrentUser();
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -103,7 +107,7 @@ export default function EditPaymentPage() {
   const [availableInvoices, setAvailableInvoices] = useState<InvoiceOption[]>(
     []
   );
-  const [availableUsers, setAvailableUsers] = useState<User[]>([]);
+  const [paymentMethods, setPaymentMethods] = useState<string[]>([]);
   const [selectedInvoice, setSelectedInvoice] = useState<InvoiceOption | null>(
     null
   );
@@ -118,6 +122,7 @@ export default function EditPaymentPage() {
     proofUrl: "",
     invoiceId: "",
     userId: "",
+    status: "PENDING", // Default status
 
     // Transfer Bank fields
     rekeningPenerima: "",
@@ -139,10 +144,10 @@ export default function EditPaymentPage() {
   useEffect(() => {
     const loadData = async () => {
       try {
-        const [payment, invoices, users] = await Promise.all([
+        const [payment, invoices, methods] = await Promise.all([
           getPaymentById(paymentId),
           getAvailableInvoices(),
-          getAvailableUsers(),
+          getPaymentMethods(),
         ]);
 
         if (!payment) {
@@ -161,12 +166,14 @@ export default function EditPaymentPage() {
           customer: payment.invoice.customer,
         };
 
-        const allInvoices = invoices.some(inv => inv.id === currentInvoice.id)
+        const allInvoices = invoices.some(
+          (inv: InvoiceOption) => inv.id === currentInvoice.id
+        )
           ? invoices
           : [currentInvoice, ...invoices];
 
         setAvailableInvoices(allInvoices);
-        setAvailableUsers(users);
+        setPaymentMethods(methods);
         setSelectedInvoice(currentInvoice);
 
         setFormData({
@@ -178,23 +185,22 @@ export default function EditPaymentPage() {
           proofUrl: payment.proofUrl || "",
           invoiceId: payment.invoiceId,
           userId: payment.userId,
+          status: payment.status || "PENDING", // Use status from payment data directly
 
           // Transfer Bank fields - use the data from the payment or default to empty
-          rekeningPenerima: (payment as any).rekeningPenerima || "",
-          namaPenerima: (payment as any).namaPenerima || "",
-          rekeningPengirim: (payment as any).rekeningPengirim || "",
-          namaPengirim: (payment as any).namaPengirim || "",
+          rekeningPenerima: payment.rekeningPenerima || "",
+          namaPenerima: payment.namaPenerima || "",
+          rekeningPengirim: payment.rekeningPengirim || "",
+          namaPengirim: payment.namaPengirim || "",
 
           // Cek fields - use the data from the payment or default to empty
-          nomorCek: (payment as any).nomorCek || "",
-          namaBankPenerbit: (payment as any).namaBankPenerbit || "",
-          tanggalCek: (payment as any).tanggalCek
-            ? new Date((payment as any).tanggalCek).toISOString().split("T")[0]
+          nomorCek: payment.nomorCek || "",
+          namaBankPenerbit: payment.namaBankPenerbit || "",
+          tanggalCek: payment.tanggalCek
+            ? new Date(payment.tanggalCek).toISOString().split("T")[0]
             : "",
-          tanggalJatuhTempo: (payment as any).tanggalJatuhTempo
-            ? new Date((payment as any).tanggalJatuhTempo)
-                .toISOString()
-                .split("T")[0]
+          tanggalJatuhTempo: payment.tanggalJatuhTempo
+            ? new Date(payment.tanggalJatuhTempo).toISOString().split("T")[0]
             : "",
         });
       } catch (error) {
@@ -364,7 +370,8 @@ export default function EditPaymentPage() {
         notes: formData.notes || undefined,
         proofUrl: formData.proofUrl || undefined,
         invoiceId: formData.invoiceId,
-        userId: formData.userId,
+        userId: user?.id || formData.userId, // Use current user or fallback to existing user
+        status: formData.status, // Add status to submission
 
         // Transfer Bank fields
         rekeningPenerima:
@@ -516,27 +523,32 @@ export default function EditPaymentPage() {
             />
           </FormField>
 
-          {/* User */}
+          {/* Hidden User Field */}
+          <input
+            type="hidden"
+            name="userId"
+            value={user?.id || formData.userId}
+          />
+
+          {/* Status Payment */}
           <FormField
-            label="Dibuat Oleh"
-            errorMessage={formErrors.userId}
+            label="Status Pembayaran"
+            errorMessage={formErrors.status}
             required
           >
             <select
-              value={formData.userId}
-              onChange={e => handleInputChange("userId", e.target.value)}
+              value={formData.status}
+              onChange={e => handleInputChange("status", e.target.value)}
               className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-800 dark:text-white ${
-                formErrors.userId
+                formErrors.status
                   ? "border-red-500 dark:border-red-500 bg-red-50 dark:bg-red-900/10"
                   : "border-gray-300 dark:border-gray-600"
               }`}
             >
-              <option value="">Pilih User</option>
-              {availableUsers.map(user => (
-                <option key={user.id} value={user.id}>
-                  {user.name} ({user.role})
-                </option>
-              ))}
+              <option value="">Pilih Status</option>
+              <option value="PENDING">Menunggu</option>
+              <option value="CLEARED">Berhasil</option>
+              <option value="CANCELED">Dibatalkan</option>
             </select>
           </FormField>
         </div>
@@ -622,9 +634,17 @@ export default function EditPaymentPage() {
               }`}
             >
               <option value="">Pilih Metode</option>
-              <option value="CASH">Cash</option>
-              <option value="TRANSFER_BANK">Transfer Bank</option>
-              <option value="CEK">Cek</option>
+              {paymentMethods.map(method => (
+                <option key={method} value={method}>
+                  {method === "CASH"
+                    ? "Cash"
+                    : method === "TRANSFER_BANK"
+                    ? "Transfer Bank"
+                    : method === "CEK"
+                    ? "Cek"
+                    : method}
+                </option>
+              ))}
             </select>
           </FormField>
         </div>
