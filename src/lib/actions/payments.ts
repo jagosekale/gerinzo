@@ -780,7 +780,7 @@ export async function getPaymentMethods(): Promise<string[]> {
 
     // Define default methods yang akan selalu ada
     const defaultMethods = ["CASH", "TRANSFER_BANK", "CEK"];
-    
+
     // Filter dan normalize methods dari database
     const dbMethods = payments
       .map(p => p.method)
@@ -789,13 +789,15 @@ export async function getPaymentMethods(): Promise<string[]> {
       .filter(method => method.length > 0); // Pastikan tidak kosong
 
     // Buat Set untuk normalisasi case insensitive comparison
-    const defaultMethodsNormalized = new Set(defaultMethods.map(m => m.toUpperCase()));
-    
-    // Filter dbMethods yang tidak sama dengan default methods (case insensitive)
-    const uniqueDbMethods = dbMethods.filter(method => 
-      !defaultMethodsNormalized.has(method.toUpperCase())
+    const defaultMethodsNormalized = new Set(
+      defaultMethods.map(m => m.toUpperCase())
     );
-    
+
+    // Filter dbMethods yang tidak sama dengan default methods (case insensitive)
+    const uniqueDbMethods = dbMethods.filter(
+      method => !defaultMethodsNormalized.has(method.toUpperCase())
+    );
+
     // Gabungkan: default methods + unique db methods
     const allMethods = [...defaultMethods, ...uniqueDbMethods];
 

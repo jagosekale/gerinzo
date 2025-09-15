@@ -1070,7 +1070,7 @@ Alasan: ${returnReason}`,
                       (payment: any, index: number) => (
                         <div
                           key={index}
-                          className="bg-white dark:bg-gray-800 p-3 rounded border text-sm"
+                          className="bg-white dark:bg-gray-800 p-3 rounded border text-sm dark:text-gray-200"
                         >
                           <div className="flex justify-between items-start">
                             <div>
@@ -1247,7 +1247,7 @@ Alasan: ${returnReason}`,
                       }
                     >
                       <option value="">Pilih Metode Pembayaran</option>
-                      <option value="Cash">Tunai</option>
+                      <option value="Tunai">Tunai</option>
                       <option value="Transfer Bank">Transfer Bank</option>
                       <option value="Cek">Cek</option>
                     </select>
@@ -1627,16 +1627,16 @@ Alasan: ${returnReason}`,
                             <table className="w-full text-sm border border-gray-200 dark:border-gray-600 rounded">
                               <thead className="bg-gray-50 dark:bg-gray-700">
                                 <tr>
-                                  <th className="px-3 py-2 text-left text-gray-700 dark:text-gray-300 border-b">
+                                  <th className="px-3 py-2 text-left text-gray-700 dark:text-gray-300 border-b border-gray-200 dark:border-gray-600">
                                     Produk
                                   </th>
-                                  <th className="px-3 py-2 text-center text-gray-700 dark:text-gray-300 border-b">
+                                  <th className="px-3 py-2 text-center text-gray-700 dark:text-gray-300 border-b border-gray-200 dark:border-gray-600">
                                     Qty
                                   </th>
-                                  <th className="px-3 py-2 text-right text-gray-700 dark:text-gray-300 border-b">
+                                  <th className="px-3 py-2 text-right text-gray-700 dark:text-gray-300 border-b border-gray-200 dark:border-gray-600">
                                     Harga
                                   </th>
-                                  <th className="px-3 py-2 text-right text-gray-700 dark:text-gray-300 border-b">
+                                  <th className="px-3 py-2 text-right text-gray-700 dark:text-gray-300 border-b border-gray-200 dark:border-gray-600">
                                     Total
                                   </th>
                                 </tr>
@@ -1662,17 +1662,17 @@ Alasan: ${returnReason}`,
                                         </div>
                                       </td>
                                       <td className="px-3 py-2 text-center">
-                                        <span className="font-medium">
+                                        <span className="font-medium dark:text-gray-200">
                                           {line.qty}
                                         </span>
                                         <span className="text-xs text-gray-500 ml-1">
                                           {line.products?.unit || "pcs"}
                                         </span>
                                       </td>
-                                      <td className="px-3 py-2 text-right">
+                                      <td className="px-3 py-2 text-right dark:text-gray-200">
                                         {formatRupiah(line.unitPrice)}
                                       </td>
-                                      <td className="px-3 py-2 text-right font-medium">
+                                      <td className="px-3 py-2 text-right font-medium dark:text-gray-200">
                                         {formatRupiah(line.lineTotal)}
                                       </td>
                                     </tr>
@@ -1822,7 +1822,7 @@ Alasan: ${returnReason}`,
                 <h4 className="font-medium mb-3 text-gray-700 dark:text-gray-300">
                   Informasi Pengembalian
                 </h4>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-gray-700 dark:text-gray-300">
                   <div>
                     <p>
                       <strong>Invoice:</strong> {delivery.invoice.code}
@@ -2036,7 +2036,7 @@ Alasan: ${returnReason}`,
                                         );
                                       }
                                     }}
-                                    className="w-20 px-2 py-1 text-sm border border-gray-300 dark:border-gray-600 rounded text-center bg-white dark:bg-gray-800"
+                                    className="w-20 px-2 py-1 text-sm border border-gray-300 dark:border-gray-600 rounded text-center bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
                                     disabled={isProcessingReturn}
                                     placeholder="0"
                                   />
@@ -2059,7 +2059,7 @@ Alasan: ${returnReason}`,
                     </table>
                   </div>
                 ) : (
-                  <div className="text-center py-4 text-gray-500">
+                  <div className="text-center py-4 text-gray-500 dark:text-gray-400">
                     Tidak ada item untuk dikembalikan
                   </div>
                 )}

@@ -113,7 +113,7 @@ export default function CustomerInfo({
                     {customer.code}
                   </div>
                 </div>
-                {orderNumber && (
+                {/* {orderNumber && (
                   <div>
                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
                       Nomor Order
@@ -122,7 +122,7 @@ export default function CustomerInfo({
                       {orderNumber}
                     </div>
                   </div>
-                )}
+                )} */}
                 <div>
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
                     Email

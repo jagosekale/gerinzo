@@ -503,7 +503,7 @@ export default function CreateSwapPage() {
             <InputTextArea
               name="notes"
               value={formData.notes}
-              onChange={value => handleInputChange("notes", value)}
+              onChange={e => handleInputChange("notes", e.target.value)}
               placeholder="Catatan tambahan (opsional)"
               rows={3}
             />
@@ -558,7 +558,7 @@ export default function CreateSwapPage() {
                                 e.target.value
                               )
                             }
-                            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700"
+                            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 dark:text-gray-200"
                           >
                             <option value="">-- Pilih Item --</option>
                             {selectedInvoice.invoiceItems
@@ -606,7 +606,7 @@ export default function CreateSwapPage() {
                           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                             Total HPP
                           </label>
-                          <div className="px-3 py-2 bg-gray-50 dark:bg-gray-700 rounded-lg text-sm">
+                          <div className="px-3 py-2 bg-gray-50 dark:bg-gray-700 rounded-lg text-sm dark:text-gray-200">
                             {formatRupiah(item.costPerItem * item.quantity)}
                           </div>
                         </div>
@@ -660,7 +660,7 @@ export default function CreateSwapPage() {
                         className="grid grid-cols-1 md:grid-cols-5 gap-4 p-4 border border-gray-200 dark:border-gray-600 rounded-lg"
                       >
                         <div className="md:col-span-2">
-                          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 ">
                             Item
                           </label>
                           <select
@@ -672,7 +672,7 @@ export default function CreateSwapPage() {
                                 e.target.value
                               )
                             }
-                            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700"
+                            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 dark:text-gray-200"
                           >
                             <option value="">-- Pilih Item --</option>
                             {availableProducts
@@ -717,7 +717,7 @@ export default function CreateSwapPage() {
                           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                             Total Harga Jual
                           </label>
-                          <div className="px-3 py-2 bg-gray-50 dark:bg-gray-700 rounded-lg text-sm">
+                          <div className="px-3 py-2 bg-gray-50 dark:bg-gray-700 rounded-lg text-sm dark:text-gray-200">
                             {formatRupiah(item.pricePerItem * item.quantity)}
                           </div>
                         </div>

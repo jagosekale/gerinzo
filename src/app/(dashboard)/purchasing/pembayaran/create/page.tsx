@@ -537,11 +537,11 @@ export default function CreatePaymentPage() {
               <option value="">Pilih Metode</option>
               {paymentMethods.map(method => (
                 <option key={method} value={method}>
-                  {method === "CASH"
-                    ? "Cash"
-                    : method === "TRANSFER_BANK"
+                  {method === "Tunai"
+                    ? "Tunai"
+                    : method === "Transfer Bank"
                     ? "Transfer Bank"
-                    : method === "CEK"
+                    : method === "Cek"
                     ? "Cek"
                     : method}
                 </option>

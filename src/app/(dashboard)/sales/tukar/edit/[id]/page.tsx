@@ -534,7 +534,7 @@ export default function EditSwapPage() {
   const totals = calculateTotals();
 
   return (
-    <div className="bg-white dark:bg-gray-950 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700">
+    <div className="bg-white dark:bg-gray-950 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 dark:text-gray-300">
       <ManagementHeader
         headerTittle={isViewMode ? "Detail Tukar Guling" : "Edit Tukar Guling"}
         mainPageName={`/${data.module}/${data.subModule.toLowerCase()}`}
@@ -633,7 +633,7 @@ export default function EditSwapPage() {
               <InputTextArea
                 name="notes"
                 value={formData.notes}
-                onChange={value => handleInputChange("notes", value)}
+                onChange={e => handleInputChange("notes", e.target.value)}
                 placeholder="Catatan tambahan (opsional)"
                 rows={3}
               />
