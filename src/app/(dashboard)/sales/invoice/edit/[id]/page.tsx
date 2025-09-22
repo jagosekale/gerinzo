@@ -24,7 +24,6 @@ import {
   markInvoiceAsSent,
 } from "@/lib/actions/invoices";
 import { getCreditNotesByInvoice } from "@/lib/actions/creditNotes";
-import { getSwapsByInvoiceId } from "@/lib/actions/swaps";
 import { getCompanyProfiles } from "@/lib/actions/company-profiles";
 import { getActiveTax } from "@/lib/actions/taxes";
 import {
@@ -141,8 +140,6 @@ export default function EditInvoicePage() {
   const [creditNotes, setCreditNotes] = useState<any[]>([]);
   const [isLoadingCreditNotes, setIsLoadingCreditNotes] = useState(false);
   const [showCreditNotesModal, setShowCreditNotesModal] = useState(false);
-  const [swapData, setSwapData] = useState<any[]>([]);
-  const [isLoadingSwapData, setIsLoadingSwapData] = useState(false);
 
   // Function to translate payment status to Indonesian
   const getPaymentStatusIndonesian = (status: string) => {
@@ -430,26 +427,6 @@ export default function EditInvoicePage() {
     };
 
     fetchCreditNotes();
-  }, [invoiceId]);
-
-  // Fetch swap data for this invoice
-  useEffect(() => {
-    const fetchSwapData = async () => {
-      if (!invoiceId) return;
-
-      try {
-        setIsLoadingSwapData(true);
-        const swaps = await getSwapsByInvoiceId(invoiceId);
-        setSwapData(swaps);
-      } catch (error) {
-        console.log("Swap data not available:", error);
-        setSwapData([]);
-      } finally {
-        setIsLoadingSwapData(false);
-      }
-    };
-
-    fetchSwapData();
   }, [invoiceId]);
 
   // Memoized calculations to prevent unnecessary recalculations
@@ -1848,203 +1825,6 @@ export default function EditInvoicePage() {
             </div>
           )}
         </div>
-
-        {swapData.length > 0 && (
-          <div className="mt-8">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="text-lg font-medium text-gray-900 dark:text-gray-300">
-                Barang Tukar Guling
-              </h3>
-              <div className="text-sm text-gray-500 dark:text-gray-400">
-                {swapData.length} transaksi tukar guling
-              </div>
-            </div>
-
-            <div className="space-y-6">
-              {swapData.map((swap, swapIndex) => (
-                <div
-                  key={swap.id}
-                  className="bg-yellow-50 dark:bg-yellow-900/10 border border-yellow-200 dark:border-yellow-700 rounded-lg p-4"
-                >
-                  <div className="flex justify-between items-start mb-4">
-                    <div>
-                      <h4 className="font-semibold text-yellow-800 dark:text-yellow-200">
-                        {swap.code}
-                      </h4>
-                      <p className="text-sm text-yellow-700 dark:text-yellow-300">
-                        {new Date(swap.swapDate).toLocaleDateString("id-ID")} |
-                        Dibuat oleh: {swap.creator?.name || "System"}
-                      </p>
-                      {swap.notes && (
-                        <p className="text-sm text-yellow-600 dark:text-yellow-400 mt-1">
-                          {swap.notes}
-                        </p>
-                      )}
-                    </div>
-                    <span className="px-2 py-1 bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-200 text-xs rounded-full">
-                      {swap.status}
-                    </span>
-                  </div>
-
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm border-collapse">
-                      <thead>
-                        <tr className="bg-yellow-100 dark:bg-yellow-900/20">
-                          <th className="border border-yellow-200 dark:border-yellow-600 px-3 py-2 text-left text-yellow-800 dark:text-yellow-200">
-                            Barang Lama (Dikembalikan)
-                          </th>
-                          <th className="border border-yellow-200 dark:border-yellow-600 px-3 py-2 text-left text-yellow-800 dark:text-yellow-200">
-                            Barang Pengganti
-                          </th>
-                          <th className="border border-yellow-200 dark:border-yellow-600 px-3 py-2 text-left text-yellow-800 dark:text-yellow-200">
-                            Qty
-                          </th>
-                          <th className="border border-yellow-200 dark:border-yellow-600 px-3 py-2 text-right text-yellow-800 dark:text-yellow-200">
-                            Selisih Nilai
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {swap.swapDetails.map(
-                          (detail: any, detailIndex: number) => {
-                            const valueDifference =
-                              (detail.replacementItemCogs -
-                                detail.oldItemCogs) *
-                              detail.quantity;
-
-                            return (
-                              <tr
-                                key={detail.id}
-                                className="bg-white dark:bg-gray-800"
-                              >
-                                <td className="border border-yellow-200 dark:border-yellow-600 px-3 py-2">
-                                  <div>
-                                    <div className="font-medium text-gray-900 dark:text-gray-100">
-                                      {detail.oldItem.code} -{" "}
-                                      {detail.oldItem.name}
-                                    </div>
-                                    <div className="text-xs text-gray-500 dark:text-gray-400">
-                                      COGS: {formatRupiah(detail.oldItemCogs)}
-                                    </div>
-                                  </div>
-                                </td>
-                                <td className="border border-yellow-200 dark:border-yellow-600 px-3 py-2">
-                                  <div>
-                                    <div className="font-medium text-gray-900 dark:text-gray-100">
-                                      {detail.replacementItem.code} -{" "}
-                                      {detail.replacementItem.name}
-                                    </div>
-                                    <div className="text-xs text-gray-500 dark:text-gray-400">
-                                      COGS:{" "}
-                                      {formatRupiah(detail.replacementItemCogs)}
-                                    </div>
-                                  </div>
-                                </td>
-                                <td className="border border-yellow-200 dark:border-yellow-600 px-3 py-2 text-center">
-                                  {detail.quantity}
-                                </td>
-                                <td className="border border-yellow-200 dark:border-yellow-600 px-3 py-2 text-right">
-                                  <span
-                                    className={
-                                      valueDifference >= 0
-                                        ? "text-green-600 dark:text-green-400"
-                                        : "text-red-600 dark:text-red-400"
-                                    }
-                                  >
-                                    {valueDifference >= 0 ? "+" : ""}
-                                    {formatRupiah(valueDifference)}
-                                  </span>
-                                </td>
-                              </tr>
-                            );
-                          }
-                        )}
-                        <tr className="bg-yellow-50 dark:bg-yellow-900/20">
-                          <td
-                            colSpan={3}
-                            className="border border-yellow-200 dark:border-yellow-600 px-3 py-2 font-semibold text-yellow-800 dark:text-yellow-200"
-                          >
-                            Total Adjustment untuk Swap #{swapIndex + 1}:
-                          </td>
-                          <td className="border border-yellow-200 dark:border-yellow-600 px-3 py-2 text-right font-semibold">
-                            {(() => {
-                              const totalAdjustment = swap.swapDetails.reduce(
-                                (sum: number, detail: any) =>
-                                  sum +
-                                  (detail.replacementItemCogs -
-                                    detail.oldItemCogs) *
-                                    detail.quantity,
-                                0
-                              );
-                              return (
-                                <span
-                                  className={
-                                    totalAdjustment >= 0
-                                      ? "text-green-600 dark:text-green-400"
-                                      : "text-red-600 dark:text-red-400"
-                                  }
-                                >
-                                  {totalAdjustment >= 0 ? "+" : ""}
-                                  {formatRupiah(totalAdjustment)}
-                                </span>
-                              );
-                            })()}
-                          </td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              ))}
-
-              {/* Total Summary for all swaps */}
-              <div className="bg-yellow-100 dark:bg-yellow-900/30 border border-yellow-300 dark:border-yellow-600 rounded-lg p-4">
-                <div className="flex justify-between items-center">
-                  <span className="font-semibold text-yellow-800 dark:text-yellow-200">
-                    Total Adjustment dari Semua Tukar Guling:
-                  </span>
-                  <span className="text-lg font-bold text-yellow-800 dark:text-yellow-200">
-                    {(() => {
-                      const grandTotalAdjustment = swapData.reduce(
-                        (total, swap) =>
-                          total +
-                          swap.swapDetails.reduce(
-                            (sum: number, detail: any) =>
-                              sum +
-                              (detail.replacementItemCogs -
-                                detail.oldItemCogs) *
-                                detail.quantity,
-                            0
-                          ),
-                        0
-                      );
-                      return (
-                        <span
-                          className={
-                            grandTotalAdjustment >= 0
-                              ? "text-green-700 dark:text-green-300"
-                              : "text-red-700 dark:text-red-300"
-                          }
-                        >
-                          {grandTotalAdjustment >= 0 ? "+" : ""}
-                          {formatRupiah(grandTotalAdjustment)}
-                        </span>
-                      );
-                    })()}
-                  </span>
-                </div>
-                <div className="text-sm text-yellow-700 dark:text-yellow-300 mt-2">
-                  <p>
-                    💡 <strong>Catatan:</strong> Adjustment ini sudah
-                    diperhitungkan dalam Total Pembayaran invoice. Item asli
-                    tetap tercatat di atas, namun total sudah disesuaikan dengan
-                    barang pengganti.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
 
         <div className="mt-6 border-t pt-4 border-gray-200 dark:border-gray-600">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
