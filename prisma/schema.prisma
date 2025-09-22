@@ -52,6 +52,7 @@ model Customers {
   credit_notes   credit_notes[]
   customerVisits CustomerVisits[]
   deliveryNotes  DeliveryNotes[]
+  fieldVisits    FieldVisit[]
   invoices       Invoices[]
   orders         Orders[]
 
@@ -560,6 +561,7 @@ model ManagementStockItems {
 
 model FieldVisit {
   id           String    @id @default(cuid())
+  customerId   String?
   storeId      String?
   storeName    String?
   storeAddress String?
@@ -576,6 +578,7 @@ model FieldVisit {
   updatedAt    DateTime  @updatedAt
   salesId      String
   sales        Users     @relation(fields: [salesId], references: [id], onDelete: Cascade)
+  customer     Customers? @relation(fields: [customerId], references: [id])
   store        Store?    @relation(fields: [storeId], references: [id])
 
   @@map("field_visits")
