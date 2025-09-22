@@ -22,7 +22,7 @@ import {
   formatCurrency,
 } from "@/utils/productCalculations";
 import { getActiveCategories } from "@/lib/actions/categories";
-import { useRouter, useParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { Products } from "@prisma/client";
 import StockMovementsTable from "@/components/ui/StockMovementsTable";
 import { getStockMovements } from "@/lib/actions/stockMovements";
@@ -74,10 +74,15 @@ interface Tax {
   isActive: boolean;
 }
 
-export default function EditProductPage() {
+interface EditProductPageProps {
+  params: Promise<{
+    id: string;
+  }>;
+}
+
+export default function EditProductPage({ params }: EditProductPageProps) {
+  const { id: productId } = React.use(params);
   const router = useRouter();
-  const params = useParams();
-  const productId = params.id as string;
   const data = useSharedData();
 
   const [isLoadingData, setIsLoadingData] = useState(true);

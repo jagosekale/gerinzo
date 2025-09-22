@@ -133,6 +133,19 @@ async function getLastCodeForCurrentMonth(
         lastCode = lastInvoice?.code || null;
         break;
 
+      case "Swaps":
+        const lastSwaps = await db.swaps.findFirst({
+          where: {
+            code: {
+              startsWith: codePrefix,
+            },
+          },
+          orderBy: { code: "desc" },
+          select: { code: true },
+        });
+        lastCode = lastSwaps?.code || null;
+        break;
+
       case "Payments":
         const lastPayment = await db.payments.findFirst({
           where: {

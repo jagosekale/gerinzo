@@ -18,6 +18,7 @@ import {
   SwapData,
   SwapDetailData,
 } from "@/lib/actions/swaps";
+import { createSwapLegacy } from "@/lib/actions/swapLegacy";
 import { useRouter } from "next/navigation";
 import { useSharedData } from "@/contexts/StaticData";
 import { toast } from "sonner";
@@ -30,8 +31,10 @@ import {
   Calculator,
 } from "lucide-react";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
+import { generateCodeByTable } from "@/utils/getCode";
 
 interface SwapFormData {
+  code: string;
   swapDate: string;
   invoiceId: string;
   notes: string;
@@ -53,6 +56,7 @@ interface ReplacementItemFormData {
 }
 
 interface SwapFormErrors {
+  code?: string;
   swapDate?: string;
   invoiceId?: string;
   notes?: string;
@@ -118,6 +122,7 @@ export default function CreateSwapPage() {
   const [isLoadingData, setIsLoadingData] = useState(true);
 
   const [formData, setFormData] = useState<SwapFormData>({
+    code: "",
     swapDate: new Date().toISOString().split("T")[0],
     invoiceId: "",
     notes: "",
@@ -131,6 +136,67 @@ export default function CreateSwapPage() {
   // Get selling price (no tax calculation)
   const getSellingPrice = (product: Product): number => {
     return product.sellingPrice || product.cost;
+  };
+
+  // Calculate invoice comparison (original vs after swap)
+  const calculateInvoiceComparison = () => {
+    if (!selectedInvoice) {
+      return {
+        originalInvoiceTotal: 0,
+        originalSwappedItemsTotal: 0,
+        newReplacementItemsTotal: 0,
+        newInvoiceTotal: 0,
+        invoiceDifference: 0,
+        isInvoiceImpactPositive: false,
+      };
+    }
+
+    // Calculate original invoice total for items being swapped
+    const originalSwappedItemsTotal = formData.oldItems.reduce(
+      (sum, oldItem) => {
+        const invoiceItem = selectedInvoice.invoiceItems?.find(
+          item => item.products.id === oldItem.oldItemId
+        );
+        if (invoiceItem) {
+          // Calculate based on quantity being swapped, not total quantity in invoice
+          const pricePerUnit = invoiceItem.price;
+          return sum + pricePerUnit * oldItem.quantity;
+        }
+        return sum;
+      },
+      0
+    );
+
+    // Calculate new total for replacement items
+    const newReplacementItemsTotal = formData.replacementItems.reduce(
+      (sum, item) => sum + item.pricePerItem * item.quantity,
+      0
+    );
+
+    // Calculate current invoice total (all items)
+    const currentInvoiceTotal =
+      selectedInvoice.invoiceItems?.reduce(
+        (sum, item) => sum + item.price * item.quantity,
+        0
+      ) || 0;
+
+    // Calculate new invoice total after swap
+    const newInvoiceTotal =
+      currentInvoiceTotal -
+      originalSwappedItemsTotal +
+      newReplacementItemsTotal;
+
+    const invoiceDifference = newInvoiceTotal - currentInvoiceTotal;
+    const isInvoiceImpactPositive = invoiceDifference >= 0;
+
+    return {
+      originalInvoiceTotal: currentInvoiceTotal,
+      originalSwappedItemsTotal: originalSwappedItemsTotal,
+      newReplacementItemsTotal: newReplacementItemsTotal,
+      newInvoiceTotal: newInvoiceTotal,
+      invoiceDifference: invoiceDifference,
+      isInvoiceImpactPositive: isInvoiceImpactPositive,
+    };
   };
 
   // Calculate totals
@@ -160,12 +226,14 @@ export default function CreateSwapPage() {
   useEffect(() => {
     const loadData = async () => {
       try {
-        const [invoices, products] = await Promise.all([
+        const [invoices, products, generatedCode] = await Promise.all([
           getAvailableInvoices(),
           getAvailableProducts(),
+          generateCodeByTable("Swaps"),
         ]);
         setAvailableInvoices(invoices);
         setAvailableProducts(products);
+        setFormData(prev => ({ ...prev, code: generatedCode }));
       } catch (error) {
         console.error("Error loading data:", error);
         toast.error("Gagal memuat data invoice dan produk");
@@ -178,11 +246,18 @@ export default function CreateSwapPage() {
 
   // Handle invoice selection
   const handleInvoiceSelect = async (invoiceId: string) => {
-    setFormData(prev => ({ ...prev, invoiceId, oldItems: [], deadline: "" }));
+    setFormData(prev => ({
+      ...prev,
+      invoiceId,
+      oldItems: [],
+      replacementItems: [],
+      deadline: "",
+    }));
 
     if (invoiceId) {
       try {
         const invoice = await getInvoiceById(invoiceId);
+
         setSelectedInvoice(invoice);
 
         // Set deadline from invoice dueDate if available
@@ -192,9 +267,19 @@ export default function CreateSwapPage() {
             .split("T")[0];
           setFormData(prev => ({ ...prev, deadline: deadlineDate }));
         }
+
+        // Automatically add one row for old items and replacement items
+        setFormData(prev => ({
+          ...prev,
+          oldItems: [{ oldItemId: "", quantity: 1, costPerItem: 0 }],
+          replacementItems: [
+            { replacementItemId: "", quantity: 1, pricePerItem: 0 },
+          ],
+        }));
       } catch (error) {
         console.error("Error loading invoice:", error);
         toast.error("Gagal memuat detail invoice");
+        setSelectedInvoice(null);
       }
     } else {
       setSelectedInvoice(null);
@@ -240,7 +325,7 @@ export default function CreateSwapPage() {
 
     // Update cost when item is selected
     if (field === "oldItemId" && value) {
-      const selectedItem = selectedInvoice?.invoiceItems.find(
+      const selectedItem = selectedInvoice?.invoiceItems?.find(
         item => item.products.id === value
       );
       if (selectedItem) {
@@ -313,6 +398,10 @@ export default function CreateSwapPage() {
   const validateForm = (): boolean => {
     const errors: SwapFormErrors = {};
 
+    if (!formData.code.trim()) {
+      errors.code = "Kode tukar guling harus diisi";
+    }
+
     if (!formData.swapDate) {
       errors.swapDate = "Tanggal tukar guling harus diisi";
     }
@@ -345,6 +434,22 @@ export default function CreateSwapPage() {
         "Semua item pengganti harus dipilih dan quantity harus lebih dari 0";
     }
 
+    // Validate replacement item stock availability
+    for (let i = 0; i < formData.oldItems.length; i++) {
+      const oldItem = formData.oldItems[i];
+      const replacementItem = formData.replacementItems[i];
+
+      if (oldItem && replacementItem) {
+        const product = availableProducts.find(
+          p => p.id === replacementItem.replacementItemId
+        );
+        if (product && product.currentStock < replacementItem.quantity) {
+          errors.validation = `Stok item pengganti "${product.name}" tidak mencukupi. Tersedia: ${product.currentStock}, Dibutuhkan: ${replacementItem.quantity}`;
+          break;
+        }
+      }
+    }
+
     const totals = calculateTotals();
     if (!totals.isValid) {
       errors.validation =
@@ -367,40 +472,33 @@ export default function CreateSwapPage() {
     setIsSubmitting(true);
 
     try {
-      // Convert to swap details format
-      const swapDetails: SwapDetailData[] = [];
+      // Get totals untuk kalkulasi selisih
+      const totals = calculateTotals();
 
-      // Create pairs of old and replacement items
-      const maxLength = Math.max(
-        formData.oldItems.length,
-        formData.replacementItems.length
-      );
+      // Prepare old items and replacement items for legacy function
+      const oldItems = formData.oldItems.map(item => ({
+        oldItemId: item.oldItemId,
+        quantity: item.quantity,
+        costPerItem: item.costPerItem,
+      }));
 
-      for (let i = 0; i < maxLength; i++) {
-        const oldItem = formData.oldItems[i];
-        const replacementItem = formData.replacementItems[i];
+      const replacementItems = formData.replacementItems.map(item => ({
+        replacementItemId: item.replacementItemId,
+        quantity: item.quantity,
+        pricePerItem: item.pricePerItem,
+      }));
 
-        if (oldItem && replacementItem) {
-          swapDetails.push({
-            oldItemId: oldItem.oldItemId,
-            replacementItemId: replacementItem.replacementItemId,
-            oldItemCogs: oldItem.costPerItem,
-            replacementItemCogs: replacementItem.pricePerItem,
-            quantity: Math.min(oldItem.quantity, replacementItem.quantity),
-          });
-        }
-      }
-
-      const swapData: SwapData = {
+      const swapData = {
+        code: formData.code,
         invoiceId: formData.invoiceId,
         swapDate: new Date(formData.swapDate),
         deadline: formData.deadline,
         notes: formData.notes || "",
         createdBy: user?.id || "",
-        swapDetails,
+        difference: totals.difference, // Simpan nilai selisih ke database
       };
 
-      await createSwap(swapData);
+      await createSwapLegacy(oldItems, replacementItems, swapData);
       toast.success("Tukar guling berhasil dibuat.");
       router.push(`/${data.module}/${data.subModule.toLowerCase()}`);
     } catch (error: any) {
@@ -443,24 +541,22 @@ export default function CreateSwapPage() {
             Informasi Tukar Guling
           </h3>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {/* Code dan Tanggal - Grid 2 kolom */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <FormField
-              label="Pilih Invoice"
-              errorMessage={formErrors.invoiceId}
+              label="Kode Tukar Guling"
+              errorMessage={formErrors.code}
               required
             >
-              <Select
-                value={formData.invoiceId}
-                onChange={handleInvoiceSelect}
-                placeholder="-- Pilih Invoice --"
-                searchable={true}
-                searchPlaceholder="Cari invoice atau customer..."
-                options={availableInvoices.map(invoice => ({
-                  value: invoice.id,
-                  label: `${invoice.code} - ${
-                    invoice.customer?.name || "No customer"
-                  }`,
-                }))}
+              <Input
+                type="text"
+                name="code"
+                readOnly
+                placeholder="Masukkan kode tukar guling"
+                value={formData.code}
+                onChange={e => handleInputChange("code", e.target.value)}
+                disabled={isSubmitting}
+                className={formErrors.code ? "border-red-500" : ""}
               />
             </FormField>
 
@@ -478,6 +574,29 @@ export default function CreateSwapPage() {
                   handleInputChange("swapDate", dateString);
                 }}
                 placeholder="Pilih tanggal"
+              />
+            </FormField>
+          </div>
+
+          {/* Invoice dan Deadline - Grid 2 kolom */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <FormField
+              label="Pilih Invoice"
+              errorMessage={formErrors.invoiceId}
+              required
+            >
+              <Select
+                value={formData.invoiceId}
+                onChange={handleInvoiceSelect}
+                placeholder="-- Pilih Invoice --"
+                searchable={true}
+                searchPlaceholder="Cari invoice atau customer..."
+                options={availableInvoices.map(invoice => ({
+                  value: invoice.id,
+                  label: `${invoice.code} - ${
+                    invoice.customer?.name || "No customer"
+                  }`,
+                }))}
               />
             </FormField>
 
@@ -536,14 +655,14 @@ export default function CreateSwapPage() {
               ) : (
                 <div className="space-y-3">
                   {formData.oldItems.map((item, index) => {
-                    const selectedItem = selectedInvoice.invoiceItems.find(
+                    const selectedItem = selectedInvoice.invoiceItems?.find(
                       invoiceItem => invoiceItem.products.id === item.oldItemId
                     );
 
                     return (
                       <div
                         key={index}
-                        className="grid grid-cols-1 md:grid-cols-5 gap-4 p-4 border border-gray-200 dark:border-gray-600 rounded-lg"
+                        className="grid grid-cols-1 md:grid-cols-6 gap-4 p-4 border border-gray-200 dark:border-gray-600 rounded-lg"
                       >
                         <div className="md:col-span-2">
                           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
@@ -562,7 +681,7 @@ export default function CreateSwapPage() {
                           >
                             <option value="">-- Pilih Item --</option>
                             {selectedInvoice.invoiceItems
-                              .filter(invoiceItem => {
+                              ?.filter(invoiceItem => {
                                 const selectedIds =
                                   getSelectedOldItemIds(index);
                                 return !selectedIds.includes(
@@ -574,11 +693,19 @@ export default function CreateSwapPage() {
                                   key={invoiceItem.id}
                                   value={invoiceItem.products.id}
                                 >
-                                  {invoiceItem.products.name} (Stock:{" "}
-                                  {invoiceItem.quantity})
+                                  {invoiceItem.products.name}
                                 </option>
-                              ))}
+                              )) || []}
                           </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                            Qty Invoice
+                          </label>
+                          <div className="px-3 py-2 bg-gray-50 dark:bg-gray-700 rounded-lg text-sm dark:text-gray-200">
+                            {selectedItem?.quantity || 0}
+                          </div>
                         </div>
 
                         <div>
@@ -604,7 +731,7 @@ export default function CreateSwapPage() {
 
                         <div>
                           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                            Total HPP
+                            Total Harga Produksi
                           </label>
                           <div className="px-3 py-2 bg-gray-50 dark:bg-gray-700 rounded-lg text-sm dark:text-gray-200">
                             {formatRupiah(item.costPerItem * item.quantity)}
@@ -657,7 +784,7 @@ export default function CreateSwapPage() {
                     return (
                       <div
                         key={index}
-                        className="grid grid-cols-1 md:grid-cols-5 gap-4 p-4 border border-gray-200 dark:border-gray-600 rounded-lg"
+                        className="grid grid-cols-1 md:grid-cols-6 gap-4 p-4 border border-gray-200 dark:border-gray-600 rounded-lg"
                       >
                         <div className="md:col-span-2">
                           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 ">
@@ -686,10 +813,19 @@ export default function CreateSwapPage() {
                               })
                               .map(product => (
                                 <option key={product.id} value={product.id}>
-                                  {product.name} (Stock: {product.currentStock})
+                                  {product.name}
                                 </option>
                               ))}
                           </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                            Stok Produk
+                          </label>
+                          <div className="px-3 py-2 bg-gray-50 dark:bg-gray-700 rounded-lg text-sm dark:text-gray-200">
+                            {selectedProduct?.currentStock || 0}
+                          </div>
                         </div>
 
                         <div>
@@ -714,8 +850,8 @@ export default function CreateSwapPage() {
                         </div>
 
                         <div>
-                          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                            Total Harga Jual
+                          <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-2">
+                            Total Harga Jual + Pajak
                           </label>
                           <div className="px-3 py-2 bg-gray-50 dark:bg-gray-700 rounded-lg text-sm dark:text-gray-200">
                             {formatRupiah(item.pricePerItem * item.quantity)}
@@ -804,6 +940,145 @@ export default function CreateSwapPage() {
                 </div>
               </div>
             )}
+
+            {/* Invoice Impact Calculation */}
+            {selectedInvoice &&
+              formData.oldItems.length > 0 &&
+              formData.replacementItems.length > 0 && (
+                <div className="p-6 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-700">
+                  <div className="flex items-center gap-2 mb-4">
+                    <Calculator className="h-5 w-5 text-blue-600" />
+                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+                      Dampak ke Invoice
+                    </h3>
+                  </div>
+
+                  {(() => {
+                    const invoiceCalc = calculateInvoiceComparison();
+                    return (
+                      <div className="space-y-4">
+                        {/* Invoice Totals Comparison */}
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                          <div className="text-center p-4 bg-white dark:bg-gray-800 rounded-lg">
+                            <div className="text-sm text-gray-600 dark:text-gray-400 mb-1">
+                              Total Invoice Saat Ini
+                            </div>
+                            <div className="text-lg font-bold text-gray-900 dark:text-white">
+                              {formatRupiah(invoiceCalc.originalInvoiceTotal)}
+                            </div>
+                          </div>
+
+                          <div className="text-center p-4 bg-white dark:bg-gray-800 rounded-lg">
+                            <div className="text-sm text-gray-600 dark:text-gray-400 mb-1">
+                              Total Invoice Setelah Tukar Guling
+                            </div>
+                            <div className="text-lg font-bold text-blue-600">
+                              {formatRupiah(invoiceCalc.newInvoiceTotal)}
+                            </div>
+                          </div>
+
+                          <div className="text-center p-4 bg-white dark:bg-gray-800 rounded-lg">
+                            <div className="text-sm text-gray-600 dark:text-gray-400 mb-1">
+                              Perubahan Invoice
+                            </div>
+                            <div
+                              className={`text-lg font-bold ${
+                                invoiceCalc.invoiceDifference >= 0
+                                  ? "text-green-600"
+                                  : "text-red-600"
+                              }`}
+                            >
+                              {invoiceCalc.invoiceDifference >= 0 ? "+" : ""}
+                              {formatRupiah(invoiceCalc.invoiceDifference)}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Detailed Breakdown */}
+                        <div className="bg-white dark:bg-gray-800 rounded-lg p-4">
+                          <h4 className="font-medium text-gray-900 dark:text-white mb-3">
+                            Detail Perhitungan:
+                          </h4>
+                          <div className="space-y-2 text-sm">
+                            <div className="flex justify-between items-center">
+                              <span className="text-gray-600 dark:text-gray-400">
+                                Nilai item yang ditukar:
+                              </span>
+                              <span className="font-medium text-red-600">
+                                -
+                                {formatRupiah(
+                                  invoiceCalc.originalSwappedItemsTotal
+                                )}
+                              </span>
+                            </div>
+                            <div className="flex justify-between items-center">
+                              <span className="text-gray-600 dark:text-gray-400">
+                                Nilai item pengganti:
+                              </span>
+                              <span className="font-medium text-green-600">
+                                +
+                                {formatRupiah(
+                                  invoiceCalc.newReplacementItemsTotal
+                                )}
+                              </span>
+                            </div>
+                            <div className="border-t pt-2 border-gray-200 dark:border-gray-600">
+                              <div className="flex justify-between items-center font-bold">
+                                <span className="text-gray-900 dark:text-white">
+                                  Selisih:
+                                </span>
+                                <span
+                                  className={
+                                    invoiceCalc.invoiceDifference >= 0
+                                      ? "text-green-600"
+                                      : "text-red-600"
+                                  }
+                                >
+                                  {invoiceCalc.invoiceDifference >= 0
+                                    ? "+"
+                                    : ""}
+                                  {formatRupiah(invoiceCalc.invoiceDifference)}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Impact Summary */}
+                        <div className="text-center">
+                          {invoiceCalc.invoiceDifference > 0 ? (
+                            <div className="flex items-center justify-center gap-2 text-green-600">
+                              <CheckCircle className="h-5 w-5" />
+                              <span className="font-medium">
+                                Invoice akan bertambah{" "}
+                                {formatRupiah(invoiceCalc.invoiceDifference)}
+                                (Customer perlu bayar tambahan)
+                              </span>
+                            </div>
+                          ) : invoiceCalc.invoiceDifference < 0 ? (
+                            <div className="flex items-center justify-center gap-2 text-blue-600">
+                              <CheckCircle className="h-5 w-5" />
+                              <span className="font-medium">
+                                Invoice akan berkurang{" "}
+                                {formatRupiah(
+                                  Math.abs(invoiceCalc.invoiceDifference)
+                                )}
+                              </span>
+                            </div>
+                          ) : (
+                            <div className="flex items-center justify-center gap-2 text-gray-600">
+                              <CheckCircle className="h-5 w-5" />
+                              <span className="font-medium">
+                                Tidak ada perubahan pada total invoice
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
+              )}
 
             {/* Validation Error */}
             {formErrors.validation && (

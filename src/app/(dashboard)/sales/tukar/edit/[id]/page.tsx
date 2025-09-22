@@ -12,29 +12,30 @@ import {
 } from "@/components/ui";
 import {
   updateSwap,
-  deleteSwap,
   getSwapById,
+  getAvailableInvoices,
   getAvailableProducts,
   getInvoiceById,
   SwapData,
   SwapDetailData,
+  SwapGroupData,
+  getDeliveredItemsByInvoiceId,
 } from "@/lib/actions/swaps";
-import { useRouter, useParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useSharedData } from "@/contexts/StaticData";
 import { toast } from "sonner";
 import { formatRupiah } from "@/utils/formatRupiah";
-import { formatDate } from "@/utils/formatDate";
 import {
   Trash2,
   Plus,
   CheckCircle,
   AlertCircle,
-  Eye,
   Calculator,
 } from "lucide-react";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 
 interface SwapFormData {
+  code: string;
   swapDate: string;
   invoiceId: string;
   notes: string;
@@ -56,7 +57,9 @@ interface ReplacementItemFormData {
 }
 
 interface SwapFormErrors {
+  code?: string;
   swapDate?: string;
+  invoiceId?: string;
   notes?: string;
   oldItems?: {
     [key: number]: {
@@ -71,22 +74,6 @@ interface SwapFormErrors {
     };
   };
   validation?: string;
-}
-
-interface Product {
-  id: string;
-  name: string;
-  code: string;
-  cost: number;
-  sellingPrice: number | null;
-  currentStock: number;
-  category: {
-    name: string;
-  };
-  tax: {
-    id: string;
-    nominal: string;
-  } | null;
 }
 
 interface Invoice {
@@ -109,45 +96,44 @@ interface Invoice {
   }>;
 }
 
-interface SwapDetail {
+interface Product {
   id: string;
-  oldItemId: string;
-  replacementItemId: string;
-  oldItemCogs: number;
-  replacementItemCogs: number;
-  quantity: number;
-  oldItem: {
-    id: string;
+  name: string;
+  code: string;
+  cost: number;
+  sellingPrice: number | null;
+  currentStock: number;
+  category: {
     name: string;
-    code: string;
-    cost: number;
   };
-  replacementItem: {
+  tax: {
     id: string;
-    name: string;
-    code: string;
-    cost: number;
-  };
+    nominal: string;
+  } | null;
 }
 
-export default function EditSwapPage() {
-  const params = useParams();
-  const id = params?.id as string;
+interface EditSwapPageProps {
+  params: Promise<{
+    id: string;
+  }>;
+}
+
+export default function EditSwapPage({ params }: EditSwapPageProps) {
+  const { id } = React.use(params);
   const data = useSharedData();
   const router = useRouter();
   const { user } = useCurrentUser();
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
+  const [availableInvoices, setAvailableInvoices] = useState<Invoice[]>([]);
   const [availableProducts, setAvailableProducts] = useState<Product[]>([]);
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
   const [isLoadingData, setIsLoadingData] = useState(true);
-  const [originalSwapDetails, setOriginalSwapDetails] = useState<SwapDetail[]>(
-    []
-  );
-  const [isViewMode, setIsViewMode] = useState(false);
+  const [existingSwap, setExistingSwap] = useState<any>(null);
+  const [isEditMode, setIsEditMode] = useState(false);
 
   const [formData, setFormData] = useState<SwapFormData>({
-    swapDate: "",
+    code: "",
+    swapDate: new Date().toISOString().split("T")[0],
     invoiceId: "",
     notes: "",
     deadline: "",
@@ -160,6 +146,67 @@ export default function EditSwapPage() {
   // Get selling price (no tax calculation)
   const getSellingPrice = (product: Product): number => {
     return product.sellingPrice || product.cost;
+  };
+
+  // Calculate invoice comparison (original vs after swap)
+  const calculateInvoiceComparison = () => {
+    if (!selectedInvoice) {
+      return {
+        originalInvoiceTotal: 0,
+        originalSwappedItemsTotal: 0,
+        newReplacementItemsTotal: 0,
+        newInvoiceTotal: 0,
+        invoiceDifference: 0,
+        isInvoiceImpactPositive: false,
+      };
+    }
+
+    // Calculate original invoice total for items being swapped
+    const originalSwappedItemsTotal = formData.oldItems.reduce(
+      (sum, oldItem) => {
+        const invoiceItem = selectedInvoice.invoiceItems?.find(
+          item => item.products.id === oldItem.oldItemId
+        );
+        if (invoiceItem) {
+          // Calculate based on quantity being swapped, not total quantity in invoice
+          const pricePerUnit = invoiceItem.price;
+          return sum + pricePerUnit * oldItem.quantity;
+        }
+        return sum;
+      },
+      0
+    );
+
+    // Calculate new total for replacement items
+    const newReplacementItemsTotal = formData.replacementItems.reduce(
+      (sum, item) => sum + item.pricePerItem * item.quantity,
+      0
+    );
+
+    // Calculate current invoice total (all items)
+    const currentInvoiceTotal =
+      selectedInvoice.invoiceItems?.reduce(
+        (sum, item) => sum + item.price * item.quantity,
+        0
+      ) || 0;
+
+    // Calculate new invoice total after swap
+    const newInvoiceTotal =
+      currentInvoiceTotal -
+      originalSwappedItemsTotal +
+      newReplacementItemsTotal;
+
+    const invoiceDifference = newInvoiceTotal - currentInvoiceTotal;
+    const isInvoiceImpactPositive = invoiceDifference >= 0;
+
+    return {
+      originalInvoiceTotal: currentInvoiceTotal,
+      originalSwappedItemsTotal: originalSwappedItemsTotal,
+      newReplacementItemsTotal: newReplacementItemsTotal,
+      newInvoiceTotal: newInvoiceTotal,
+      invoiceDifference: invoiceDifference,
+      isInvoiceImpactPositive: isInvoiceImpactPositive,
+    };
   };
 
   // Calculate totals
@@ -189,95 +236,109 @@ export default function EditSwapPage() {
   useEffect(() => {
     const loadData = async () => {
       try {
-        const [swapData, products] = await Promise.all([
-          getSwapById(id),
+        // Load basic data first
+        const [invoices, products] = await Promise.all([
+          getAvailableInvoices(),
           getAvailableProducts(),
         ]);
+        setAvailableInvoices(invoices);
+        setAvailableProducts(products);
 
-        if (swapData) {
-          // Convert swap details to new format
-          const oldItems: OldItemFormData[] = [];
-          const replacementItems: ReplacementItemFormData[] = [];
+        // Load existing swap data
+        if (id) {
+          const swapData = await getSwapById(id);
+          setExistingSwap(swapData);
+          setIsEditMode(true);
 
-          // Group by old items and replacement items
-          const oldItemsMap = new Map();
-          const replacementItemsMap = new Map();
+          // Load invoice detail for the swap
+          const invoice = await getInvoiceById(swapData.invoiceId);
+          setSelectedInvoice(invoice);
 
-          swapData.swapDetails.forEach((detail: SwapDetail) => {
-            // Old items
-            const oldKey = detail.oldItemId;
-            if (oldItemsMap.has(oldKey)) {
-              oldItemsMap.get(oldKey).quantity += detail.quantity;
-            } else {
-              oldItemsMap.set(oldKey, {
-                oldItemId: detail.oldItemId,
-                quantity: detail.quantity,
-                costPerItem: detail.oldItemCogs,
-              });
-            }
+          // Get delivered items for the invoice
+          const deliveredItems = await getDeliveredItemsByInvoiceId(
+            swapData.invoiceId
+          );
 
-            // Replacement items
-            const replacementKey = detail.replacementItemId;
-            if (replacementItemsMap.has(replacementKey)) {
-              replacementItemsMap.get(replacementKey).quantity +=
-                detail.quantity;
-            } else {
-              replacementItemsMap.set(replacementKey, {
-                replacementItemId: detail.replacementItemId,
-                quantity: detail.quantity,
-                pricePerItem: detail.replacementItemCogs,
-              });
-            }
-          });
-
+          // Populate form with existing swap data
           setFormData({
+            code: swapData.code,
             swapDate: new Date(swapData.swapDate).toISOString().split("T")[0],
             invoiceId: swapData.invoiceId,
             notes: swapData.notes || "",
-            deadline: "", // Will be set from invoice data
-            oldItems: Array.from(oldItemsMap.values()),
-            replacementItems: Array.from(replacementItemsMap.values()),
+            deadline: swapData.invoice.dueDate
+              ? new Date(swapData.invoice.dueDate).toISOString().split("T")[0]
+              : "",
+            oldItems: swapData.swapDetails.map((detail: any) => ({
+              oldItemId: detail.oldItemId,
+              quantity: detail.oldItemQuantity,
+              costPerItem: detail.oldItemCogs,
+            })),
+            replacementItems: swapData.swapDetails.map((detail: any) => ({
+              replacementItemId: detail.replacementItemId,
+              quantity: detail.replacementItemQuantity,
+              pricePerItem: detail.replacementItemCogs,
+            })),
           });
-
-          setOriginalSwapDetails(swapData.swapDetails);
-          setIsViewMode(swapData.status === "COMPLETED");
-
-          // Load invoice details
-          try {
-            const invoice = await getInvoiceById(swapData.invoiceId);
-            setSelectedInvoice(invoice);
-
-            // Set deadline from invoice dueDate
-            if (invoice.dueDate) {
-              const deadlineDate = new Date(invoice.dueDate)
-                .toISOString()
-                .split("T")[0];
-              setFormData(prev => ({ ...prev, deadline: deadlineDate }));
-            }
-          } catch (error) {
-            console.error("Error loading invoice:", error);
-          }
         }
-
-        setAvailableProducts(products);
       } catch (error) {
         console.error("Error loading data:", error);
-        toast.error("Gagal memuat data tukar guling");
-        router.push(`/${data.module}/${data.subModule.toLowerCase()}`);
+        toast.error("Gagal memuat data swap");
       } finally {
         setIsLoadingData(false);
       }
     };
+    loadData();
+  }, [id]);
 
-    if (id) {
-      loadData();
+  // Handle invoice selection
+  const handleInvoiceSelect = async (invoiceId: string) => {
+    // Dalam mode edit, invoice tidak bisa diubah
+    if (isEditMode) {
+      return;
     }
-  }, [id, router, data]);
+
+    setFormData(prev => ({
+      ...prev,
+      invoiceId,
+      oldItems: [],
+      replacementItems: [],
+      deadline: "",
+    }));
+
+    if (invoiceId) {
+      try {
+        const invoice = await getInvoiceById(invoiceId);
+
+        setSelectedInvoice(invoice);
+
+        // Set deadline from invoice dueDate if available
+        if (invoice.dueDate) {
+          const deadlineDate = new Date(invoice.dueDate)
+            .toISOString()
+            .split("T")[0];
+          setFormData(prev => ({ ...prev, deadline: deadlineDate }));
+        }
+
+        // Automatically add one row for old items and replacement items
+        setFormData(prev => ({
+          ...prev,
+          oldItems: [{ oldItemId: "", quantity: 1, costPerItem: 0 }],
+          replacementItems: [
+            { replacementItemId: "", quantity: 1, pricePerItem: 0 },
+          ],
+        }));
+      } catch (error) {
+        console.error("Error loading invoice:", error);
+        toast.error("Gagal memuat detail invoice");
+        setSelectedInvoice(null);
+      }
+    } else {
+      setSelectedInvoice(null);
+    }
+  };
 
   // Handle input changes
   const handleInputChange = (field: keyof SwapFormData, value: any) => {
-    if (isViewMode) return;
-
     setFormData({ ...formData, [field]: value });
 
     if (formErrors[field as keyof SwapFormErrors]) {
@@ -287,8 +348,6 @@ export default function EditSwapPage() {
 
   // Add old item
   const addOldItem = () => {
-    if (isViewMode) return;
-
     setFormData(prev => ({
       ...prev,
       oldItems: [
@@ -300,8 +359,6 @@ export default function EditSwapPage() {
 
   // Remove old item
   const removeOldItem = (index: number) => {
-    if (isViewMode) return;
-
     setFormData(prev => ({
       ...prev,
       oldItems: prev.oldItems.filter((_, i) => i !== index),
@@ -314,14 +371,12 @@ export default function EditSwapPage() {
     field: keyof OldItemFormData,
     value: any
   ) => {
-    if (isViewMode) return;
-
     const newItems = [...formData.oldItems];
     newItems[index] = { ...newItems[index], [field]: value };
 
     // Update cost when item is selected
     if (field === "oldItemId" && value) {
-      const selectedItem = selectedInvoice?.invoiceItems.find(
+      const selectedItem = selectedInvoice?.invoiceItems?.find(
         item => item.products.id === value
       );
       if (selectedItem) {
@@ -334,8 +389,6 @@ export default function EditSwapPage() {
 
   // Add replacement item
   const addReplacementItem = () => {
-    if (isViewMode) return;
-
     setFormData(prev => ({
       ...prev,
       replacementItems: [
@@ -347,8 +400,6 @@ export default function EditSwapPage() {
 
   // Remove replacement item
   const removeReplacementItem = (index: number) => {
-    if (isViewMode) return;
-
     setFormData(prev => ({
       ...prev,
       replacementItems: prev.replacementItems.filter((_, i) => i !== index),
@@ -361,8 +412,6 @@ export default function EditSwapPage() {
     field: keyof ReplacementItemFormData,
     value: any
   ) => {
-    if (isViewMode) return;
-
     const newItems = [...formData.replacementItems];
     newItems[index] = { ...newItems[index], [field]: value };
 
@@ -398,12 +447,18 @@ export default function EditSwapPage() {
 
   // Validate form
   const validateForm = (): boolean => {
-    if (isViewMode) return true;
-
     const errors: SwapFormErrors = {};
+
+    if (!formData.code.trim()) {
+      errors.code = "Kode tukar guling harus diisi";
+    }
 
     if (!formData.swapDate) {
       errors.swapDate = "Tanggal tukar guling harus diisi";
+    }
+
+    if (!formData.invoiceId) {
+      errors.invoiceId = "Invoice harus dipilih";
     }
 
     if (formData.oldItems.length === 0) {
@@ -430,6 +485,22 @@ export default function EditSwapPage() {
         "Semua item pengganti harus dipilih dan quantity harus lebih dari 0";
     }
 
+    // Validate replacement item stock availability
+    for (let i = 0; i < formData.oldItems.length; i++) {
+      const oldItem = formData.oldItems[i];
+      const replacementItem = formData.replacementItems[i];
+
+      if (oldItem && replacementItem) {
+        const product = availableProducts.find(
+          p => p.id === replacementItem.replacementItemId
+        );
+        if (product && product.currentStock < replacementItem.quantity) {
+          errors.validation = `Stok item pengganti "${product.name}" tidak mencukupi. Tersedia: ${product.currentStock}, Dibutuhkan: ${replacementItem.quantity}`;
+          break;
+        }
+      }
+    }
+
     const totals = calculateTotals();
     if (!totals.isValid) {
       errors.validation =
@@ -444,20 +515,22 @@ export default function EditSwapPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (isViewMode || !validateForm()) {
-      if (!isViewMode) {
-        toast.error("Mohon perbaiki kesalahan pada form");
-      }
+    if (!validateForm()) {
+      toast.error("Mohon perbaiki kesalahan pada form");
       return;
     }
 
     setIsSubmitting(true);
 
     try {
-      // Convert to swap details format
-      const swapDetails: SwapDetailData[] = [];
+      // Get totals untuk kalkulasi selisih
+      const totals = calculateTotals();
 
-      // Create pairs of old and replacement items
+      // Convert to SwapGroupData format yang dibutuhkan updateSwap
+      const swapGroups: SwapGroupData[] = [];
+
+      // Create groups from old items and replacement items
+      // Assuming one-to-one mapping for simplicity
       const maxLength = Math.max(
         formData.oldItems.length,
         formData.replacementItems.length
@@ -467,28 +540,47 @@ export default function EditSwapPage() {
         const oldItem = formData.oldItems[i];
         const replacementItem = formData.replacementItems[i];
 
-        if (oldItem && replacementItem) {
-          swapDetails.push({
-            oldItemId: oldItem.oldItemId,
-            replacementItemId: replacementItem.replacementItemId,
-            oldItemCogs: oldItem.costPerItem,
-            replacementItemCogs: replacementItem.pricePerItem,
-            quantity: Math.min(oldItem.quantity, replacementItem.quantity),
+        if (oldItem || replacementItem) {
+          swapGroups.push({
+            oldItems: oldItem
+              ? [
+                  {
+                    itemId: oldItem.oldItemId,
+                    quantity: oldItem.quantity,
+                    cogs: oldItem.costPerItem,
+                  },
+                ]
+              : [],
+            replacementItems: replacementItem
+              ? [
+                  {
+                    itemId: replacementItem.replacementItemId,
+                    quantity: replacementItem.quantity,
+                    cogs: replacementItem.pricePerItem,
+                  },
+                ]
+              : [],
           });
         }
       }
 
-      const swapData: SwapData = {
-        invoiceId: formData.invoiceId,
+      const updateData: Partial<SwapData> = {
         swapDate: new Date(formData.swapDate),
+        deadline: formData.deadline,
         notes: formData.notes || "",
         createdBy: user?.id || "",
-        swapDetails,
+        difference: totals.difference,
+        swapGroups: swapGroups,
       };
 
-      await updateSwap(id, swapData);
-      toast.success("Tukar guling berhasil diperbarui.");
-      router.push(`/${data.module}/${data.subModule.toLowerCase()}`);
+      const result = await updateSwap(id, updateData);
+
+      if (result.success) {
+        toast.success("Tukar guling berhasil diperbarui.");
+        router.push(`/${data.module}/${data.subModule.toLowerCase()}`);
+      } else {
+        throw new Error(result.error || "Gagal memperbarui tukar guling");
+      }
     } catch (error: any) {
       console.error("Terjadi kesalahan saat memperbarui tukar guling:", error);
       const errorMessage =
@@ -496,30 +588,6 @@ export default function EditSwapPage() {
       toast.error(errorMessage);
     } finally {
       setIsSubmitting(false);
-    }
-  };
-
-  // Handle delete
-  const handleDelete = async () => {
-    if (isViewMode) return;
-
-    if (!confirm("Apakah Anda yakin ingin menghapus tukar guling ini?")) {
-      return;
-    }
-
-    setIsDeleting(true);
-
-    try {
-      await deleteSwap(id);
-      toast.success("Tukar guling berhasil dihapus.");
-      router.push(`/${data.module}/${data.subModule.toLowerCase()}`);
-    } catch (error: any) {
-      console.error("Terjadi kesalahan saat menghapus tukar guling:", error);
-      const errorMessage =
-        error.message || "Terjadi kesalahan yang tidak terduga.";
-      toast.error(errorMessage);
-    } finally {
-      setIsDeleting(false);
     }
   };
 
@@ -534,9 +602,9 @@ export default function EditSwapPage() {
   const totals = calculateTotals();
 
   return (
-    <div className="bg-white dark:bg-gray-950 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 dark:text-gray-300">
+    <div className="bg-white dark:bg-gray-950 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700">
       <ManagementHeader
-        headerTittle={isViewMode ? "Detail Tukar Guling" : "Edit Tukar Guling"}
+        headerTittle="Edit Tukar Guling"
         mainPageName={`/${data.module}/${data.subModule.toLowerCase()}`}
         allowedRoles={data.allowedRole}
       />
@@ -546,33 +614,29 @@ export default function EditSwapPage() {
         moduleName={data.module}
         isSubmitting={isSubmitting}
         handleFormSubmit={handleSubmit}
-        handleDelete={!isViewMode ? handleDelete : undefined}
       >
         {/* Basic Information */}
         <div className="space-y-6">
-          <div className="flex items-center justify-between">
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-white border-b border-gray-200 dark:border-gray-700 pb-2">
-              Informasi Tukar Guling
-            </h3>
-            {isViewMode && (
-              <div className="flex items-center gap-2 px-3 py-1 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-700 rounded-lg">
-                <Eye className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                <span className="text-sm text-blue-600 dark:text-blue-400 font-medium">
-                  Mode Tampilan
-                </span>
-              </div>
-            )}
-          </div>
+          <h3 className="text-lg font-semibold text-gray-900 dark:text-white border-b border-gray-200 dark:border-gray-700 pb-2">
+            Informasi Tukar Guling
+          </h3>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <FormField label="Invoice" required>
-              <div className="px-3 py-2 bg-gray-50 dark:bg-gray-700 rounded-lg text-sm">
-                {selectedInvoice
-                  ? `${selectedInvoice.code} - ${
-                      selectedInvoice.customer?.name || "No customer"
-                    }`
-                  : "Loading..."}
-              </div>
+          {/* Code dan Tanggal - Grid 2 kolom */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <FormField
+              label="Kode Tukar Guling"
+              errorMessage={formErrors.code}
+              required
+            >
+              <Input
+                type="text"
+                name="code"
+                placeholder="Masukkan kode tukar guling"
+                value={formData.code}
+                onChange={e => handleInputChange("code", e.target.value)}
+                disabled={isSubmitting}
+                className={formErrors.code ? "border-red-500" : ""}
+              />
             </FormField>
 
             <FormField
@@ -580,64 +644,77 @@ export default function EditSwapPage() {
               errorMessage={formErrors.swapDate}
               required
             >
-              {isViewMode ? (
-                <div className="px-3 py-2 bg-gray-50 dark:bg-gray-700 rounded-lg text-sm">
-                  {formatDate(new Date(formData.swapDate))}
+              <InputDate
+                value={formData.swapDate ? new Date(formData.swapDate) : null}
+                onChange={date => {
+                  const dateString = date
+                    ? date.toISOString().split("T")[0]
+                    : "";
+                  handleInputChange("swapDate", dateString);
+                }}
+                placeholder="Pilih tanggal"
+              />
+            </FormField>
+          </div>
+
+          {/* Invoice dan Deadline - Grid 2 kolom */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <FormField
+              label="Pilih Invoice"
+              errorMessage={formErrors.invoiceId}
+              required
+            >
+              {isEditMode ? (
+                <div className="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300">
+                  {selectedInvoice
+                    ? `${selectedInvoice.code} - ${
+                        selectedInvoice.customer?.name || "No customer"
+                      }`
+                    : formData.invoiceId}
                 </div>
               ) : (
-                <InputDate
-                  value={formData.swapDate ? new Date(formData.swapDate) : null}
-                  onChange={date => {
-                    const dateString = date
-                      ? date.toISOString().split("T")[0]
-                      : "";
-                    handleInputChange("swapDate", dateString);
-                  }}
-                  placeholder="Pilih tanggal"
+                <Select
+                  value={formData.invoiceId}
+                  onChange={handleInvoiceSelect}
+                  placeholder="-- Pilih Invoice --"
+                  searchable={true}
+                  searchPlaceholder="Cari invoice atau customer..."
+                  options={availableInvoices.map(invoice => ({
+                    value: invoice.id,
+                    label: `${invoice.code} - ${
+                      invoice.customer?.name || "No customer"
+                    }`,
+                  }))}
                 />
               )}
             </FormField>
 
             <FormField label="Deadline Invoice">
-              {isViewMode ? (
-                <div className="px-3 py-2 bg-gray-50 dark:bg-gray-700 rounded-lg text-sm">
-                  {formData.deadline
-                    ? formatDate(new Date(formData.deadline))
-                    : "Bayar Langsung"}
-                </div>
-              ) : (
-                <InputDate
-                  value={formData.deadline ? new Date(formData.deadline) : null}
-                  onChange={value =>
-                    handleInputChange(
-                      "deadline",
-                      value ? value.toISOString().split("T")[0] : ""
-                    )
-                  }
-                  showNullAsText="Bayar Langsung"
-                  allowClearToNull={true}
-                  isOptional={true}
-                  showClearButton={true}
-                  placeholder="Pilih deadline"
-                />
-              )}
+              <InputDate
+                value={formData.deadline ? new Date(formData.deadline) : null}
+                onChange={value =>
+                  handleInputChange(
+                    "deadline",
+                    value ? value.toISOString().split("T")[0] : ""
+                  )
+                }
+                showNullAsText="Bayar Langsung"
+                allowClearToNull={true}
+                isOptional={true}
+                showClearButton={true}
+                placeholder="Pilih deadline"
+              />
             </FormField>
           </div>
 
           <FormField label="Catatan">
-            {isViewMode ? (
-              <div className="px-3 py-2 bg-gray-50 dark:bg-gray-700 rounded-lg text-sm min-h-[80px]">
-                {formData.notes || "Tidak ada catatan"}
-              </div>
-            ) : (
-              <InputTextArea
-                name="notes"
-                value={formData.notes}
-                onChange={e => handleInputChange("notes", e.target.value)}
-                placeholder="Catatan tambahan (opsional)"
-                rows={3}
-              />
-            )}
+            <InputTextArea
+              name="notes"
+              value={formData.notes}
+              onChange={e => handleInputChange("notes", e.target.value)}
+              placeholder="Catatan tambahan (opsional)"
+              rows={3}
+            />
           </FormField>
         </div>
 
@@ -648,18 +725,16 @@ export default function EditSwapPage() {
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <h3 className="text-lg font-semibold text-gray-900 dark:text-white border-b border-gray-200 dark:border-gray-700 pb-2">
-                  Item yang Ditukar (dari Invoice)
+                  Item yang Akan Ditukar (dari Invoice)
                 </h3>
-                {!isViewMode && (
-                  <button
-                    type="button"
-                    onClick={addOldItem}
-                    className="flex items-center gap-2 px-3 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 text-sm"
-                  >
-                    <Plus className="h-4 w-4" />
-                    Tambah Item
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={addOldItem}
+                  className="flex items-center gap-2 px-3 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 text-sm"
+                >
+                  <Plus className="h-4 w-4" />
+                  Tambah Item
+                </button>
               </div>
 
               {formData.oldItems.length === 0 ? (
@@ -669,104 +744,118 @@ export default function EditSwapPage() {
               ) : (
                 <div className="space-y-3">
                   {formData.oldItems.map((item, index) => {
-                    const selectedItem = selectedInvoice.invoiceItems.find(
+                    // Try to find the selected item in invoice items first
+                    let selectedItem = selectedInvoice.invoiceItems?.find(
                       invoiceItem => invoiceItem.products.id === item.oldItemId
                     );
+
+                    // If not found and we have existing swap data, try to find from existing swap details
+                    if (!selectedItem && existingSwap && existingSwap.swapDetails) {
+                      const existingDetail = existingSwap.swapDetails.find(
+                        (detail: any) => detail.oldItemId === item.oldItemId
+                      );
+                      if (existingDetail && existingDetail.oldItem) {
+                        // Create a mock selectedItem structure for display
+                        selectedItem = {
+                          id: existingDetail.id,
+                          quantity: existingDetail.oldItemQuantity,
+                          price: existingDetail.oldItemCogs,
+                          products: existingDetail.oldItem
+                        };
+                      }
+                    }
 
                     return (
                       <div
                         key={index}
-                        className="grid grid-cols-1 md:grid-cols-5 gap-4 p-4 border border-gray-200 dark:border-gray-600 rounded-lg"
+                        className="grid grid-cols-1 md:grid-cols-6 gap-4 p-4 border border-gray-200 dark:border-gray-600 rounded-lg"
                       >
                         <div className="md:col-span-2">
                           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                             Item
                           </label>
-                          {isViewMode ? (
-                            <div className="px-3 py-2 bg-gray-50 dark:bg-gray-700 rounded-lg text-sm">
-                              {selectedItem?.products.name ||
-                                "Item tidak ditemukan"}
-                            </div>
-                          ) : (
-                            <select
-                              value={item.oldItemId}
-                              onChange={e =>
-                                handleOldItemChange(
-                                  index,
-                                  "oldItemId",
-                                  e.target.value
-                                )
-                              }
-                              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700"
-                            >
-                              <option value="">-- Pilih Item --</option>
-                              {selectedInvoice.invoiceItems
-                                .filter(invoiceItem => {
-                                  const selectedIds =
-                                    getSelectedOldItemIds(index);
-                                  return !selectedIds.includes(
-                                    invoiceItem.products.id
-                                  );
-                                })
-                                .map(invoiceItem => (
-                                  <option
-                                    key={invoiceItem.id}
-                                    value={invoiceItem.products.id}
-                                  >
-                                    {invoiceItem.products.name} (Stock:{" "}
-                                    {invoiceItem.quantity})
-                                  </option>
-                                ))}
-                            </select>
-                          )}
+                          <select
+                            value={item.oldItemId}
+                            onChange={e =>
+                              handleOldItemChange(
+                                index,
+                                "oldItemId",
+                                e.target.value
+                              )
+                            }
+                            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 dark:text-gray-200"
+                          >
+                            <option value="">-- Pilih Item --</option>
+                            {/* Show currently selected item even if not in available list */}
+                            {item.oldItemId && !selectedInvoice.invoiceItems?.find(invoiceItem => invoiceItem.products.id === item.oldItemId) && (
+                              <option value={item.oldItemId}>
+                                {selectedItem?.products?.name || `Item ID: ${item.oldItemId} (Tidak ditemukan)`}
+                              </option>
+                            )}
+                            {selectedInvoice.invoiceItems
+                              ?.filter(invoiceItem => {
+                                const selectedIds = getSelectedOldItemIds(index);
+                                // Include current item even if it's "selected" elsewhere
+                                return !selectedIds.includes(invoiceItem.products.id) || invoiceItem.products.id === item.oldItemId;
+                              })
+                              .map(invoiceItem => (
+                                <option
+                                  key={invoiceItem.id}
+                                  value={invoiceItem.products.id}
+                                >
+                                  {invoiceItem.products.name}
+                                </option>
+                              )) || []}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                            Qty Invoice
+                          </label>
+                          <div className="px-3 py-2 bg-gray-50 dark:bg-gray-700 rounded-lg text-sm dark:text-gray-200">
+                            {selectedItem?.quantity || 0}
+                          </div>
                         </div>
 
                         <div>
                           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                             Quantity
                           </label>
-                          {isViewMode ? (
-                            <div className="px-3 py-2 bg-gray-50 dark:bg-gray-700 rounded-lg text-sm">
-                              {item.quantity}
-                            </div>
-                          ) : (
-                            <Input
-                              name="qty"
-                              type="number"
-                              min="0"
-                              max={selectedItem?.quantity || 999}
-                              value={item.quantity.toString()}
-                              onChange={e =>
-                                handleOldItemChange(
-                                  index,
-                                  "quantity",
-                                  parseInt(e.target.value) || 0
-                                )
-                              }
-                              className="w-full"
-                            />
-                          )}
+                          <Input
+                            name="jumlah"
+                            type="number"
+                            min="0"
+                            max={selectedItem?.quantity || 999}
+                            value={item.quantity.toString()}
+                            onChange={e =>
+                              handleOldItemChange(
+                                index,
+                                "quantity",
+                                parseInt(e.target.value) || 0
+                              )
+                            }
+                            className="w-full"
+                          />
                         </div>
 
                         <div>
                           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                            Total HPP
+                            Total Harga Produksi
                           </label>
-                          <div className="px-3 py-2 bg-gray-50 dark:bg-gray-700 rounded-lg text-sm">
+                          <div className="px-3 py-2 bg-gray-50 dark:bg-gray-700 rounded-lg text-sm dark:text-gray-200">
                             {formatRupiah(item.costPerItem * item.quantity)}
                           </div>
                         </div>
 
                         <div className="flex items-end">
-                          {!isViewMode && (
-                            <button
-                              type="button"
-                              onClick={() => removeOldItem(index)}
-                              className="p-2 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            onClick={() => removeOldItem(index)}
+                            className="p-2 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
                         </div>
                       </div>
                     );
@@ -781,16 +870,14 @@ export default function EditSwapPage() {
                 <h3 className="text-lg font-semibold text-gray-900 dark:text-white border-b border-gray-200 dark:border-gray-700 pb-2">
                   Item Pengganti
                 </h3>
-                {!isViewMode && (
-                  <button
-                    type="button"
-                    onClick={addReplacementItem}
-                    className="flex items-center gap-2 px-3 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 text-sm"
-                  >
-                    <Plus className="h-4 w-4" />
-                    Tambah Item
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={addReplacementItem}
+                  className="flex items-center gap-2 px-3 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 text-sm"
+                >
+                  <Plus className="h-4 w-4" />
+                  Tambah Item
+                </button>
               </div>
 
               {formData.replacementItems.length === 0 ? (
@@ -800,101 +887,112 @@ export default function EditSwapPage() {
               ) : (
                 <div className="space-y-3">
                   {formData.replacementItems.map((item, index) => {
-                    const selectedProduct = availableProducts.find(
+                    // Try to find the selected product in available products first
+                    let selectedProduct = availableProducts.find(
                       product => product.id === item.replacementItemId
                     );
+
+                    // If not found and we have existing swap data, try to find from existing swap details
+                    if (!selectedProduct && existingSwap && existingSwap.swapDetails) {
+                      const existingDetail = existingSwap.swapDetails.find(
+                        (detail: any) => detail.replacementItemId === item.replacementItemId
+                      );
+                      if (existingDetail && existingDetail.replacementItem) {
+                        // Use the existing product data
+                        selectedProduct = existingDetail.replacementItem;
+                      }
+                    }
 
                     return (
                       <div
                         key={index}
-                        className="grid grid-cols-1 md:grid-cols-5 gap-4 p-4 border border-gray-200 dark:border-gray-600 rounded-lg"
+                        className="grid grid-cols-1 md:grid-cols-6 gap-4 p-4 border border-gray-200 dark:border-gray-600 rounded-lg"
                       >
                         <div className="md:col-span-2">
-                          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 ">
                             Item
                           </label>
-                          {isViewMode ? (
-                            <div className="px-3 py-2 bg-gray-50 dark:bg-gray-700 rounded-lg text-sm">
-                              {selectedProduct?.name || "Item tidak ditemukan"}
-                            </div>
-                          ) : (
-                            <select
-                              value={item.replacementItemId}
-                              onChange={e =>
-                                handleReplacementItemChange(
-                                  index,
-                                  "replacementItemId",
-                                  e.target.value
-                                )
-                              }
-                              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700"
-                            >
-                              <option value="">-- Pilih Item --</option>
-                              {availableProducts
-                                .filter(product => {
-                                  const hasStock = product.currentStock > 0;
-                                  const selectedIds =
-                                    getSelectedReplacementItemIds(index);
-                                  const notAlreadySelected =
-                                    !selectedIds.includes(product.id);
-                                  return hasStock && notAlreadySelected;
-                                })
-                                .map(product => (
-                                  <option key={product.id} value={product.id}>
-                                    {product.name} (Stock:{" "}
-                                    {product.currentStock})
-                                  </option>
-                                ))}
-                            </select>
-                          )}
+                          <select
+                            value={item.replacementItemId}
+                            onChange={e =>
+                              handleReplacementItemChange(
+                                index,
+                                "replacementItemId",
+                                e.target.value
+                              )
+                            }
+                            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 dark:text-gray-200"
+                          >
+                            <option value="">-- Pilih Item --</option>
+                            {/* Show currently selected item even if not in available list */}
+                            {item.replacementItemId && !availableProducts.find(product => product.id === item.replacementItemId) && (
+                              <option value={item.replacementItemId}>
+                                {selectedProduct?.name || `Item ID: ${item.replacementItemId} (Tidak ditemukan/Tidak aktif)`}
+                              </option>
+                            )}
+                            {availableProducts
+                              .filter(product => {
+                                const hasStock = product.currentStock > 0;
+                                const selectedIds = getSelectedReplacementItemIds(index);
+                                // Include current item even if it's "selected" elsewhere or has no stock
+                                const notAlreadySelected = !selectedIds.includes(product.id) || product.id === item.replacementItemId;
+                                return (hasStock || product.id === item.replacementItemId) && notAlreadySelected;
+                              })
+                              .map(product => (
+                                <option key={product.id} value={product.id}>
+                                  {product.name} {product.currentStock <= 0 && product.id === item.replacementItemId ? '(Stok Habis)' : ''}
+                                </option>
+                              ))}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                            Stok Produk
+                          </label>
+                          <div className="px-3 py-2 bg-gray-50 dark:bg-gray-700 rounded-lg text-sm dark:text-gray-200">
+                            {selectedProduct?.currentStock || 0}
+                          </div>
                         </div>
 
                         <div>
                           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                             Quantity
                           </label>
-                          {isViewMode ? (
-                            <div className="px-3 py-2 bg-gray-50 dark:bg-gray-700 rounded-lg text-sm">
-                              {item.quantity}
-                            </div>
-                          ) : (
-                            <Input
-                              name="stok"
-                              type="number"
-                              min="0"
-                              max={selectedProduct?.currentStock || 999}
-                              value={item.quantity.toString()}
-                              onChange={e =>
-                                handleReplacementItemChange(
-                                  index,
-                                  "quantity",
-                                  parseInt(e.target.value) || 0
-                                )
-                              }
-                              className="w-full"
-                            />
-                          )}
+                          <Input
+                            name="stok"
+                            type="number"
+                            min="0"
+                            max={selectedProduct?.currentStock || 999}
+                            value={item.quantity.toString()}
+                            onChange={e =>
+                              handleReplacementItemChange(
+                                index,
+                                "quantity",
+                                parseInt(e.target.value) || 0
+                              )
+                            }
+                            className="w-full"
+                          />
                         </div>
 
                         <div>
-                          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                            Total Harga Jual
+                          <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-2">
+                            Total Harga Jual + Pajak
                           </label>
-                          <div className="px-3 py-2 bg-gray-50 dark:bg-gray-700 rounded-lg text-sm">
+                          <div className="px-3 py-2 bg-gray-50 dark:bg-gray-700 rounded-lg text-sm dark:text-gray-200">
                             {formatRupiah(item.pricePerItem * item.quantity)}
                           </div>
                         </div>
 
                         <div className="flex items-end">
-                          {!isViewMode && (
-                            <button
-                              type="button"
-                              onClick={() => removeReplacementItem(index)}
-                              className="p-2 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            onClick={() => removeReplacementItem(index)}
+                            className="p-2 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
                         </div>
                       </div>
                     );
@@ -969,6 +1067,145 @@ export default function EditSwapPage() {
                 </div>
               </div>
             )}
+
+            {/* Invoice Impact Calculation */}
+            {selectedInvoice &&
+              formData.oldItems.length > 0 &&
+              formData.replacementItems.length > 0 && (
+                <div className="p-6 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-700">
+                  <div className="flex items-center gap-2 mb-4">
+                    <Calculator className="h-5 w-5 text-blue-600" />
+                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+                      Dampak ke Invoice
+                    </h3>
+                  </div>
+
+                  {(() => {
+                    const invoiceCalc = calculateInvoiceComparison();
+                    return (
+                      <div className="space-y-4">
+                        {/* Invoice Totals Comparison */}
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                          <div className="text-center p-4 bg-white dark:bg-gray-800 rounded-lg">
+                            <div className="text-sm text-gray-600 dark:text-gray-400 mb-1">
+                              Total Invoice Saat Ini
+                            </div>
+                            <div className="text-lg font-bold text-gray-900 dark:text-white">
+                              {formatRupiah(invoiceCalc.originalInvoiceTotal)}
+                            </div>
+                          </div>
+
+                          <div className="text-center p-4 bg-white dark:bg-gray-800 rounded-lg">
+                            <div className="text-sm text-gray-600 dark:text-gray-400 mb-1">
+                              Total Invoice Setelah Tukar Guling
+                            </div>
+                            <div className="text-lg font-bold text-blue-600">
+                              {formatRupiah(invoiceCalc.newInvoiceTotal)}
+                            </div>
+                          </div>
+
+                          <div className="text-center p-4 bg-white dark:bg-gray-800 rounded-lg">
+                            <div className="text-sm text-gray-600 dark:text-gray-400 mb-1">
+                              Perubahan Invoice
+                            </div>
+                            <div
+                              className={`text-lg font-bold ${
+                                invoiceCalc.invoiceDifference >= 0
+                                  ? "text-green-600"
+                                  : "text-red-600"
+                              }`}
+                            >
+                              {invoiceCalc.invoiceDifference >= 0 ? "+" : ""}
+                              {formatRupiah(invoiceCalc.invoiceDifference)}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Detailed Breakdown */}
+                        <div className="bg-white dark:bg-gray-800 rounded-lg p-4">
+                          <h4 className="font-medium text-gray-900 dark:text-white mb-3">
+                            Detail Perhitungan:
+                          </h4>
+                          <div className="space-y-2 text-sm">
+                            <div className="flex justify-between items-center">
+                              <span className="text-gray-600 dark:text-gray-400">
+                                Nilai item yang ditukar:
+                              </span>
+                              <span className="font-medium text-red-600">
+                                -
+                                {formatRupiah(
+                                  invoiceCalc.originalSwappedItemsTotal
+                                )}
+                              </span>
+                            </div>
+                            <div className="flex justify-between items-center">
+                              <span className="text-gray-600 dark:text-gray-400">
+                                Nilai item pengganti:
+                              </span>
+                              <span className="font-medium text-green-600">
+                                +
+                                {formatRupiah(
+                                  invoiceCalc.newReplacementItemsTotal
+                                )}
+                              </span>
+                            </div>
+                            <div className="border-t pt-2 border-gray-200 dark:border-gray-600">
+                              <div className="flex justify-between items-center font-bold">
+                                <span className="text-gray-900 dark:text-white">
+                                  Selisih:
+                                </span>
+                                <span
+                                  className={
+                                    invoiceCalc.invoiceDifference >= 0
+                                      ? "text-green-600"
+                                      : "text-red-600"
+                                  }
+                                >
+                                  {invoiceCalc.invoiceDifference >= 0
+                                    ? "+"
+                                    : ""}
+                                  {formatRupiah(invoiceCalc.invoiceDifference)}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Impact Summary */}
+                        <div className="text-center">
+                          {invoiceCalc.invoiceDifference > 0 ? (
+                            <div className="flex items-center justify-center gap-2 text-green-600">
+                              <CheckCircle className="h-5 w-5" />
+                              <span className="font-medium">
+                                Invoice akan bertambah{" "}
+                                {formatRupiah(invoiceCalc.invoiceDifference)}
+                                (Customer perlu bayar tambahan)
+                              </span>
+                            </div>
+                          ) : invoiceCalc.invoiceDifference < 0 ? (
+                            <div className="flex items-center justify-center gap-2 text-blue-600">
+                              <CheckCircle className="h-5 w-5" />
+                              <span className="font-medium">
+                                Invoice akan berkurang{" "}
+                                {formatRupiah(
+                                  Math.abs(invoiceCalc.invoiceDifference)
+                                )}
+                              </span>
+                            </div>
+                          ) : (
+                            <div className="flex items-center justify-center gap-2 text-gray-600">
+                              <CheckCircle className="h-5 w-5" />
+                              <span className="font-medium">
+                                Tidak ada perubahan pada total invoice
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
+              )}
 
             {/* Validation Error */}
             {formErrors.validation && (

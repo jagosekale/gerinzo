@@ -56,21 +56,36 @@ const columns = [
     },
   },
   {
-    header: "Total Nilai COGS",
-    accessor: "swapDetails",
-    cell: (info: { getValue: () => any[] }) => {
-      const details = info.getValue();
-      if (!details || details.length === 0) return "Rp 0";
-      const totalValue = details.reduce(
-        (sum, detail) => sum + detail.replacementItemCogs * detail.quantity,
-        0
+    header: "Selisih",
+    accessor: "difference",
+    cell: (info: { getValue: () => number }) => {
+      const difference = info.getValue() || 0;
+      const isPositive = difference >= 0;
+      const color = isPositive ? "text-green-600" : "text-red-600";
+      const symbol = isPositive ? "+" : "";
+      return (
+        <span className={color}>
+          {symbol}Rp {Math.abs(difference).toLocaleString()}
+        </span>
       );
-      return `Rp ${totalValue.toLocaleString()}`;
     },
   },
+  // {
+  //   header: "Total Nilai COGS",
+  //   accessor: "swapDetails",
+  //   cell: (info: { getValue: () => any[] }) => {
+  //     const details = info.getValue();
+  //     if (!details || details.length === 0) return "Rp 0";
+  //     const totalValue = details.reduce(
+  //       (sum, detail) => sum + detail.replacementItemCogs * detail.quantity,
+  //       0
+  //     );
+  //     return `Rp ${totalValue.toLocaleString()}`;
+  //   },
+  // },
 ];
 
-const excludedAccessors = ["swapDate", "invoice", "swapDetails"];
+const excludedAccessors = ["swapDate", "invoice", "swapDetails", "difference"];
 
 export default function TukarGulingPage() {
   const data = useSharedData();

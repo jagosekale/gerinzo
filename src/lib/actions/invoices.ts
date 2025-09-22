@@ -917,9 +917,9 @@ export async function createInvoice(data: InvoiceFormData) {
           status: data.status,
           type: data.type,
           subtotal: data.subtotal,
-          tax: data.tax,
+          tax: data.tax, //ini ga guna
           taxPercentage: data.taxPercentage,
-          taxAmount: data.taxAmount, // Nominal pajak yang disimpan
+          taxAmount: data.taxAmount, // ini ga guna          
           discount: data.discount,
           discountType: data.discountType,
           shippingCost: data.shippingCost,

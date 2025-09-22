@@ -15,45 +15,45 @@ const columns = [
     // Tambahkan fungsi cell untuk memformat harga
     cell: (info: { getValue: () => number }) => formatRupiah(info.getValue()),
   },
-  {
-    header: "HPP",
-    accessor: "cost",
-    // Tambahkan fungsi cell untuk memformat HPP
-    cell: (info: { getValue: () => number }) => formatRupiah(info.getValue()),
-  },
+  // {
+  //   header: "HPP",
+  //   accessor: "cost",
+  //   // Tambahkan fungsi cell untuk memformat HPP
+  //   cell: (info: { getValue: () => number }) => formatRupiah(info.getValue()),
+  // },
   { header: "Min Stok", accessor: "minStock" },
   { header: "Stok", accessor: "currentStock" },
-  {
-    header: "Krat",
-    accessor: "bottlesPerCrate",
-    cell: (info: { getValue: () => number | null }) => {
-      const value = info.getValue();
-      return value ? `${value} botol/krat` : "-";
-    },
-  },
-  {
-    header: "Kategori",
-    accessor: "category.name", // Tetap bisa mempertahankan accessor untuk keperluan lain (misal: sorting/filtering di luar DataTable)
-    // Gunakan properti 'render' untuk menampilkan nama kategori
-    render: (value: any, row: any) => {
-      // row adalah objek data lengkap untuk baris ini
-      // console.log(row.category?.name); // Anda bisa console.log di sini
-      return row.category ? row.category.name : "N/A";
-    },
-  },
-  {
-    header: "Status",
-    accessor: "isActive",
-    // Gunakan 'cell' untuk status
-    cell: (info: { getValue: () => boolean }) => {
-      const value = info.getValue();
-      return (
-        <span className={value ? "text-green-500" : "text-red-500"}>
-          {value ? "Aktif" : "Tidak Aktif"}
-        </span>
-      );
-    },
-  },
+  // {
+  //   header: "Krat",
+  //   accessor: "bottlesPerCrate",
+  //   cell: (info: { getValue: () => number | null }) => {
+  //     const value = info.getValue();
+  //     return value ? `${value} botol/krat` : "-";
+  //   },
+  // },
+  // {
+  //   header: "Kategori",
+  //   accessor: "category.name", // Tetap bisa mempertahankan accessor untuk keperluan lain (misal: sorting/filtering di luar DataTable)
+  //   // Gunakan properti 'render' untuk menampilkan nama kategori
+  //   render: (value: any, row: any) => {
+  //     // row adalah objek data lengkap untuk baris ini
+  //     // console.log(row.category?.name); // Anda bisa console.log di sini
+  //     return row.category ? row.category.name : "N/A";
+  //   },
+  // },
+  // {
+  //   header: "Status",
+  //   accessor: "isActive",
+  //   // Gunakan 'cell' untuk status
+  //   cell: (info: { getValue: () => boolean }) => {
+  //     const value = info.getValue();
+  //     return (
+  //       <span className={value ? "text-green-500" : "text-red-500"}>
+  //         {value ? "Aktif" : "Tidak Aktif"}
+  //       </span>
+  //     );
+  //   },
+  // },
 ];
 
 const excludedAccessors = [""];

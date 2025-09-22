@@ -1511,10 +1511,9 @@ Alasan: ${returnReason}`,
                   {delivery.status === "DELIVERED" && (
                     <div>
                       <p className="text-amber-600 dark:text-amber-400 mb-3">
-                        ⚠️ Status sudah "Berhasil Dikirim". Anda masih bisa
+                        ⚠️ Anda masih bisa
                         mengubah ke "Dikembalikan" atau "Dibatalkan" jika
-                        diperlukan (misalnya: salah pencet, customer komplain,
-                        atau return).
+                        diperlukan.
                       </p>
                     </div>
                   )}
@@ -1535,11 +1534,11 @@ Alasan: ${returnReason}`,
                     name="returnReason"
                     value={returnReason}
                     onChange={e => setReturnReason(e.target.value)}
-                    placeholder="Masukkan alasan pengembalian atau pembatalan..."
+                    placeholder="Alamat tidak ditemukan, customer tidak ada di lokasi, barang rusak/cacat, salah pencet Berhasil Dikirim, customer komplain setelah terima barang."
                     className="w-full"
                     rows={3}
                   />
-                  <div className="mt-2 space-y-1">
+                  {/* <div className="mt-2 space-y-1">
                     <p className="text-xs text-gray-500 dark:text-gray-400">
                       <strong>Contoh alasan pengembalian/Pembatalan:</strong>{" "}
                       Alamat tidak ditemukan, customer tidak ada di lokasi,
@@ -1550,7 +1549,7 @@ Alasan: ${returnReason}`,
                       💡 <strong>Tips:</strong> Untuk status "Berhasil Dikirim",
                       Anda tidak perlu mengisi alasan.
                     </p>
-                  </div>
+                  </div> */}
                 </div>
               )}
             </div>

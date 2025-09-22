@@ -712,7 +712,7 @@ model Deliveries {
 model DeliveryItems {
   id                String             @id @default(cuid())
   deliveryId        String
-  invoiceItemId     String
+  invoiceItemId     String?
   quantityToDeliver Float
   quantityDelivered Float              @default(0)
   quantityReturned  Float              @default(0)
@@ -721,7 +721,7 @@ model DeliveryItems {
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
   delivery          Deliveries         @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
-  invoiceItem       InvoiceItems       @relation(fields: [invoiceItemId], references: [id])
+  invoiceItem       InvoiceItems?      @relation(fields: [invoiceItemId], references: [id], onDelete: SetNull)
 
   @@unique([deliveryId, invoiceItemId])
   @@map("delivery_items")
@@ -950,6 +950,7 @@ model Swaps {
   swapDate       DateTime         @default(now())
   status         SwapStatus       @default(PENDING)
   notes          String?
+  difference     Float            @default(0) // Selisih nilai antara item lama dan pengganti
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
   createdBy      String?
@@ -963,18 +964,19 @@ model Swaps {
 }
 
 model SwapDetails {
-  id                   String   @id @default(cuid())
-  swapId               String
-  oldItemId            String
-  replacementItemId    String
-  oldItemCogs          Float
-  replacementItemCogs  Float
-  quantity             Float    @default(1)
-  createdAt            DateTime @default(now())
-  updatedAt            DateTime @updatedAt
-  swap                 Swaps    @relation(fields: [swapId], references: [id], onDelete: Cascade)
-  oldItem              Products @relation("OldSwapItem", fields: [oldItemId], references: [id])
-  replacementItem      Products @relation("ReplacementSwapItem", fields: [replacementItemId], references: [id])
+  id                      String   @id @default(cuid())
+  swapId                  String
+  oldItemId               String
+  replacementItemId       String
+  oldItemCogs             Float
+  replacementItemCogs     Float
+  oldItemQuantity         Float    @default(1)
+  replacementItemQuantity Float    @default(1)
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+  swap                    Swaps    @relation(fields: [swapId], references: [id], onDelete: Cascade)
+  oldItem                 Products @relation("OldSwapItem", fields: [oldItemId], references: [id])
+  replacementItem         Products @relation("ReplacementSwapItem", fields: [replacementItemId], references: [id])
 
   @@map("swap_details")
 }
