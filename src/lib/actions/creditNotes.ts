@@ -253,6 +253,183 @@ export async function createCreditNote(data: CreditNoteFormData) {
   }
 }
 
+// Delete credit note and reverse all changes
+export async function deleteCreditNote(creditNoteId: string, userId: string) {
+  try {
+    const result = await db.$transaction(async tx => {
+      // Get credit note with all details
+      const creditNote = await tx.credit_notes.findUnique({
+        where: { id: creditNoteId },
+        include: {
+          credit_note_lines: {
+            include: {
+              products: {
+                select: {
+                  id: true,
+                  name: true,
+                  currentStock: true,
+                },
+              },
+            },
+          },
+        },
+      });
+
+      if (!creditNote) {
+        throw new Error("Credit note not found");
+      }
+
+      // Store original values for response
+      const originalInvoiceTotal = await tx.invoices.findUnique({
+        where: { id: creditNote.invoiceId },
+        select: { totalAmount: true, remainingAmount: true },
+      });
+
+      if (!originalInvoiceTotal) {
+        throw new Error("Invoice not found");
+      }
+
+      const stockMovements = [];
+
+      // Reverse stock movements for each credit note line
+      for (const line of creditNote.credit_note_lines) {
+        const product = line.products;
+        if (!product) {
+          throw new Error(`Product not found for credit note line ${line.id}`);
+        }
+
+        const previousStock = product.currentStock;
+        const newStock = previousStock - line.qty; // Subtract the returned quantity
+
+        if (newStock < 0) {
+          throw new Error(
+            `Insufficient stock for product ${product.name}. Current stock: ${previousStock}, Required: ${line.qty}`
+          );
+        }
+
+        // Create reverse stock movement
+        const stockMovement = await tx.stockMovements.create({
+          data: {
+            type: "ADJUSTMENT_OUT", // Use ADJUSTMENT_OUT to reverse the RETURN_IN
+            quantity: line.qty,
+            previousStock,
+            newStock,
+            reference: `Credit Note Delete: ${creditNote.creditNoteNo}`,
+            notes: `Pembatalan credit note - ${product.name}`,
+            productId: product.id,
+            userId: userId,
+          },
+        });
+
+        stockMovements.push(stockMovement);
+
+        // Update product stock (reduce by returned quantity)
+        await tx.products.update({
+          where: { id: product.id },
+          data: { currentStock: newStock },
+        });
+
+        // Reverse delivery items changes
+        // Find delivery items that were affected by this credit note
+        const deliveryItems = await tx.deliveryItems.findMany({
+          where: {
+            invoiceItem: {
+              id: line.invoiceLineId,
+              productId: product.id,
+            },
+          },
+        });
+
+        for (const deliveryItem of deliveryItems) {
+          const currentReturned = deliveryItem.quantityReturned;
+          const currentDelivered = deliveryItem.quantityDelivered;
+
+          // Reverse the returned quantity
+          const newReturnedQuantity = Math.max(0, currentReturned - line.qty);
+
+          // Add back to delivered quantity
+          const newDeliveredQuantity = currentDelivered + line.qty;
+
+          await tx.deliveryItems.update({
+            where: { id: deliveryItem.id },
+            data: {
+              quantityReturned: newReturnedQuantity,
+              quantityDelivered: newDeliveredQuantity,
+              updatedAt: new Date(),
+            },
+          });
+        }
+      }
+
+      // Restore invoice total amount (add back credit note total)
+      const newInvoiceTotalAmount =
+        originalInvoiceTotal.totalAmount + creditNote.total;
+      const newInvoiceRemainingAmount =
+        originalInvoiceTotal.remainingAmount + creditNote.total;
+
+      await tx.invoices.update({
+        where: { id: creditNote.invoiceId },
+        data: {
+          totalAmount: newInvoiceTotalAmount,
+          remainingAmount: newInvoiceRemainingAmount,
+          updatedAt: new Date(),
+        },
+      });
+
+      // Delete credit note lines first (foreign key constraint)
+      await tx.credit_note_lines.deleteMany({
+        where: { creditNoteId: creditNote.id },
+      });
+
+      // Delete the credit note
+      await tx.credit_notes.delete({
+        where: { id: creditNote.id },
+      });
+
+      return {
+        creditNote,
+        stockMovements,
+        originalInvoiceTotal: originalInvoiceTotal.totalAmount,
+        newInvoiceTotal: newInvoiceTotalAmount,
+        creditNoteTotal: creditNote.total,
+      };
+    });
+
+    // Revalidate paths
+    revalidatePath("/sales/pengiriman");
+    revalidatePath("/sales/invoice");
+    revalidatePath("/inventory/produk");
+    revalidatePath("/sales/credit-notes");
+
+    return {
+      success: true,
+      data: result.creditNote,
+      stockMovements: result.stockMovements,
+      invoiceUpdate: {
+        originalTotal: result.originalInvoiceTotal,
+        newTotal: result.newInvoiceTotal,
+        creditNoteTotal: result.creditNoteTotal,
+      },
+      message: `Credit note ${
+        result.creditNote.creditNoteNo
+      } berhasil dihapus. Total invoice dikembalikan dari ${new Intl.NumberFormat(
+        "id-ID",
+        { style: "currency", currency: "IDR" }
+      ).format(result.originalInvoiceTotal)} menjadi ${new Intl.NumberFormat(
+        "id-ID",
+        { style: "currency", currency: "IDR" }
+      ).format(result.newInvoiceTotal)}`,
+    };
+  } catch (error) {
+    console.error("Error deleting credit note:", error);
+    return {
+      success: false,
+      error:
+        error instanceof Error ? error.message : "Failed to delete credit note",
+    };
+  }
+}
+
 // Get credit notes for an invoice
 export async function getCreditNotesByInvoice(invoiceId: string) {
   try {

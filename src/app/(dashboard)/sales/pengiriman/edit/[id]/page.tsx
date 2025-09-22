@@ -18,6 +18,7 @@ import { createPaymentFromDelivery } from "@/lib/actions/payments";
 import {
   createCreditNote,
   getCreditNotesByInvoice,
+  deleteCreditNote,
 } from "@/lib/actions/creditNotes";
 import { useRouter, useParams } from "next/navigation";
 import { useSharedData } from "@/contexts/StaticData";
@@ -104,6 +105,14 @@ export default function EditDeliveryPage() {
   const [creditNotes, setCreditNotes] = useState<any[]>([]);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [returnReason, setReturnReason] = useState("");
+  const [deletingCreditNoteId, setDeletingCreditNoteId] = useState<
+    string | null
+  >(null);
+  const [isDeleteCreditNoteModalOpen, setIsDeleteCreditNoteModalOpen] =
+    useState(false);
+  const [creditNoteToDelete, setCreditNoteToDelete] = useState<any | null>(
+    null
+  );
 
   // Payment form state
   const [showPaymentForm, setShowPaymentForm] = useState(false);
@@ -617,6 +626,52 @@ Alasan: ${returnReason}`,
     }
   };
 
+  const handleDeleteCreditNote = async () => {
+    console.log("handleDeleteCreditNote called");
+
+    if (!creditNoteToDelete || !user?.id) {
+      toast.error("Data tidak lengkap untuk menghapus credit note");
+      return;
+    }
+
+    setDeletingCreditNoteId(creditNoteToDelete.id);
+    try {
+      const result = await deleteCreditNote(creditNoteToDelete.id, user.id);
+
+      if (result.success) {
+        toast.success(result.message || "Credit note berhasil dihapus");
+
+        // Refresh delivery data to show updated information
+        const id = Array.isArray(params.id) ? params.id[0] : params.id;
+        if (id) {
+          const updatedData = await getDeliveryById(id);
+          if (updatedData) {
+            setDelivery(updatedData);
+
+            // Also refresh credit notes
+            const creditNotesResult = await getCreditNotesByInvoice(
+              updatedData.invoice.id
+            );
+            if (creditNotesResult.success) {
+              setCreditNotes(creditNotesResult.data || []);
+            }
+          }
+        }
+
+        // Close modal and reset state
+        setIsDeleteCreditNoteModalOpen(false);
+        setCreditNoteToDelete(null);
+      } else {
+        toast.error(result.error || "Gagal menghapus credit note");
+      }
+    } catch (error) {
+      console.error("Error deleting credit note:", error);
+      toast.error("Gagal menghapus credit note");
+    } finally {
+      setDeletingCreditNoteId(null);
+    }
+  };
+
   if (isLoadingData) {
     return (
       <div className="bg-white dark:bg-gray-950 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700">
@@ -675,6 +730,7 @@ Alasan: ${returnReason}`,
         mainPageName={`/sales/pengiriman`}
         allowedRoles={data.allowedRole}
       />
+
       <ManagementForm
         subModuleName="pengiriman"
         moduleName="sales"
@@ -1511,9 +1567,8 @@ Alasan: ${returnReason}`,
                   {delivery.status === "DELIVERED" && (
                     <div>
                       <p className="text-amber-600 dark:text-amber-400 mb-3">
-                        ⚠️ Anda masih bisa
-                        mengubah ke "Dikembalikan" atau "Dibatalkan" jika
-                        diperlukan.
+                        ⚠️ Anda masih bisa mengubah ke "Dikembalikan" atau
+                        "Dibatalkan" jika diperlukan.
                       </p>
                     </div>
                   )}
@@ -1605,13 +1660,39 @@ Alasan: ${returnReason}`,
                           </span>
                         </p>
                       </div>
-                      <div className="text-right">
-                        <p className="text-lg font-bold text-red-600 dark:text-red-400">
-                          -{formatRupiah(creditNote.total)}
-                        </p>
-                        <p className="text-xs text-gray-500 dark:text-gray-400">
-                          Total Pengembalian
-                        </p>
+                      <div className="flex items-center gap-3">
+                        <div className="text-right">
+                          <p className="text-lg font-bold text-red-600 dark:text-red-400">
+                            -{formatRupiah(creditNote.total)}
+                          </p>
+                          <p className="text-xs text-gray-500 dark:text-gray-400">
+                            Total Pengembalian
+                          </p>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="small"
+                          className="text-red-600 border-red-300 hover:bg-red-50 dark:text-red-400 dark:border-red-600 dark:hover:bg-red-900/20"
+                          onClick={e => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            console.log("Delete button clicked, opening modal");
+                            console.log(
+                              "Current modal state:",
+                              isDeleteCreditNoteModalOpen
+                            );
+                            console.log("Credit note to delete:", creditNote);
+                            setCreditNoteToDelete(creditNote);
+                            setIsDeleteCreditNoteModalOpen(true);
+                            console.log("Modal should now be open");
+                          }}
+                          disabled={deletingCreditNoteId === creditNote.id}
+                        >
+                          {deletingCreditNoteId === creditNote.id
+                            ? "Menghapus..."
+                            : "Hapus Credit Note"}
+                        </Button>
                       </div>
                     </div>
 
@@ -1711,6 +1792,28 @@ Alasan: ${returnReason}`,
                 <p className="text-xs text-red-600 dark:text-red-400 mt-1">
                   Jumlah ini sudah dikurangkan dari total invoice
                 </p>
+              </div>
+
+              {/* Information about credit note deletion */}
+              <div className="mt-4 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-700">
+                <p className="text-sm text-blue-800 dark:text-blue-200">
+                  <strong>Informasi Penghapusan Credit Note:</strong>
+                </p>
+                <ul className="text-xs text-blue-700 dark:text-blue-300 mt-2 space-y-1 list-disc list-inside">
+                  <li>
+                    Menghapus credit note akan mengembalikan stock produk yang
+                    dikurangi
+                  </li>
+                  <li>
+                    Total invoice akan dikembalikan ke nilai sebelum
+                    pengembalian
+                  </li>
+                  <li>Delivery items akan dikembalikan ke status semula</li>
+                  <li>
+                    Stock movement akan ditambahkan untuk mengembalikan stok
+                  </li>
+                  <li>Aksi ini tidak dapat dibatalkan setelah dikonfirmasi</li>
+                </ul>
               </div>
             </div>
           </div>
@@ -2184,6 +2287,71 @@ Alasan: ${returnReason}`,
             </p>
             <ul className="text-xs text-yellow-700 dark:text-yellow-300 mt-1 ml-4 list-disc">
               <li>Stock produk akan dikembalikan ke inventory</li>
+              <li>Tindakan ini tidak dapat dibatalkan</li>
+            </ul>
+          </div>
+        </div>
+      </ConfirmationModal>
+
+      {/* Delete Credit Note Confirmation Modal */}
+      <ConfirmationModal
+        isOpen={isDeleteCreditNoteModalOpen}
+        onClose={() => {
+          console.log("Modal close button clicked");
+          setIsDeleteCreditNoteModalOpen(false);
+          setCreditNoteToDelete(null);
+        }}
+        onConfirm={() => {
+          console.log("Modal confirm button clicked");
+          handleDeleteCreditNote();
+        }}
+        isLoading={deletingCreditNoteId !== null}
+        title="Konfirmasi Hapus Credit Note"
+      >
+        <div className="space-y-3">
+          <p>Apakah Anda yakin ingin menghapus credit note ini?</p>
+
+          {creditNoteToDelete && (
+            <div className="bg-orange-50 dark:bg-orange-900/20 p-3 rounded-lg border border-orange-200 dark:border-orange-800">
+              <h4 className="font-semibold text-orange-800 dark:text-orange-200 mb-2">
+                Detail Credit Note:
+              </h4>
+              <div className="text-sm text-orange-700 dark:text-orange-300 space-y-1">
+                <p>
+                  <strong>No:</strong> {creditNoteToDelete.creditNoteNo}
+                </p>
+                <p>
+                  <strong>Tanggal:</strong>{" "}
+                  {new Date(
+                    creditNoteToDelete.creditNoteDate
+                  ).toLocaleDateString("id-ID")}
+                </p>
+                <p>
+                  <strong>Total:</strong>{" "}
+                  {formatRupiah(creditNoteToDelete.total)}
+                </p>
+                {creditNoteToDelete.notes && (
+                  <p>
+                    <strong>Catatan:</strong> {creditNoteToDelete.notes}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
+          <div className="bg-red-50 dark:bg-red-900/20 p-3 rounded-lg border border-red-200 dark:border-red-800">
+            <p className="text-sm text-red-800 dark:text-red-200">
+              ⚠️ <strong>Perhatian:</strong> Setelah dihapus:
+            </p>
+            <ul className="text-xs text-red-700 dark:text-red-300 mt-1 ml-4 list-disc">
+              <li>
+                Stok produk akan dikurangi kembali (reverse dari pengembalian)
+              </li>
+              <li>Total invoice akan bertambah kembali ke nilai sebelumnya</li>
+              <li>
+                Data pengiriman akan dikembalikan ke kondisi sebelum
+                pengembalian
+              </li>
               <li>Tindakan ini tidak dapat dibatalkan</li>
             </ul>
           </div>
