@@ -56,10 +56,6 @@ function convertSwapGroupsToDetails(
   const swapDetails: SwapDetailData[] = [];
 
   for (const group of swapGroups) {
-    // For each group, we need to create pairs between old items and replacement items
-    // This is a simplified approach - we'll distribute old items across replacement items
-    // based on quantities and values
-
     const totalOldValue = group.oldItems.reduce(
       (sum, item) => sum + item.cogs * item.quantity,
       0
@@ -723,14 +719,24 @@ export async function updateSwap(id: string, data: Partial<SwapData>) {
 
       // If swap details are being updated, perform all operations like createSwap
       if (swapDetails) {
-        // 1. Update invoice items with replacement items
+        // 1. FIRST: Reverse existing stock movements to restore original stock state
+        await reverseExistingSwapStockMovements(tx, id);
+
+        // 2. Restore invoice items to original state before applying new swap
+        await restoreInvoiceItemsFromSwap(
+          tx,
+          existingSwap.invoiceId,
+          existingSwap.swapDetails
+        );
+
+        // 3. Update invoice items with NEW replacement items
         await updateInvoiceItemsWithReplacements(
           tx,
           existingSwap.invoiceId,
           swapDetails
         );
 
-        // 2. Delete existing deliveries for this swap and create new ones
+        // 4. Delete existing deliveries for this swap and create new ones
         await tx.deliveries.deleteMany({
           where: {
             invoiceId: existingSwap.invoiceId,
@@ -745,11 +751,12 @@ export async function updateSwap(id: string, data: Partial<SwapData>) {
           data.createdBy || ""
         );
 
-        // 3. Delete existing stock movements for this swap and create new ones
+        // 5. Delete existing stock movements records after reversal
         await tx.stockMovements.deleteMany({
           where: { swapId: id },
         });
 
+        // 6. Create new stock movements with updated quantities
         await createSwapStockMovements(
           tx,
           id,
@@ -758,7 +765,7 @@ export async function updateSwap(id: string, data: Partial<SwapData>) {
         );
       }
 
-      // 4. Recalculate invoice totals after all updates
+      // 7. Recalculate invoice totals after all updates
       await recalculateInvoiceTotals(tx, existingSwap.invoiceId);
 
       return updatedSwap;
@@ -780,18 +787,62 @@ export async function deleteSwap(id: string) {
   try {
     const existingSwap = await db.swaps.findUnique({
       where: { id },
+      include: {
+        swapDetails: {
+          include: {
+            oldItem: true,
+            replacementItem: true,
+          },
+        },
+      },
     });
 
     if (!existingSwap) {
       throw new Error("Data tukar guling tidak ditemukan");
     }
 
-    if (existingSwap.status === "COMPLETED") {
-      throw new Error("Tidak dapat menghapus transaksi yang sudah selesai");
-    }
+    // Allow deletion of completed swaps for rollback purposes
+    // Remove the status check to allow deletion of completed swaps
 
-    await db.swaps.delete({
-      where: { id },
+    // Start transaction to reverse all swap operations
+    const result = await db.$transaction(async tx => {
+      // 1. Reverse stock movements to restore original stock state
+      await reverseExistingSwapStockMovements(tx, id);
+
+      // 2. Restore invoice items to original state before swap
+      await restoreInvoiceItemsFromSwap(
+        tx,
+        existingSwap.invoiceId,
+        existingSwap.swapDetails
+      );
+
+      // 3. Delete all deliveries related to this swap
+      await tx.deliveries.deleteMany({
+        where: {
+          invoiceId: existingSwap.invoiceId,
+          notes: { contains: `Swap ${existingSwap.code}` },
+        },
+      });
+
+      // 4. Delete all stock movement records for this swap
+      await tx.stockMovements.deleteMany({
+        where: { swapId: id },
+      });
+
+      // 5. Delete swap details first (foreign key constraint)
+      await tx.swapDetails.deleteMany({
+        where: { swapId: id },
+      });
+
+      // 6. Delete the swap record itself
+      await tx.swaps.delete({
+        where: { id },
+      });
+
+      // 7. Recalculate invoice totals after restoration
+      await recalculateInvoiceTotals(tx, existingSwap.invoiceId);
+
+      return { success: true };
     });
 
     revalidatePath("/sales/tukar");
@@ -801,7 +852,136 @@ export async function deleteSwap(id: string) {
     return { success: true };
   } catch (error) {
     console.error("Error deleting swap:", error);
-    throw new Error("Gagal menghapus transaksi tukar guling");
+    const errorMessage =
+      error instanceof Error ? error.message : "Unknown error";
+    return { success: false, error: errorMessage };
+  }
+}
+
+// Helper function to restore invoice items to state before swap (for edit purposes)
+async function restoreInvoiceItemsFromSwap(
+  tx: any,
+  invoiceId: string,
+  existingSwapDetails: any[]
+) {
+  // Group existing swap details by oldItemId to handle multiple replacements for same old item
+  const oldItemGroups = new Map<string, any[]>();
+
+  for (const detail of existingSwapDetails) {
+    if (!oldItemGroups.has(detail.oldItemId)) {
+      oldItemGroups.set(detail.oldItemId, []);
+    }
+    oldItemGroups.get(detail.oldItemId)!.push(detail);
+  }
+
+  // Restore each old item to original quantity
+  for (const [oldItemId, detailsForOldItem] of oldItemGroups) {
+    const totalOldItemQuantitySwapped = detailsForOldItem.reduce(
+      (sum: number, detail: any) => sum + detail.oldItemQuantity,
+      0
+    );
+
+    if (totalOldItemQuantitySwapped <= 0) continue;
+
+    // Find existing invoice item for old item
+    const existingOldItem = await tx.invoiceItems.findFirst({
+      where: {
+        invoiceId: invoiceId,
+        productId: oldItemId,
+      },
+    });
+
+    if (existingOldItem) {
+      // Get product pricing for old item
+      const oldProduct = await tx.products.findUnique({
+        where: { id: oldItemId },
+        select: { sellingPrice: true },
+      });
+
+      if (!oldProduct) continue;
+
+      // Restore original quantity and price
+      const restoredQuantity =
+        existingOldItem.quantity + totalOldItemQuantitySwapped;
+      const restoredTotalPrice = oldProduct.sellingPrice * restoredQuantity;
+
+      await tx.invoiceItems.update({
+        where: { id: existingOldItem.id },
+        data: {
+          quantity: restoredQuantity,
+          totalPrice: restoredTotalPrice,
+        },
+      });
+    } else {
+      // If old item doesn't exist in invoice anymore, recreate it
+      const oldProduct = await tx.products.findUnique({
+        where: { id: oldItemId },
+        select: { sellingPrice: true },
+      });
+
+      if (!oldProduct) continue;
+
+      await tx.invoiceItems.create({
+        data: {
+          invoiceId: invoiceId,
+          productId: oldItemId,
+          quantity: totalOldItemQuantitySwapped,
+          price: oldProduct.sellingPrice,
+          totalPrice: oldProduct.sellingPrice * totalOldItemQuantitySwapped,
+        },
+      });
+    }
+  }
+
+  // Remove or reduce replacement items from previous swap
+  const replacementItemGroups = new Map<string, number>();
+
+  for (const detail of existingSwapDetails) {
+    if (!replacementItemGroups.has(detail.replacementItemId)) {
+      replacementItemGroups.set(detail.replacementItemId, 0);
+    }
+    replacementItemGroups.set(
+      detail.replacementItemId,
+      replacementItemGroups.get(detail.replacementItemId)! +
+        detail.replacementItemQuantity
+    );
+  }
+
+  // Remove replacement quantities from invoice
+  for (const [
+    replacementItemId,
+    totalQuantityToRemove,
+  ] of replacementItemGroups) {
+    if (totalQuantityToRemove <= 0) continue;
+
+    const existingReplacementItem = await tx.invoiceItems.findFirst({
+      where: {
+        invoiceId: invoiceId,
+        productId: replacementItemId,
+      },
+    });
+
+    if (existingReplacementItem) {
+      const newQuantity =
+        existingReplacementItem.quantity - totalQuantityToRemove;
+
+      if (newQuantity <= 0) {
+        // Remove the item completely if quantity becomes 0 or negative
+        await tx.invoiceItems.delete({
+          where: { id: existingReplacementItem.id },
+        });
+      } else {
+        // Update with reduced quantity
+        const newTotalPrice = existingReplacementItem.price * newQuantity;
+        await tx.invoiceItems.update({
+          where: { id: existingReplacementItem.id },
+          data: {
+            quantity: newQuantity,
+            totalPrice: newTotalPrice,
+          },
+        });
+      }
+    }
   }
 }
 
@@ -1086,6 +1266,69 @@ async function recalculateInvoiceTotals(tx: any, invoiceId: string) {
       remainingAmount: remainingAmount,
     },
   });
+}
+
+// Helper function to reverse existing swap stock movements before update
+async function reverseExistingSwapStockMovements(tx: any, swapId: string) {
+  // Get existing stock movements for this swap
+  const existingMovements = await tx.stockMovements.findMany({
+    where: { swapId: swapId },
+    include: {
+      products: {
+        select: { id: true, name: true, currentStock: true },
+      },
+    },
+  });
+
+  // Reverse each stock movement to restore original state
+  for (const movement of existingMovements) {
+    const product = movement.products;
+    let restoredStock: number;
+    let notes: string;
+    let reverseType: StockMovementType;
+
+    if (movement.type === "SWAP_IN") {
+      // If it was SWAP_IN (barang dikembalikan), reverse it by reducing stock
+      restoredStock = product.currentStock - movement.quantity;
+      notes = `Reversal: Mengembalikan perubahan SWAP_IN untuk ${product.name} (${movement.quantity})`;
+      reverseType = StockMovementType.SWAP_OUT;
+    } else if (movement.type === "SWAP_OUT") {
+      // If it was SWAP_OUT (barang diambil), reverse it by adding stock back
+      restoredStock = product.currentStock + movement.quantity;
+      notes = `Reversal: Mengembalikan perubahan SWAP_OUT untuk ${product.name} (${movement.quantity})`;
+      reverseType = StockMovementType.SWAP_IN;
+    } else {
+      continue; // Skip unknown movement types
+    }
+
+    // Validate stock after reversal
+    if (restoredStock < 0) {
+      throw new Error(
+        `Tidak dapat mengembalikan stock untuk ${product.name}. Stock saat ini: ${product.currentStock}, perlu dikurangi: ${movement.quantity}`
+      );
+    }
+
+    // Create reversal stock movement record for audit trail
+    await tx.stockMovements.create({
+      data: {
+        type: reverseType,
+        quantity: movement.quantity,
+        previousStock: product.currentStock,
+        newStock: restoredStock,
+        reference: `Reversal Tukar Guling #${swapId} - Edit Mode`,
+        notes: notes,
+        productId: product.id,
+        userId: movement.userId,
+        swapId: null, // Don't link reversal movements to swap
+      },
+    });
+
+    // Update product stock to restored value
+    await tx.products.update({
+      where: { id: product.id },
+      data: { currentStock: restoredStock },
+    });
+  }
 }
 
 // Helper function to create stock movements for swap

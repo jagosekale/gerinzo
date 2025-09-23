@@ -20,6 +20,7 @@ import {
   SwapDetailData,
   SwapGroupData,
   getDeliveredItemsByInvoiceId,
+  deleteSwap,
 } from "@/lib/actions/swaps";
 import { useRouter } from "next/navigation";
 import { useSharedData } from "@/contexts/StaticData";
@@ -33,6 +34,7 @@ import {
   Calculator,
 } from "lucide-react";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
+import { ConfirmationModal } from "@/components/ui/common/ConfirmationModal";
 
 interface SwapFormData {
   code: string;
@@ -124,6 +126,8 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
   const router = useRouter();
   const { user } = useCurrentUser();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [availableInvoices, setAvailableInvoices] = useState<Invoice[]>([]);
   const [availableProducts, setAvailableProducts] = useState<Product[]>([]);
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
@@ -591,6 +595,29 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
     }
   };
 
+  const handleDelete = async () => {
+    setIsDeleting(true);
+    try {
+      const result = await deleteSwap(id);
+
+      if (result.success) {
+        toast.success(
+          "Tukar guling berhasil dihapus dan semua perubahan telah dikembalikan."
+        );
+        router.push(`/${data.module}/${data.subModule.toLowerCase()}`);
+      } else {
+        const errorMessage = result.error || "Gagal menghapus tukar guling";
+        toast.error(errorMessage);
+      }
+    } catch (error: any) {
+      console.error("Error deleting swap:", error);
+      toast.error("Terjadi kesalahan saat menghapus tukar guling.");
+    } finally {
+      setIsDeleting(false);
+      setIsDeleteModalOpen(false);
+    }
+  };
+
   if (isLoadingData) {
     return (
       <div className="flex justify-center items-center p-8 bg-white dark:bg-gray-950 rounded-lg shadow-sm">
@@ -614,6 +641,8 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
         moduleName={data.module}
         isSubmitting={isSubmitting}
         handleFormSubmit={handleSubmit}
+        handleDelete={() => setIsDeleteModalOpen(true)}
+        hideDeleteButton={false}
       >
         {/* Basic Information */}
         <div className="space-y-6">
@@ -750,7 +779,11 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
                     );
 
                     // If not found and we have existing swap data, try to find from existing swap details
-                    if (!selectedItem && existingSwap && existingSwap.swapDetails) {
+                    if (
+                      !selectedItem &&
+                      existingSwap &&
+                      existingSwap.swapDetails
+                    ) {
                       const existingDetail = existingSwap.swapDetails.find(
                         (detail: any) => detail.oldItemId === item.oldItemId
                       );
@@ -760,7 +793,7 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
                           id: existingDetail.id,
                           quantity: existingDetail.oldItemQuantity,
                           price: existingDetail.oldItemCogs,
-                          products: existingDetail.oldItem
+                          products: existingDetail.oldItem,
                         };
                       }
                     }
@@ -787,16 +820,27 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
                           >
                             <option value="">-- Pilih Item --</option>
                             {/* Show currently selected item even if not in available list */}
-                            {item.oldItemId && !selectedInvoice.invoiceItems?.find(invoiceItem => invoiceItem.products.id === item.oldItemId) && (
-                              <option value={item.oldItemId}>
-                                {selectedItem?.products?.name || `Item ID: ${item.oldItemId} (Tidak ditemukan)`}
-                              </option>
-                            )}
+                            {item.oldItemId &&
+                              !selectedInvoice.invoiceItems?.find(
+                                invoiceItem =>
+                                  invoiceItem.products.id === item.oldItemId
+                              ) && (
+                                <option value={item.oldItemId}>
+                                  {selectedItem?.products?.name ||
+                                    `Item ID: ${item.oldItemId} (Tidak ditemukan)`}
+                                </option>
+                              )}
                             {selectedInvoice.invoiceItems
                               ?.filter(invoiceItem => {
-                                const selectedIds = getSelectedOldItemIds(index);
+                                const selectedIds =
+                                  getSelectedOldItemIds(index);
                                 // Include current item even if it's "selected" elsewhere
-                                return !selectedIds.includes(invoiceItem.products.id) || invoiceItem.products.id === item.oldItemId;
+                                return (
+                                  !selectedIds.includes(
+                                    invoiceItem.products.id
+                                  ) ||
+                                  invoiceItem.products.id === item.oldItemId
+                                );
                               })
                               .map(invoiceItem => (
                                 <option
@@ -893,9 +937,14 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
                     );
 
                     // If not found and we have existing swap data, try to find from existing swap details
-                    if (!selectedProduct && existingSwap && existingSwap.swapDetails) {
+                    if (
+                      !selectedProduct &&
+                      existingSwap &&
+                      existingSwap.swapDetails
+                    ) {
                       const existingDetail = existingSwap.swapDetails.find(
-                        (detail: any) => detail.replacementItemId === item.replacementItemId
+                        (detail: any) =>
+                          detail.replacementItemId === item.replacementItemId
                       );
                       if (existingDetail && existingDetail.replacementItem) {
                         // Use the existing product data
@@ -925,22 +974,37 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
                           >
                             <option value="">-- Pilih Item --</option>
                             {/* Show currently selected item even if not in available list */}
-                            {item.replacementItemId && !availableProducts.find(product => product.id === item.replacementItemId) && (
-                              <option value={item.replacementItemId}>
-                                {selectedProduct?.name || `Item ID: ${item.replacementItemId} (Tidak ditemukan/Tidak aktif)`}
-                              </option>
-                            )}
+                            {item.replacementItemId &&
+                              !availableProducts.find(
+                                product => product.id === item.replacementItemId
+                              ) && (
+                                <option value={item.replacementItemId}>
+                                  {selectedProduct?.name ||
+                                    `Item ID: ${item.replacementItemId} (Tidak ditemukan/Tidak aktif)`}
+                                </option>
+                              )}
                             {availableProducts
                               .filter(product => {
                                 const hasStock = product.currentStock > 0;
-                                const selectedIds = getSelectedReplacementItemIds(index);
+                                const selectedIds =
+                                  getSelectedReplacementItemIds(index);
                                 // Include current item even if it's "selected" elsewhere or has no stock
-                                const notAlreadySelected = !selectedIds.includes(product.id) || product.id === item.replacementItemId;
-                                return (hasStock || product.id === item.replacementItemId) && notAlreadySelected;
+                                const notAlreadySelected =
+                                  !selectedIds.includes(product.id) ||
+                                  product.id === item.replacementItemId;
+                                return (
+                                  (hasStock ||
+                                    product.id === item.replacementItemId) &&
+                                  notAlreadySelected
+                                );
                               })
                               .map(product => (
                                 <option key={product.id} value={product.id}>
-                                  {product.name} {product.currentStock <= 0 && product.id === item.replacementItemId ? '(Stok Habis)' : ''}
+                                  {product.name}{" "}
+                                  {product.currentStock <= 0 &&
+                                  product.id === item.replacementItemId
+                                    ? "(Stok Habis)"
+                                    : ""}
                                 </option>
                               ))}
                           </select>
@@ -1219,6 +1283,39 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
           </div>
         )}
       </ManagementForm>
+
+      <ConfirmationModal
+        isOpen={isDeleteModalOpen}
+        onClose={() => setIsDeleteModalOpen(false)}
+        onConfirm={handleDelete}
+        title="Hapus Tukar Guling"
+        isLoading={isDeleting}
+      >
+        <div className="space-y-3">
+          <p>
+            Apakah Anda yakin ingin menghapus tukar guling "{existingSwap?.code}
+            "?
+          </p>
+          <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-700 rounded-lg p-3">
+            <div className="flex items-start gap-2">
+              <AlertCircle className="h-5 w-5 text-yellow-600 dark:text-yellow-400 mt-0.5 flex-shrink-0" />
+              <div className="text-sm text-yellow-800 dark:text-yellow-200">
+                <p className="font-medium mb-1">Operasi ini akan:</p>
+                <ul className="list-disc list-inside space-y-1 text-xs">
+                  <li>Mengembalikan stock barang ke kondisi awal</li>
+                  <li>Mengembalikan invoice items seperti sebelum swap</li>
+                  <li>Menghapus semua pengiriman terkait swap</li>
+                  <li>Menghapus semua stock movements</li>
+                  <li>Menghitung ulang total invoice</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+          <p className="text-sm text-gray-600 dark:text-gray-400">
+            Tindakan ini tidak dapat dibatalkan.
+          </p>
+        </div>
+      </ConfirmationModal>
     </div>
   );
 }
