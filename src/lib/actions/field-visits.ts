@@ -5,9 +5,12 @@ import { revalidatePath } from "next/cache";
 
 export async function createFieldVisit({
   salesId,
-  storeId,
+  customerId,
+  storeId, // Deprecated - kept for compatibility but ignored
   storeName,
   storeAddress,
+  storePhone,
+  storeCity,
   visitPurpose,
   notes,
   latitude,
@@ -15,9 +18,12 @@ export async function createFieldVisit({
   photos,
 }: {
   salesId: string;
-  storeId?: string;
+  customerId?: string;
+  storeId?: string; // Deprecated - kept for compatibility
   storeName?: string;
   storeAddress?: string;
+  storePhone?: string;
+  storeCity?: string;
   visitPurpose: string;
   notes?: string;
   latitude: number;
@@ -28,7 +34,7 @@ export async function createFieldVisit({
     // Validate required fields
     if (
       !salesId ||
-      (!storeId && !storeName) ||
+      (!customerId && !storeName) ||
       !visitPurpose ||
       !latitude ||
       !longitude
@@ -39,45 +45,41 @@ export async function createFieldVisit({
       };
     }
 
-    let finalStoreId: string = storeId || "";
+    // Additional validation for new customers
+    if (!customerId && storeName) {
+      if (!storeAddress || !storePhone || !storeCity) {
+        return {
+          success: false,
+          error: "Nama, alamat, nomor telepon, dan kota wajib diisi untuk toko baru",
+        };
+      }
+    }
 
-    // If storeName is provided instead of storeId, create or find the store
-    if (!storeId && storeName) {
-      // First, check if a store with this name already exists
-      const existingStore = await db.store.findFirst({
-        where: {
-          name: {
-            equals: storeName,
-            mode: "insensitive", // Case-insensitive search
-          },
+    let finalCustomerId: string = customerId || "";
+
+    // If storeName is provided instead of customerId, create new customer
+    if (!customerId && storeName) {
+      // Create new customer (treated as "toko")
+      const newCustomer = await db.customers.create({
+        data: {
+          name: storeName,
+          address: storeAddress?.trim() || `Alamat belum diverifikasi (${new Date().toLocaleDateString()})`,
+          phone: storePhone?.trim() || null,
+          city: storeCity?.trim() || "Kota belum diverifikasi", // Use provided city
+          code: `CUST-${Date.now()}`, // Generate temporary code
+          latitude: latitude,
+          longitude: longitude,
         },
       });
-
-      if (existingStore) {
-        // Use existing store
-        finalStoreId = existingStore.id;
-      } else {
-        // Create new store
-        const newStore = await db.store.create({
-          data: {
-            name: storeName,
-            address:
-              storeAddress && storeAddress.trim()
-                ? storeAddress.trim()
-                : `Alamat belum diverifikasi (${new Date().toLocaleDateString()})`,
-            latitude: latitude,
-            longitude: longitude,
-          },
-        });
-        finalStoreId = newStore.id;
-      }
+      finalCustomerId = newCustomer.id;
     }
 
     // Create field visit
     const fieldVisit = await db.fieldVisit.create({
       data: {
         salesId: salesId,
-        storeId: finalStoreId,
+        customerId: finalCustomerId,
+        storeId: null, // No longer using stores table
         visitPurpose: visitPurpose,
         notes: notes || null,
         latitude: latitude,
@@ -88,7 +90,7 @@ export async function createFieldVisit({
       },
       include: {
         sales: true,
-        store: true,
+        customer: true,
       },
     });
 
@@ -99,7 +101,7 @@ export async function createFieldVisit({
       success: true,
       data: fieldVisit,
       message:
-        !storeId && storeName
+        !customerId && storeName
           ? "Check-in berhasil disimpan! Toko baru telah ditambahkan ke database."
           : "Check-in berhasil disimpan ke database!",
     };
@@ -122,7 +124,14 @@ export async function getFieldVisits({
       where: salesId ? { salesId } : {},
       include: {
         sales: true,
-        store: true,
+        customer: {
+          select: {
+            id: true,
+            name: true,
+            address: true,
+            city: true,
+          }
+        }, // Include customer with city info
       },
       orderBy: {
         createdAt: "desc",
@@ -153,10 +162,12 @@ export async function getAllFieldVisits() {
             email: true,
           },
         },
-        store: {
+        customer: {
           select: {
+            id: true,
             name: true,
             address: true,
+            city: true,
           },
         },
       },

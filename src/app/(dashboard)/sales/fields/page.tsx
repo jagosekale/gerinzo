@@ -27,6 +27,17 @@ interface Store {
   longitude: number | null;
 }
 
+interface Customer {
+  id: string;
+  code: string;
+  name: string;
+  email?: string | null;
+  phone?: string | null;
+  address: string;
+  city: string;
+  isActive: boolean;
+}
+
 export default function SalesFieldPage() {
   const { user, loading: userLoading } = useCurrentUser();
   const [isCheckingIn, setIsCheckingIn] = useState(false);
@@ -40,6 +51,8 @@ export default function SalesFieldPage() {
   const [selectedStore, setSelectedStore] = useState("");
   const [storeName, setStoreName] = useState("");
   const [storeAddress, setStoreAddress] = useState("");
+  const [storePhone, setStorePhone] = useState("");
+  const [storeCity, setStoreCity] = useState("");
   const [useExistingStore, setUseExistingStore] = useState(true);
   const [visitPurpose, setVisitPurpose] = useState("");
   const [notes, setNotes] = useState("");
@@ -57,10 +70,11 @@ export default function SalesFieldPage() {
   const dropdownRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Load data on component mount
-  useEffect(() => {
-    loadStores();
-  }, []);
+  // Customer selection states - kept for data mapping but not for UI
+  const [loadingCustomers, setLoadingCustomers] = useState(false);
+
+  // Load data on component mount - no longer needed
+  // useEffect removed since customers are loaded on demand
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -82,14 +96,40 @@ export default function SalesFieldPage() {
   }, []);
 
   const loadStores = async () => {
+    setLoadingCustomers(true);
     try {
-      const result = await getStores();
-      if (result.success) {
-        setStores(result.data);
-        setFilteredStores(result.data);
+      const response = await fetch("/api/customers");
+      if (response.ok) {
+        const customers = await response.json();
+        // Map customers to store interface
+        const customerAsStores: Store[] = customers.map(
+          (customer: Customer) => ({
+            id: customer.id,
+            name: customer.name,
+            address: customer.address,
+            phone: customer.phone,
+            latitude: null, // Will be updated when creating field visit with GPS
+            longitude: null, // Will be updated when creating field visit with GPS
+          })
+        );
+        setStores(customerAsStores);
+        setShowStoreDropdown(true);
+        if (inputRef.current) {
+          const rect = inputRef.current.getBoundingClientRect();
+          setDropdownPosition({
+            top: rect.bottom + window.scrollY + 8,
+            left: rect.left + window.scrollX,
+            width: rect.width,
+          });
+        }
+      } else {
+        toast.error("Gagal memuat daftar toko");
       }
     } catch (error) {
       console.error("Error loading stores:", error);
+      toast.error("Gagal memuat daftar toko");
+    } finally {
+      setLoadingCustomers(false);
     }
   };
 
@@ -184,20 +224,15 @@ export default function SalesFieldPage() {
     }
   };
 
-  const handleStoreSearch = (query: string) => {
+  const handleStoreSearch = async (query: string) => {
     setStoreSearchQuery(query);
     if (query.trim() === "") {
-      setFilteredStores(stores);
+      setFilteredStores([]);
       setShowStoreDropdown(false);
     } else {
-      const filtered = stores.filter(
-        (store) =>
-          store.name.toLowerCase().includes(query.toLowerCase()) ||
-          store.address.toLowerCase().includes(query.toLowerCase())
-      );
-      setFilteredStores(filtered);
+      setLoadingCustomers(true);
       setShowStoreDropdown(true);
-
+      
       // Calculate dropdown position
       if (inputRef.current) {
         const rect = inputRef.current.getBoundingClientRect();
@@ -207,12 +242,40 @@ export default function SalesFieldPage() {
           width: rect.width,
         });
       }
+      
+      try {
+        // Use the API search parameter for better performance
+        const response = await fetch(`/api/customers?search=${encodeURIComponent(query)}`);
+        if (response.ok) {
+          const customers = await response.json();
+          console.log(`Search for "${query}" returned ${customers.length} customers:`, customers);
+          const customerAsStores: Store[] = customers.map((customer: Customer) => ({
+            id: customer.id,
+            name: customer.name,
+            address: customer.address,
+            phone: customer.phone,
+            latitude: null,
+            longitude: null,
+          }));
+          setFilteredStores(customerAsStores);
+          
+          // Also update the stores array for consistency
+          setStores(customerAsStores);
+        } else {
+          console.error('Failed to fetch customers');
+          toast.error('Gagal memuat data toko');
+          setFilteredStores([]);
+        }
+      } catch (error) {
+        console.error('Error loading stores for search:', error);
+        toast.error('Gagal memuat data untuk pencarian');
+        setFilteredStores([]);
+      } finally {
+        setLoadingCustomers(false);
+      }
 
-      // Clear selected store if it's not in the filtered results
-      if (
-        selectedStore &&
-        !filtered.find((store) => store.id === selectedStore)
-      ) {
+      // Clear selected store if it's not in the current search
+      if (selectedStore) {
         setSelectedStore("");
       }
     }
@@ -266,9 +329,23 @@ export default function SalesFieldPage() {
       return;
     }
 
-    if (!storeName && !useExistingStore) {
-      toast.error("Masukkan nama toko yang dikunjungi.");
-      return;
+    if (!useExistingStore) {
+      if (!storeName) {
+        toast.error("Masukkan nama toko yang dikunjungi.");
+        return;
+      }
+      if (!storeAddress) {
+        toast.error("Masukkan alamat toko.");
+        return;
+      }
+      if (!storePhone) {
+        toast.error("Masukkan nomor telepon toko.");
+        return;
+      }
+      if (!storeCity) {
+        toast.error("Masukkan nama kota toko.");
+        return;
+      }
     }
 
     if (!visitPurpose) {
@@ -281,6 +358,36 @@ export default function SalesFieldPage() {
       return;
     }
 
+    // Check for customer uniqueness when creating new store
+    if (!useExistingStore) {
+      try {
+        // Check if customer already exists by name, phone, or similar address
+        const response = await fetch(`/api/customers?search=${encodeURIComponent(storeName)}`);
+        if (response.ok) {
+          const existingCustomers = await response.json();
+          
+          // Check for exact matches or similar customers
+          const duplicateCustomer = existingCustomers.find((customer: Customer) => 
+            customer.name.toLowerCase().trim() === storeName.toLowerCase().trim() ||
+            (customer.phone && customer.phone === storePhone) ||
+            customer.address.toLowerCase().includes(storeAddress.toLowerCase())
+          );
+          
+          if (duplicateCustomer) {
+            toast.error(
+              `Toko "${duplicateCustomer.name}" sudah ada dalam database. ` +
+              `Silakan pilih dari daftar toko yang sudah ada atau gunakan nama/data yang berbeda.`
+            );
+            return;
+          }
+        }
+      } catch (error) {
+        console.error('Error checking customer uniqueness:', error);
+        toast.error('Gagal memverifikasi data toko. Coba lagi.');
+        return;
+      }
+    }
+
     try {
       setIsSaving(true);
 
@@ -288,9 +395,12 @@ export default function SalesFieldPage() {
         try {
           const result = await createFieldVisit({
             salesId: user.id,
-            storeId: useExistingStore ? selectedStore : undefined,
+            customerId: useExistingStore ? selectedStore : undefined, // selectedStore now contains customer ID
+            storeId: undefined, // No longer using separate store table
             storeName: useExistingStore ? undefined : storeName,
             storeAddress: useExistingStore ? undefined : storeAddress,
+            storePhone: useExistingStore ? undefined : storePhone,
+            storeCity: useExistingStore ? undefined : storeCity,
             visitPurpose,
             notes,
             latitude: currentLocation.lat,
@@ -310,11 +420,14 @@ export default function SalesFieldPage() {
             setSelectedStore("");
             setStoreName("");
             setStoreAddress("");
+            setStorePhone("");
+            setStoreCity("");
             setVisitPurpose("");
             setNotes("");
             setStoreSearchQuery("");
             setShowStoreDropdown(false);
-            setFilteredStores(stores);
+            setFilteredStores([]);
+            setStores([]);
           } else {
             toast.error(
               "Gagal menyimpan data: " + (result.error || "Unknown error")
@@ -344,6 +457,7 @@ export default function SalesFieldPage() {
     window.open(googleMapsUrl, "_blank");
   };
 
+  // Handle customer selection
   const getSelectedStore = () => {
     return stores.find((store) => store.id === selectedStore);
   };
@@ -471,12 +585,24 @@ export default function SalesFieldPage() {
                         }}
                         placeholder="Cari dan pilih toko berdasarkan nama atau alamat..."
                         className="block w-full px-4 py-4 text-base border-2 border-blue-200/50 dark:border-blue-700/50 bg-white/80 dark:bg-gray-800/80 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 rounded-xl backdrop-blur-sm transition-all shadow-lg"
+                        disabled={loadingCustomers}
                       />
-                      <ChevronDown
-                        className={`absolute right-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400 transition-transform ${
-                          showStoreDropdown ? "rotate-180" : ""
-                        }`}
-                      />
+                      
+                      {/* Loading indicator */}
+                      {loadingCustomers && (
+                        <div className="absolute right-4 top-1/2 transform -translate-y-1/2">
+                          <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-500"></div>
+                        </div>
+                      )}
+                      
+                      {/* Dropdown arrow */}
+                      {!loadingCustomers && (
+                        <ChevronDown
+                          className={`absolute right-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400 transition-transform ${
+                            showStoreDropdown ? "rotate-180" : ""
+                          }`}
+                        />
+                      )}
                     </div>
 
                     {/* Portal Dropdown */}
@@ -494,7 +620,14 @@ export default function SalesFieldPage() {
                           }}
                           className="bg-white/95 dark:bg-gray-800/95 backdrop-blur-xl border border-blue-200/50 dark:border-blue-700/50 rounded-xl shadow-2xl max-h-64 overflow-auto"
                         >
-                          {filteredStores.length > 0 ? (
+                          {loadingCustomers ? (
+                            <div className="px-4 py-3">
+                              <div className="flex items-center justify-center">
+                                <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-500 mr-2"></div>
+                                <span className="text-gray-600 dark:text-gray-300">Mencari toko...</span>
+                              </div>
+                            </div>
+                          ) : filteredStores.length > 0 ? (
                             filteredStores.map((store) => (
                               <button
                                 key={store.id}
@@ -593,9 +726,35 @@ export default function SalesFieldPage() {
                         className="block w-full px-4 py-3 text-base border-2 border-blue-200/50 dark:border-blue-700/50 bg-white/80 dark:bg-gray-800/80 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 rounded-xl backdrop-blur-sm transition-all shadow-lg"
                       />
                     </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                        No. Telepon *
+                      </label>
+                      <input
+                        type="tel"
+                        value={storePhone}
+                        required
+                        onChange={(e) => setStorePhone(e.target.value)}
+                        placeholder="Masukkan nomor telepon (wajib)"
+                        className="block w-full px-4 py-3 text-base border-2 border-blue-200/50 dark:border-blue-700/50 bg-white/80 dark:bg-gray-800/80 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 rounded-xl backdrop-blur-sm transition-all shadow-lg"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                        Kota *
+                      </label>
+                      <input
+                        type="text"
+                        value={storeCity}
+                        required
+                        onChange={(e) => setStoreCity(e.target.value)}
+                        placeholder="Masukkan nama kota (wajib)"
+                        className="block w-full px-4 py-3 text-base border-2 border-blue-200/50 dark:border-blue-700/50 bg-white/80 dark:bg-gray-800/80 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 rounded-xl backdrop-blur-sm transition-all shadow-lg"
+                      />
+                    </div>
                     <div className="text-sm text-gray-600 dark:text-gray-400 bg-gradient-to-r from-yellow-50/70 to-amber-50/50 dark:from-yellow-900/30 dark:to-amber-900/20 p-4 rounded-xl border border-yellow-200/50 dark:border-yellow-700/50">
-                      💡 Toko baru akan disimpan ke database dengan lokasi GPS
-                      saat ini
+                      💡 Toko baru akan disimpan sebagai customer baru dengan nama, alamat, nomor telepon, dan kota yang lengkap. 
+                      Sistem akan memeriksa duplikasi untuk menghindari data ganda.
                     </div>
                   </div>
                 )}
@@ -686,7 +845,10 @@ export default function SalesFieldPage() {
                         Mode Kamera Wajib
                       </h3>
                       <div className="mt-1 text-sm text-blue-700">
-                        <p>📷 Sistem akan selalu membuka kamera untuk mengambil foto kunjungan yang autentik.</p>
+                        <p>
+                          📷 Sistem akan selalu membuka kamera untuk mengambil
+                          foto kunjungan yang autentik.
+                        </p>
                       </div>
                     </div>
                   </div>
@@ -769,7 +931,10 @@ export default function SalesFieldPage() {
                   onClick={handleCheckIn}
                   disabled={
                     !currentLocation ||
-                    (useExistingStore ? !selectedStore : !storeName) ||
+                    (useExistingStore 
+                      ? !selectedStore 
+                      : (!storeName || !storeAddress || !storePhone || !storeCity)
+                    ) ||
                     !visitPurpose ||
                     isSaving
                   }
@@ -779,7 +944,10 @@ export default function SalesFieldPage() {
                   {isSaving ? "Menyimpan..." : "Check-in Kunjungan"}
                 </button>
                 {(!currentLocation ||
-                  (useExistingStore ? !selectedStore : !storeName) ||
+                  (useExistingStore 
+                    ? !selectedStore 
+                    : (!storeName || !storeAddress || !storePhone || !storeCity)
+                  ) ||
                   !visitPurpose) &&
                   !isSaving && (
                     <p className="mt-3 text-sm text-gray-500 dark:text-gray-400 text-center">

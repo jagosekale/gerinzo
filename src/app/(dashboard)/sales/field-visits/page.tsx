@@ -25,6 +25,12 @@ interface FieldVisit {
     name: string;
     address: string;
   } | null;
+  customer: {
+    id: string;
+    name: string;
+    address: string;
+    city: string;
+  } | null;
   storeName?: string;
   storeAddress?: string;
 }
@@ -185,15 +191,22 @@ export default function FieldVisitsPage() {
                             </h4>
                             <div className="space-y-2">
                               <p className="font-semibold text-gray-900 dark:text-white">
-                                {visit.store?.name ||
+                                {visit.customer?.name ||
+                                  visit.store?.name ||
                                   visit.storeName ||
                                   "Unknown Store"}
                               </p>
                               <p className="text-sm text-gray-600 dark:text-gray-300">
-                                {visit.store?.address ||
+                                {visit.customer?.address ||
+                                  visit.store?.address ||
                                   visit.storeAddress ||
                                   "No address"}
                               </p>
+                              {visit.customer?.city && (
+                                <p className="text-sm font-medium text-green-600 dark:text-green-400">
+                                  📍 {visit.customer.city}
+                                </p>
+                              )}
                             </div>
                           </div>
                         </div>
