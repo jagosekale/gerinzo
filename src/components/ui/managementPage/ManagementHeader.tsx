@@ -5,12 +5,14 @@ import { Button } from "@/components/ui";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { usePathname, useRouter } from "next/navigation";
+import { RefreshCw } from "lucide-react";
 
 interface ManagementHeaderProps {
   allowedRoles: string[]; // List of roles allowed to see the "Add New" button
   mainPageName: string; // The base path for the main page
   headerTittle: string; // The base path for the main page
   isAddHidden?: boolean; // Optional prop to manually hide the "Add New" button
+  onRefresh?: () => void; // Optional refresh callback
 }
 
 const ManagementHeader: React.FC<ManagementHeaderProps> = ({
@@ -18,6 +20,7 @@ const ManagementHeader: React.FC<ManagementHeaderProps> = ({
   mainPageName,
   headerTittle,
   isAddHidden = false, // Default value is false (show button)
+  onRefresh, // Optional refresh callback
 }) => {
   const { user, loading } = useCurrentUser(); // Get user details
   const isMobile = useIsMobile();
@@ -56,6 +59,17 @@ const ManagementHeader: React.FC<ManagementHeaderProps> = ({
         {headerTittle}
       </h3>
       <div className="flex space-x-2">
+        {onRefresh && isOnMainPage && (
+          <Button
+            size={isMobile ? "small" : "medium"}
+            variant="secondary"
+            className="text-xs md:text-sm"
+            onClick={onRefresh}
+          >
+            <RefreshCw className="w-4 h-4 mr-1" />
+            Refresh
+          </Button>
+        )}
         <Button
           size={isMobile ? "small" : "medium"}
           variant={isOnCreatePage ? "primary" : "secondary"}

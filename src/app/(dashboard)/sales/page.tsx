@@ -7,7 +7,6 @@ import { Badge } from "@/components/ui/common";
 import { Modal } from "@/components/ui/common";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { getOrders, getLatestOrdersForDashboard } from "@/lib/actions/orders";
-import { getFieldVisits } from "@/lib/actions/field-visits";
 import { getCurrentMonthTarget } from "@/lib/actions/sales-targets";
 import Link from "next/link";
 import Loading from "@/components/ui/common/Loading";
@@ -139,7 +138,11 @@ const SalesDashboard = () => {
         console.log("=== LATEST ORDERS DEBUG ===");
         console.log("Orders loaded:", ordersResult.data?.length);
         ordersResult.data?.forEach((order: any, index: number) => {
-          console.log(`Order ${index + 1}: ${order.orderNumber}, Status: ${order.status}, CompletedAt: ${order.completedAt}`);
+          console.log(
+            `Order ${index + 1}: ${order.orderNumber}, Status: ${
+              order.status
+            }, CompletedAt: ${order.completedAt}`
+          );
         });
         console.log("=== END LATEST ORDERS DEBUG ===");
         setOrders(ordersResult.data as Order[]);
@@ -155,13 +158,20 @@ const SalesDashboard = () => {
       console.log("All orders loaded:", allOrders.length);
       allOrders.forEach((order: any, index: number) => {
         if (order.orderNumber?.includes("ORD-202509")) {
-          console.log(`Found September order ${index + 1}: ${order.orderNumber}, Status: ${order.status}, CompletedAt: ${order.completedAt}`);
+          console.log(
+            `Found September order ${index + 1}: ${
+              order.orderNumber
+            }, Status: ${order.status}, CompletedAt: ${order.completedAt}`
+          );
         }
       });
       console.log("=== END ALL ORDERS DEBUG ===");
 
       // Load field visits for this sales user
-      const visitsResult = await getFieldVisits({ salesId: user.id });
+      const visitsResponse = await fetch(
+        `/api/field-visits?salesId=${user.id}`
+      );
+      const visitsResult = await visitsResponse.json();
       if (visitsResult.success) {
         setFieldVisits(visitsResult.data as FieldVisit[]);
       }
@@ -185,63 +195,76 @@ const SalesDashboard = () => {
   // Helper function to get actual order status considering business logic
   const getActualOrderStatus = (order: Order) => {
     // Debug logging for problematic orders
-    if (order.orderNumber === "ORD-202509-001" || order.orderNumber?.includes("ORD-202509")) {
+    if (
+      order.orderNumber === "ORD-202509-001" ||
+      order.orderNumber?.includes("ORD-202509")
+    ) {
       console.log(`=== DEBUG ${order.orderNumber} ===`);
       console.log("Order status:", order.status);
       console.log("CompletedAt:", order.completedAt);
       console.log("Order ID:", order.id);
       console.log("=== END DEBUG ===");
     }
-    
+
     // If order is cancelled, it's cancelled
     if (order.status === "CANCELLED" || order.status === "CANCELED") {
       return "CANCELLED";
     }
-    
+
     // CONSERVATIVE BUSINESS LOGIC for Order Completion:
     // An order should NEVER show as "Selesai" unless we are 100% certain it's complete
     // This means checking multiple criteria to avoid false positives
-    
+
     if (order.status === "COMPLETED") {
       // STRICT REQUIREMENT 1: Must have completedAt timestamp
       if (!order.completedAt) {
-        console.log(`Order ${order.orderNumber} marked COMPLETED but missing completedAt - returning PENDING`);
+        console.log(
+          `Order ${order.orderNumber} marked COMPLETED but missing completedAt - returning PENDING`
+        );
         return "PENDING";
       }
-      
+
       // STRICT REQUIREMENT 2: completedAt must be a valid date
       const completedDate = new Date(order.completedAt);
       if (!(completedDate instanceof Date) || isNaN(completedDate.getTime())) {
-        console.log(`Order ${order.orderNumber} has invalid completedAt date - returning PENDING`);
+        console.log(
+          `Order ${order.orderNumber} has invalid completedAt date - returning PENDING`
+        );
         return "PENDING";
       }
-      
+
       // STRICT REQUIREMENT 3: For September 2025 orders, apply extra validation
       // Since these are recent orders and causing issues, be extra conservative
       if (order.orderNumber?.includes("ORD-202509")) {
-        console.log(`September 2025 order ${order.orderNumber} - applying extra validation`);
-        
+        console.log(
+          `September 2025 order ${order.orderNumber} - applying extra validation`
+        );
+
         // For September orders, require additional business validation
         // If there are any doubts about completion, mark as PENDING
         const now = new Date();
         const completedAge = now.getTime() - completedDate.getTime();
         const hoursAgo = completedAge / (1000 * 60 * 60);
-        
-        // If order was "completed" very recently (within 24 hours), 
+
+        // If order was "completed" very recently (within 24 hours),
         // be extra cautious and require manual verification
         if (hoursAgo < 24) {
-          console.log(`Order ${order.orderNumber} completed recently (${hoursAgo.toFixed(1)} hours ago) - requiring manual verification`);
+          console.log(
+            `Order ${order.orderNumber} completed recently (${hoursAgo.toFixed(
+              1
+            )} hours ago) - requiring manual verification`
+          );
           return "PENDING";
         }
       }
-      
+
       // If all strict requirements are met, then it's truly completed
       return "COMPLETED";
     }
-    
+
     // All non-COMPLETED statuses are PENDING:
     // - NEW: Order just created
-    // - PENDING_CONFIRMATION: Waiting for admin confirmation  
+    // - PENDING_CONFIRMATION: Waiting for admin confirmation
     // - IN_PROCESS/PROCESSING: Being processed
     return "PENDING";
   };
@@ -255,25 +278,46 @@ const SalesDashboard = () => {
     const now = new Date();
     const currentMonth = now.getMonth();
     const currentYear = now.getFullYear();
-    
-    console.log('Debug - Current month:', currentMonth, 'Current year:', currentYear);
-    console.log('Debug - All orders:', orderData.length);
+
+    console.log(
+      "Debug - Current month:",
+      currentMonth,
+      "Current year:",
+      currentYear
+    );
+    console.log("Debug - All orders:", orderData.length);
 
     // Filter orders for current month
     const currentMonthOrders = orderData.filter((order) => {
       const orderDate = new Date(order.orderDate);
-      const isCurrentMonth = orderDate.getMonth() === currentMonth &&
+      const isCurrentMonth =
+        orderDate.getMonth() === currentMonth &&
         orderDate.getFullYear() === currentYear;
-      
-      if (orderData.length < 10) { // Log first few orders for debugging
-        console.log('Debug - Order:', order.orderNumber, 'Date:', orderDate, 'Is current month:', isCurrentMonth);
-        console.log('Debug - Order status:', order.status, 'CompletedAt:', order.completedAt, 'Actual status:', getActualOrderStatus(order));
+
+      if (orderData.length < 10) {
+        // Log first few orders for debugging
+        console.log(
+          "Debug - Order:",
+          order.orderNumber,
+          "Date:",
+          orderDate,
+          "Is current month:",
+          isCurrentMonth
+        );
+        console.log(
+          "Debug - Order status:",
+          order.status,
+          "CompletedAt:",
+          order.completedAt,
+          "Actual status:",
+          getActualOrderStatus(order)
+        );
       }
-      
+
       return isCurrentMonth;
     });
-    
-    console.log('Debug - Current month orders:', currentMonthOrders.length);
+
+    console.log("Debug - Current month orders:", currentMonthOrders.length);
 
     // Filter visits for current month
     const currentMonthVisits = visitData.filter((visit) => {
@@ -293,12 +337,16 @@ const SalesDashboard = () => {
 
     // Calculate total revenue for current month - EXCLUDE CANCELLED ORDERS
     const totalRevenue = currentMonthOrders
-      .filter((order) => order.status !== "CANCELLED" && order.status !== "CANCELED")
+      .filter(
+        (order) => order.status !== "CANCELLED" && order.status !== "CANCELED"
+      )
       .reduce((sum, order) => sum + order.totalAmount, 0);
 
     // Calculate total quantity (krat) for current month - EXCLUDE CANCELLED ORDERS
     const totalQuantity = currentMonthOrders
-      .filter((order) => order.status !== "CANCELLED" && order.status !== "CANCELED")
+      .filter(
+        (order) => order.status !== "CANCELLED" && order.status !== "CANCELED"
+      )
       .reduce((sum, order) => {
         const orderQuantity =
           order.orderItems?.reduce(
@@ -311,7 +359,7 @@ const SalesDashboard = () => {
     const completedOrders = currentMonthOrders.filter(
       (order) => getActualOrderStatus(order) === "COMPLETED"
     ).length;
-    
+
     const pendingOrders = currentMonthOrders.filter(
       (order) => getActualOrderStatus(order) === "PENDING"
     ).length;
@@ -349,7 +397,7 @@ const SalesDashboard = () => {
       case "PENDING":
         return "yellow"; // Yellow for pending (covers NEW, PENDING_CONFIRMATION, IN_PROCESS, etc.)
       case "COMPLETED":
-        return "green";  // Green only for truly completed orders
+        return "green"; // Green only for truly completed orders
       case "CANCELLED":
         return "red";
       default:
@@ -364,12 +412,15 @@ const SalesDashboard = () => {
       case "PENDING":
         // More specific pending status based on original status
         if (order.status === "NEW") return "Baru";
-        if (order.status === "PENDING_CONFIRMATION") return "Menunggu Konfirmasi";
-        if (order.status === "IN_PROCESS" || order.status === "PROCESSING") return "Diproses";
+        if (order.status === "PENDING_CONFIRMATION")
+          return "Menunggu Konfirmasi";
+        if (order.status === "IN_PROCESS" || order.status === "PROCESSING")
+          return "Diproses";
         if (order.status === "COMPLETED") {
           // Order is marked as completed but our business logic says it's not truly complete
-          if (!order.completedAt) return "Belum Selesai"; 
-          if (order.orderNumber?.includes("ORD-202509")) return "Sedang Diverifikasi";
+          if (!order.completedAt) return "Belum Selesai";
+          if (order.orderNumber?.includes("ORD-202509"))
+            return "Sedang Diverifikasi";
           return "Menunggu Finalisasi";
         }
         return "Pending";

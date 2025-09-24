@@ -13,7 +13,6 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { getCurrentPosition } from "@/lib/utils";
-import { createFieldVisit } from "@/lib/actions/field-visits";
 import { getStores } from "@/lib/actions/stores";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import Loading from "@/components/ui/common/Loading";
@@ -232,7 +231,7 @@ export default function SalesFieldPage() {
     } else {
       setLoadingCustomers(true);
       setShowStoreDropdown(true);
-      
+
       // Calculate dropdown position
       if (inputRef.current) {
         const rect = inputRef.current.getBoundingClientRect();
@@ -242,33 +241,40 @@ export default function SalesFieldPage() {
           width: rect.width,
         });
       }
-      
+
       try {
         // Use the API search parameter for better performance
-        const response = await fetch(`/api/customers?search=${encodeURIComponent(query)}`);
+        const response = await fetch(
+          `/api/customers?search=${encodeURIComponent(query)}`
+        );
         if (response.ok) {
           const customers = await response.json();
-          console.log(`Search for "${query}" returned ${customers.length} customers:`, customers);
-          const customerAsStores: Store[] = customers.map((customer: Customer) => ({
-            id: customer.id,
-            name: customer.name,
-            address: customer.address,
-            phone: customer.phone,
-            latitude: null,
-            longitude: null,
-          }));
+          console.log(
+            `Search for "${query}" returned ${customers.length} customers:`,
+            customers
+          );
+          const customerAsStores: Store[] = customers.map(
+            (customer: Customer) => ({
+              id: customer.id,
+              name: customer.name,
+              address: customer.address,
+              phone: customer.phone,
+              latitude: null,
+              longitude: null,
+            })
+          );
           setFilteredStores(customerAsStores);
-          
+
           // Also update the stores array for consistency
           setStores(customerAsStores);
         } else {
-          console.error('Failed to fetch customers');
-          toast.error('Gagal memuat data toko');
+          console.error("Failed to fetch customers");
+          toast.error("Gagal memuat data toko");
           setFilteredStores([]);
         }
       } catch (error) {
-        console.error('Error loading stores for search:', error);
-        toast.error('Gagal memuat data untuk pencarian');
+        console.error("Error loading stores for search:", error);
+        toast.error("Gagal memuat data untuk pencarian");
         setFilteredStores([]);
       } finally {
         setLoadingCustomers(false);
@@ -362,28 +368,34 @@ export default function SalesFieldPage() {
     if (!useExistingStore) {
       try {
         // Check if customer already exists by name, phone, or similar address
-        const response = await fetch(`/api/customers?search=${encodeURIComponent(storeName)}`);
+        const response = await fetch(
+          `/api/customers?search=${encodeURIComponent(storeName)}`
+        );
         if (response.ok) {
           const existingCustomers = await response.json();
-          
+
           // Check for exact matches or similar customers
-          const duplicateCustomer = existingCustomers.find((customer: Customer) => 
-            customer.name.toLowerCase().trim() === storeName.toLowerCase().trim() ||
-            (customer.phone && customer.phone === storePhone) ||
-            customer.address.toLowerCase().includes(storeAddress.toLowerCase())
+          const duplicateCustomer = existingCustomers.find(
+            (customer: Customer) =>
+              customer.name.toLowerCase().trim() ===
+                storeName.toLowerCase().trim() ||
+              (customer.phone && customer.phone === storePhone) ||
+              customer.address
+                .toLowerCase()
+                .includes(storeAddress.toLowerCase())
           );
-          
+
           if (duplicateCustomer) {
             toast.error(
               `Toko "${duplicateCustomer.name}" sudah ada dalam database. ` +
-              `Silakan pilih dari daftar toko yang sudah ada atau gunakan nama/data yang berbeda.`
+                `Silakan pilih dari daftar toko yang sudah ada atau gunakan nama/data yang berbeda.`
             );
             return;
           }
         }
       } catch (error) {
-        console.error('Error checking customer uniqueness:', error);
-        toast.error('Gagal memverifikasi data toko. Coba lagi.');
+        console.error("Error checking customer uniqueness:", error);
+        toast.error("Gagal memverifikasi data toko. Coba lagi.");
         return;
       }
     }
@@ -393,22 +405,34 @@ export default function SalesFieldPage() {
 
       startTransition(async () => {
         try {
-          const result = await createFieldVisit({
-            salesId: user.id,
-            customerId: useExistingStore ? selectedStore : undefined, // selectedStore now contains customer ID
-            storeId: undefined, // No longer using separate store table
-            storeName: useExistingStore ? undefined : storeName,
-            storeAddress: useExistingStore ? undefined : storeAddress,
-            storePhone: useExistingStore ? undefined : storePhone,
-            storeCity: useExistingStore ? undefined : storeCity,
-            visitPurpose,
-            notes,
-            latitude: currentLocation.lat,
-            longitude: currentLocation.lng,
-            photos,
+          const response = await fetch("/api/field-visits", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              salesId: user.id,
+              customerId: useExistingStore ? selectedStore : undefined,
+              storeName: useExistingStore ? undefined : storeName,
+              storeAddress: useExistingStore ? undefined : storeAddress,
+              storePhone: useExistingStore ? undefined : storePhone,
+              storeCity: useExistingStore ? undefined : storeCity,
+              visitPurpose,
+              notes,
+              latitude: currentLocation.lat,
+              longitude: currentLocation.lng,
+              photos,
+            }),
           });
 
+          const result = await response.json();
+
           if (result.success) {
+            // Set localStorage flag if new customer was created
+            if (result.customerCreated) {
+              localStorage.setItem("customer_updated", "true");
+            }
+
             toast.success(
               result.message ||
                 "Check-in berhasil! Data kunjungan telah disimpan ke database."
@@ -587,14 +611,14 @@ export default function SalesFieldPage() {
                         className="block w-full px-4 py-4 text-base border-2 border-blue-200/50 dark:border-blue-700/50 bg-white/80 dark:bg-gray-800/80 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 rounded-xl backdrop-blur-sm transition-all shadow-lg"
                         disabled={loadingCustomers}
                       />
-                      
+
                       {/* Loading indicator */}
                       {loadingCustomers && (
                         <div className="absolute right-4 top-1/2 transform -translate-y-1/2">
                           <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-500"></div>
                         </div>
                       )}
-                      
+
                       {/* Dropdown arrow */}
                       {!loadingCustomers && (
                         <ChevronDown
@@ -624,7 +648,9 @@ export default function SalesFieldPage() {
                             <div className="px-4 py-3">
                               <div className="flex items-center justify-center">
                                 <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-500 mr-2"></div>
-                                <span className="text-gray-600 dark:text-gray-300">Mencari toko...</span>
+                                <span className="text-gray-600 dark:text-gray-300">
+                                  Mencari toko...
+                                </span>
                               </div>
                             </div>
                           ) : filteredStores.length > 0 ? (
@@ -753,8 +779,9 @@ export default function SalesFieldPage() {
                       />
                     </div>
                     <div className="text-sm text-gray-600 dark:text-gray-400 bg-gradient-to-r from-yellow-50/70 to-amber-50/50 dark:from-yellow-900/30 dark:to-amber-900/20 p-4 rounded-xl border border-yellow-200/50 dark:border-yellow-700/50">
-                      💡 Toko baru akan disimpan sebagai customer baru dengan nama, alamat, nomor telepon, dan kota yang lengkap. 
-                      Sistem akan memeriksa duplikasi untuk menghindari data ganda.
+                      💡 Toko baru akan disimpan sebagai customer baru dengan
+                      nama, alamat, nomor telepon, dan kota yang lengkap. Sistem
+                      akan memeriksa duplikasi untuk menghindari data ganda.
                     </div>
                   </div>
                 )}
@@ -931,10 +958,12 @@ export default function SalesFieldPage() {
                   onClick={handleCheckIn}
                   disabled={
                     !currentLocation ||
-                    (useExistingStore 
-                      ? !selectedStore 
-                      : (!storeName || !storeAddress || !storePhone || !storeCity)
-                    ) ||
+                    (useExistingStore
+                      ? !selectedStore
+                      : !storeName ||
+                        !storeAddress ||
+                        !storePhone ||
+                        !storeCity) ||
                     !visitPurpose ||
                     isSaving
                   }
@@ -944,10 +973,12 @@ export default function SalesFieldPage() {
                   {isSaving ? "Menyimpan..." : "Check-in Kunjungan"}
                 </button>
                 {(!currentLocation ||
-                  (useExistingStore 
-                    ? !selectedStore 
-                    : (!storeName || !storeAddress || !storePhone || !storeCity)
-                  ) ||
+                  (useExistingStore
+                    ? !selectedStore
+                    : !storeName ||
+                      !storeAddress ||
+                      !storePhone ||
+                      !storeCity) ||
                   !visitPurpose) &&
                   !isSaving && (
                     <p className="mt-3 text-sm text-gray-500 dark:text-gray-400 text-center">
