@@ -974,33 +974,65 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
                           </label>
                           <div className="px-3 py-2 bg-gray-50 dark:bg-gray-700 rounded-lg text-sm dark:text-gray-200">
                             {(() => {
-                              console.log('Edit Debug - selectedInvoice:', selectedInvoice);
-                              console.log('Edit Debug - item.oldItemId:', item.oldItemId);
-                              console.log('Edit Debug - invoiceItems:', selectedInvoice?.invoiceItems);
-                              
+                              console.log(
+                                "Edit Debug - selectedInvoice:",
+                                selectedInvoice
+                              );
+                              console.log(
+                                "Edit Debug - item.oldItemId:",
+                                item.oldItemId
+                              );
+                              console.log(
+                                "Edit Debug - invoiceItems:",
+                                selectedInvoice?.invoiceItems
+                              );
+
                               // Debug setiap invoiceItem untuk melihat struktur
-                              selectedInvoice?.invoiceItems?.forEach((invoiceItem, i) => {
-                                console.log(`Edit Debug - invoiceItem[${i}]:`, invoiceItem);
-                                console.log(`Edit Debug - invoiceItem[${i}].products.id:`, invoiceItem.products.id);
-                                console.log(`Edit Debug - match check: ${invoiceItem.products.id} === ${item.oldItemId}:`, invoiceItem.products.id === item.oldItemId);
-                              });
-                              
+                              selectedInvoice?.invoiceItems?.forEach(
+                                (invoiceItem, i) => {
+                                  console.log(
+                                    `Edit Debug - invoiceItem[${i}]:`,
+                                    invoiceItem
+                                  );
+                                  console.log(
+                                    `Edit Debug - invoiceItem[${i}].products.id:`,
+                                    invoiceItem.products.id
+                                  );
+                                  console.log(
+                                    `Edit Debug - match check: ${invoiceItem.products.id} === ${item.oldItemId}:`,
+                                    invoiceItem.products.id === item.oldItemId
+                                  );
+                                }
+                              );
+
                               const selectedItem =
                                 selectedInvoice?.invoiceItems?.find(
                                   invoiceItem =>
                                     invoiceItem.products.id === item.oldItemId
                                 );
-                              
-                              console.log('Edit Debug - selectedItem:', selectedItem);
-                              console.log('Edit Debug - products.cost:', selectedItem?.products?.cost);
-                              console.log('Edit Debug - item.costPerItem:', item.costPerItem);
-                              
+
+                              console.log(
+                                "Edit Debug - selectedItem:",
+                                selectedItem
+                              );
+                              console.log(
+                                "Edit Debug - products.cost:",
+                                selectedItem?.products?.cost
+                              );
+                              console.log(
+                                "Edit Debug - item.costPerItem:",
+                                item.costPerItem
+                              );
+
                               const costPerItem =
                                 selectedItem?.products?.cost ||
                                 item.costPerItem ||
                                 0;
-                              
-                              console.log('Edit Debug - final costPerItem:', costPerItem);
+
+                              console.log(
+                                "Edit Debug - final costPerItem:",
+                                costPerItem
+                              );
                               return formatRupiah(costPerItem * item.quantity);
                             })()}
                           </div>
