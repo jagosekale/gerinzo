@@ -329,7 +329,10 @@ export default function CreateSwapPage() {
         item => item.products.id === value
       );
       if (selectedItem) {
-        newItems[index].costPerItem = selectedItem.products.cost;
+        newItems[index].costPerItem = selectedItem.products.cost || 0;
+      } else {
+        // Fallback: reset to 0 if item not found
+        newItems[index].costPerItem = 0;
       }
     }
 
@@ -734,7 +737,13 @@ export default function CreateSwapPage() {
                             Total Harga Produksi
                           </label>
                           <div className="px-3 py-2 bg-gray-50 dark:bg-gray-700 rounded-lg text-sm dark:text-gray-200">
-                            {formatRupiah(item.costPerItem * item.quantity)}
+                            {(() => {
+                              const selectedItem = selectedInvoice?.invoiceItems?.find(
+                                invoiceItem => invoiceItem.products.id === item.oldItemId
+                              );
+                              const costPerItem = selectedItem?.products?.cost || item.costPerItem || 0;
+                              return formatRupiah(costPerItem * item.quantity);
+                            })()}
                           </div>
                         </div>
 

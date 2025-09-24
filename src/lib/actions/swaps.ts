@@ -653,6 +653,9 @@ export async function createSwap(data: SwapData) {
     });
 
     revalidatePath("/sales/tukar");
+    revalidatePath("/sales/invoice");
+    revalidatePath("/sales/pengiriman");
+    revalidatePath("/inventory/produk");
     return { success: true, data: result };
   } catch (error) {
     console.error("Error creating swap:", error);
@@ -773,6 +776,9 @@ export async function updateSwap(id: string, data: Partial<SwapData>) {
 
     revalidatePath("/sales/tukar");
     revalidatePath(`/sales/tukar/edit/${id}`);
+    revalidatePath("/sales/invoice");
+    revalidatePath("/sales/pengiriman");
+    revalidatePath("/inventory/produk");
     return { success: true, data: result };
   } catch (error) {
     console.error("Error updating swap:", error);
@@ -848,7 +854,7 @@ export async function deleteSwap(id: string) {
     revalidatePath("/sales/tukar");
     revalidatePath("/sales/invoice");
     revalidatePath("/sales/pengiriman");
-    revalidatePath("/inventory/gudang");
+    revalidatePath("/inventory/produk");
     return { success: true };
   } catch (error) {
     console.error("Error deleting swap:", error);

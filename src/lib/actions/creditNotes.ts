@@ -222,7 +222,6 @@ export async function createCreditNote(data: CreditNoteFormData) {
     revalidatePath("/sales/pengiriman");
     revalidatePath("/sales/invoice");
     revalidatePath("/inventory/produk");
-    revalidatePath("/sales/credit-notes"); // If you have a credit notes page
 
     return {
       success: true,
@@ -399,7 +398,6 @@ export async function deleteCreditNote(creditNoteId: string, userId: string) {
     revalidatePath("/sales/pengiriman");
     revalidatePath("/sales/invoice");
     revalidatePath("/inventory/produk");
-    revalidatePath("/sales/credit-notes");
 
     return {
       success: true,

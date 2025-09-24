@@ -123,7 +123,7 @@ export async function createProductionLog(data: ProductionLogFormData) {
 
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
-      const result = await db.$transaction(async (tx) => {
+      const result = await db.$transaction(async tx => {
         // Get current timestamp for more uniqueness
         const now = new Date();
         const currentMonth = (now.getMonth() + 1).toString().padStart(2, "0");
@@ -301,6 +301,7 @@ export async function createProductionLog(data: ProductionLogFormData) {
       });
 
       revalidatePath("/inventory/produksi");
+      revalidatePath("/inventory/produk");
       return { success: true, data: result };
     } catch (error) {
       // Check if it's a unique constraint error and retry
@@ -313,7 +314,7 @@ export async function createProductionLog(data: ProductionLogFormData) {
         console.log(
           `Code collision detected, retrying... (attempt ${attempt}/${maxRetries})`
         );
-        await new Promise((resolve) => setTimeout(resolve, 100 * attempt)); // Exponential backoff
+        await new Promise(resolve => setTimeout(resolve, 100 * attempt)); // Exponential backoff
         continue; // Retry with new code
       }
 
