@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { MapPin, Camera, Clock, User, Building } from "lucide-react";
-import { getFieldVisits } from "@/lib/actions/field-visits";
 import Loading from "@/components/ui/common/Loading";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 
@@ -50,7 +49,9 @@ export default function FieldVisitsPage() {
     if (!user) return;
 
     try {
-      const result = await getFieldVisits({ salesId: user.id });
+      const response = await fetch(`/api/field-visits?salesId=${user.id}`);
+      const result = await response.json();
+
       if (result.success) {
         setFieldVisits(result.data as any);
       }

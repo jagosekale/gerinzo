@@ -77,6 +77,13 @@ export default function KustomerPage() {
     setFilteredData(newFilteredData);
   }, []);
 
+  // Refresh data manually
+  const handleRefresh = useCallback(() => {
+    if (data?.refetch) {
+      data.refetch();
+    }
+  }, [data]);
+
   // Check if user has permission
   const hasPermission =
     user && user.role && data?.allowedRole?.includes(user.role);
@@ -91,12 +98,29 @@ export default function KustomerPage() {
     );
   }
 
+  // Show loading state
+  if (data?.loading) {
+    return (
+      <div>
+        <ManagementHeader
+          allowedRoles={["OWNER", "ADMIN"]}
+          mainPageName="/management/kustomer"
+          headerTittle="Manajemen Kustomer"
+        />
+        <div className="flex items-center justify-center h-64">
+          <p className="text-gray-500">Memuat data customer...</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div>
       <ManagementHeader
         allowedRoles={["OWNER", "ADMIN"]}
         mainPageName="/management/kustomer"
         headerTittle="Manajemen Kustomer"
+        onRefresh={handleRefresh}
       />
 
       <ManagementContent

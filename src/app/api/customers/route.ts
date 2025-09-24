@@ -12,6 +12,7 @@ export async function GET(request: Request) {
 
     const { searchParams } = new URL(request.url);
     const search = searchParams.get("search") || "";
+    const includeInactive = searchParams.get("includeInactive") === "true";
 
     // Build where clause for search
     const whereClause = search
@@ -26,13 +27,16 @@ export async function GET(request: Request) {
         }
       : {};
 
+    // Include inactive customers for management page
+    const activeFilter = includeInactive ? {} : { isActive: true };
+
     const customers = await db.customers.findMany({
       where: {
         ...whereClause,
-        isActive: true,
+        ...activeFilter,
       },
       orderBy: {
-        name: "asc",
+        createdAt: "desc", // Changed to match server action behavior
       },
       select: {
         id: true,
@@ -43,6 +47,8 @@ export async function GET(request: Request) {
         city: true,
         code: true,
         isActive: true,
+        createdAt: true,
+        updatedAt: true,
       },
     });
 

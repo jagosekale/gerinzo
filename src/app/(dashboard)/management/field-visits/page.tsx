@@ -17,11 +17,6 @@ import {
   Navigation,
   ExternalLink,
 } from "lucide-react";
-import {
-  getAllFieldVisits,
-  deleteFieldVisit,
-  deleteAllFieldVisits,
-} from "@/lib/actions/field-visits";
 import { formatDate } from "@/utils/formatDate";
 
 interface FieldVisit {
@@ -38,9 +33,11 @@ interface FieldVisit {
     name: string;
     email: string;
   };
-  store: {
+  customer: {
+    id: string;
     name: string;
     address: string;
+    city: string;
   } | null;
 }
 
@@ -65,7 +62,8 @@ export default function FieldVisitsPage() {
   const loadVisits = async () => {
     setLoading(true);
     try {
-      const result = await getAllFieldVisits();
+      const response = await fetch("/api/field-visits");
+      const result = await response.json();
       if (result.success) {
         setVisits(result.data);
       } else {
@@ -85,7 +83,10 @@ export default function FieldVisitsPage() {
   const handleDelete = async (visitId: string) => {
     setDeleteLoading(visitId);
     try {
-      const result = await deleteFieldVisit(visitId);
+      const response = await fetch(`/api/field-visits?visitId=${visitId}`, {
+        method: "DELETE",
+      });
+      const result = await response.json();
       if (result.success) {
         showMessage("success", "Visit deleted successfully");
         await loadVisits(); // Refresh the list
@@ -103,7 +104,10 @@ export default function FieldVisitsPage() {
   const handleDeleteAll = async () => {
     setDeleteAllLoading(true);
     try {
-      const result = await deleteAllFieldVisits();
+      const response = await fetch("/api/field-visits?deleteAll=true", {
+        method: "DELETE",
+      });
+      const result = await response.json();
       if (result.success) {
         showMessage("success", "All visits deleted successfully");
         await loadVisits(); // Refresh the list
@@ -321,16 +325,16 @@ export default function FieldVisitsPage() {
                     </div>
                   </div>
 
-                  {visit.store && (
+                  {visit.customer && (
                     <>
                       <div className="flex items-center text-sm text-gray-700 dark:text-gray-200 bg-purple-50 dark:bg-purple-900/30 p-3 rounded-lg border border-purple-200 dark:border-purple-800">
                         <Store className="h-5 w-5 mr-3 text-purple-600 dark:text-purple-400 flex-shrink-0" />
                         <div className="flex-1 min-w-0">
                           <p className="font-semibold text-purple-800 dark:text-purple-300 text-xs uppercase tracking-wide mb-1">
-                            Store Name
+                            Customer Name
                           </p>
                           <p className="font-medium text-gray-900 dark:text-white break-words">
-                            {visit.store.name}
+                            {visit.customer.name}
                           </p>
                         </div>
                       </div>
@@ -339,10 +343,10 @@ export default function FieldVisitsPage() {
                         <MapPin className="h-5 w-5 mr-3 text-orange-600 dark:text-orange-400 flex-shrink-0 mt-0.5" />
                         <div className="flex-1 min-w-0">
                           <p className="font-semibold text-orange-800 dark:text-orange-300 text-xs uppercase tracking-wide mb-1">
-                            Store Address
+                            Address
                           </p>
                           <p className="text-gray-900 dark:text-white leading-relaxed break-words">
-                            {visit.store.address}
+                            📍 {visit.customer.city} - {visit.customer.address}
                           </p>
                         </div>
                       </div>
@@ -539,28 +543,29 @@ export default function FieldVisitsPage() {
               </div>
             </div>
 
-            {/* Store Information Card */}
-            {selectedVisit.store && (
+            {/* Customer Information Card */}
+            {selectedVisit.customer && (
               <div className="bg-gradient-to-r from-purple-50 to-violet-50 p-6 rounded-xl border border-purple-200">
                 <h4 className="text-lg font-bold text-purple-900 mb-4 flex items-center">
                   <Store className="h-5 w-5 mr-2" />
-                  Store Information
+                  Customer Information
                 </h4>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="text-sm font-semibold text-purple-800 uppercase tracking-wide">
-                      Store Name
+                      Customer Name
                     </label>
                     <p className="text-gray-900 font-medium mt-1">
-                      {selectedVisit.store.name}
+                      {selectedVisit.customer.name}
                     </p>
                   </div>
                   <div>
                     <label className="text-sm font-semibold text-purple-800 uppercase tracking-wide">
-                      Store Address
+                      Address
                     </label>
                     <p className="text-gray-900 font-medium mt-1">
-                      {selectedVisit.store.address}
+                      📍 {selectedVisit.customer.city} -{" "}
+                      {selectedVisit.customer.address}
                     </p>
                   </div>
                 </div>
