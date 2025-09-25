@@ -635,7 +635,8 @@ export async function createSwap(data: SwapData) {
         tx,
         data.invoiceId,
         swapDetails,
-        data.createdBy || ""
+        data.createdBy || "",
+        swap.id
       );
 
       // 3. Create stock movements for the swap
@@ -649,8 +650,11 @@ export async function createSwap(data: SwapData) {
       // 4. Recalculate invoice totals after item updates
       await recalculateInvoiceTotals(tx, data.invoiceId);
 
+      // 3. Jika ingin benar-benar menghentikan eksekusi dengan error yang jelas
+
       return swap;
     });
+
 
     revalidatePath("/sales/tukar");
     revalidatePath("/sales/invoice");
@@ -742,8 +746,7 @@ export async function updateSwap(id: string, data: Partial<SwapData>) {
         // 4. Delete existing deliveries for this swap and create new ones
         await tx.deliveries.deleteMany({
           where: {
-            invoiceId: existingSwap.invoiceId,
-            notes: { contains: `Swap ${existingSwap.code}` },
+            swapId: id,
           },
         });
 
@@ -751,7 +754,8 @@ export async function updateSwap(id: string, data: Partial<SwapData>) {
           tx,
           existingSwap.invoiceId,
           swapDetails,
-          data.createdBy || ""
+          data.createdBy || "",
+          id
         );
 
         // 5. Delete existing stock movements records after reversal
@@ -825,8 +829,7 @@ export async function deleteSwap(id: string) {
       // 3. Delete all deliveries related to this swap
       await tx.deliveries.deleteMany({
         where: {
-          invoiceId: existingSwap.invoiceId,
-          notes: { contains: `Swap ${existingSwap.code}` },
+          swapId: id,
         },
       });
 
@@ -1129,7 +1132,8 @@ async function createSwapDeliveries(
   tx: any,
   invoiceId: string,
   swapDetails: SwapDetailData[],
-  userId: string
+  userId: string,
+  swapId: string
 ) {
   // Get original invoice data
   const invoice = await tx.invoices.findUnique({
@@ -1167,6 +1171,7 @@ async function createSwapDeliveries(
       deliveryDate: new Date(),
       status: "DELIVERED",
       notes: `Pengiriman barang pengganti - Tukar Guling`,
+      swapId: swapId, // Link delivery to swap
     },
   });
 
@@ -1190,6 +1195,9 @@ async function createSwapDeliveries(
       group.details.push(detail);
     }
   }
+
+  // 5. Menggunakan debugger statement (jika menggunakan debugger)
+  debugger; // Akan menghentikan eksekusi jika developer tools terbuka
 
   // Create delivery items for each unique replacement product
   for (const [replacementItemId, group] of replacementItemGroups) {

@@ -705,8 +705,10 @@ model Deliveries {
   returnReason  String?
   createdAt     DateTime        @default(now())
   updatedAt     DateTime        @updatedAt
+  swapId        String?         // Optional foreign key to Swaps
   helper        Users           @relation(fields: [helperId], references: [id])
   invoice       Invoices        @relation(fields: [invoiceId], references: [id])
+  swap          Swaps?          @relation(fields: [swapId], references: [id])
   deliveryItems DeliveryItems[]
 
   @@map("deliveries")
@@ -962,6 +964,7 @@ model Swaps {
   creator        Users?           @relation("SwapCreator", fields: [createdBy], references: [id])
   swapDetails    SwapDetails[]
   stockMovements StockMovements[]
+  deliveries     Deliveries[]     // Relation to Deliveries
 
   @@map("swaps")
 }

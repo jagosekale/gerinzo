@@ -431,7 +431,9 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
         item => item.products.id === value
       );
       if (selectedItem) {
-        newItems[index].costPerItem = selectedItem.products.cost || 0;
+        // Untuk oldItems, gunakan harga invoice (bukan cost produksi)
+        // karena yang dikirim hanya replacementItems
+        newItems[index].costPerItem = selectedItem.price || 0;
       } else {
         // Fallback: reset to 0 if item not found
         newItems[index].costPerItem = 0;
@@ -649,7 +651,7 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
 
       if (result.success) {
         toast.success("Tukar guling berhasil diperbarui.");
-        router.push(`/${data.module}/${data.subModule.toLowerCase()}`);
+        // router.push(`/${data.module}/${data.subModule.toLowerCase()}`);
       } else {
         throw new Error(result.error || "Gagal memperbarui tukar guling");
       }
@@ -970,70 +972,22 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
 
                         <div>
                           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                            Total Harga Produksi
+                            Total Harga Invoice
                           </label>
                           <div className="px-3 py-2 bg-gray-50 dark:bg-gray-700 rounded-lg text-sm dark:text-gray-200">
                             {(() => {
-                              console.log(
-                                "Edit Debug - selectedInvoice:",
-                                selectedInvoice
-                              );
-                              console.log(
-                                "Edit Debug - item.oldItemId:",
-                                item.oldItemId
-                              );
-                              console.log(
-                                "Edit Debug - invoiceItems:",
-                                selectedInvoice?.invoiceItems
-                              );
-
-                              // Debug setiap invoiceItem untuk melihat struktur
-                              selectedInvoice?.invoiceItems?.forEach(
-                                (invoiceItem, i) => {
-                                  console.log(
-                                    `Edit Debug - invoiceItem[${i}]:`,
-                                    invoiceItem
-                                  );
-                                  console.log(
-                                    `Edit Debug - invoiceItem[${i}].products.id:`,
-                                    invoiceItem.products.id
-                                  );
-                                  console.log(
-                                    `Edit Debug - match check: ${invoiceItem.products.id} === ${item.oldItemId}:`,
-                                    invoiceItem.products.id === item.oldItemId
-                                  );
-                                }
-                              );
-
                               const selectedItem =
                                 selectedInvoice?.invoiceItems?.find(
                                   invoiceItem =>
                                     invoiceItem.products.id === item.oldItemId
                                 );
 
-                              console.log(
-                                "Edit Debug - selectedItem:",
-                                selectedItem
-                              );
-                              console.log(
-                                "Edit Debug - products.cost:",
-                                selectedItem?.products?.cost
-                              );
-                              console.log(
-                                "Edit Debug - item.costPerItem:",
-                                item.costPerItem
-                              );
+                              // Untuk oldItems, gunakan harga dari invoice (bukan cost produksi)
+                              // karena yang dikirim hanya replacementItems
+                              const pricePerItem =
+                                selectedItem?.price || item.costPerItem || 0;
 
-                              const costPerItem =
-                                selectedItem?.products?.cost ||
-                                item.costPerItem ||
-                                0;
-
-                              console.log(
-                                "Edit Debug - final costPerItem:",
-                                costPerItem
-                              );
-                              return formatRupiah(costPerItem * item.quantity);
+                              return formatRupiah(pricePerItem * item.quantity);
                             })()}
                           </div>
                         </div>
@@ -1131,28 +1085,51 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
                               )}
                             {availableProducts
                               .filter(product => {
-                                const hasStock = product.currentStock > 0;
+                                // Get available quantities including swap history
+                                const availableQuantities =
+                                  getAvailableQuantities();
+                                const availableQty =
+                                  availableQuantities.replacementItems[
+                                    product.id
+                                  ] || 0;
+                                const hasAvailableStock = availableQty > 0;
+
                                 const selectedIds =
                                   getSelectedReplacementItemIds(index);
-                                // Include current item even if it's "selected" elsewhere or has no stock
+                                // Include current item even if it's "selected" elsewhere
                                 const notAlreadySelected =
                                   !selectedIds.includes(product.id) ||
                                   product.id === item.replacementItemId;
+
                                 return (
-                                  (hasStock ||
+                                  (hasAvailableStock ||
                                     product.id === item.replacementItemId) &&
                                   notAlreadySelected
                                 );
                               })
-                              .map(product => (
-                                <option key={product.id} value={product.id}>
-                                  {product.name}{" "}
-                                  {product.currentStock <= 0 &&
-                                  product.id === item.replacementItemId
-                                    ? "(Stok Habis)"
-                                    : ""}
-                                </option>
-                              ))}
+                              .map(product => {
+                                const availableQuantities =
+                                  getAvailableQuantities();
+                                const availableQty =
+                                  availableQuantities.replacementItems[
+                                    product.id
+                                  ] || 0;
+                                const isCurrentStock = product.currentStock > 0;
+                                const hasHistoryStock =
+                                  availableQty > product.currentStock;
+
+                                return (
+                                  <option key={product.id} value={product.id}>
+                                    {product.name}{" "}
+                                    {!isCurrentStock && hasHistoryStock
+                                      ? `(Stok 0, Tersedia dari History: ${availableQty})`
+                                      : !isCurrentStock &&
+                                        product.id === item.replacementItemId
+                                      ? "(Stok Habis)"
+                                      : ""}
+                                  </option>
+                                );
+                              })}
                           </select>
                         </div>
 
@@ -1161,7 +1138,24 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
                             Stok Produk
                           </label>
                           <div className="px-3 py-2 bg-gray-50 dark:bg-gray-700 rounded-lg text-sm dark:text-gray-200">
-                            {selectedProduct?.currentStock || 0}
+                            {(() => {
+                              const currentStock =
+                                selectedProduct?.currentStock || 0;
+                              const availableQuantities =
+                                getAvailableQuantities();
+                              const availableQty =
+                                availableQuantities.replacementItems[
+                                  item.replacementItemId
+                                ] || 0;
+
+                              if (availableQty > currentStock) {
+                                return `${currentStock} (+ ${
+                                  availableQty - currentStock
+                                } dari history) = ${availableQty}`;
+                              } else {
+                                return currentStock;
+                              }
+                            })()}
                           </div>
                         </div>
 
