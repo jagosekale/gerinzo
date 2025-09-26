@@ -58,7 +58,6 @@ export interface AvgOrderValue {
 // Temporary stubs - TODO: Implement with actual data or remove
 export async function getRevenueAnalytics() {
   try {
-    console.warn("getRevenueAnalytics is not implemented - use getRevenueOverTime instead");
     return [];
   } catch (error) {
     console.error("Error fetching revenue analytics:", error);
@@ -68,7 +67,6 @@ export async function getRevenueAnalytics() {
 
 export async function getRevenueAnalyticsById(id: string) {
   try {
-    console.warn("getRevenueAnalyticsById is not implemented");
     return null;
   } catch (error) {
     console.error("Error fetching revenue analytics by ID:", error);
