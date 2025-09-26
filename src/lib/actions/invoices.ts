@@ -20,6 +20,7 @@ export type InvoiceItemFormData = {
   discount: number;
   discountType: DiscountValueType;
   totalPrice: number; // calculated as (quantity * price) - discount
+  finalPrice?: number; // harga setelah diskon per item
 };
 
 export type InvoiceFormData = {
@@ -34,6 +35,7 @@ export type InvoiceFormData = {
   taxAmount: number; // Nominal pajak yang disimpan
   discount: number;
   discountType: DiscountValueType;
+  actualDiscount?: number; // nilai diskon yang sesungguhnya
   shippingCost: number;
   totalAmount: number;
   notes?: string;
@@ -892,6 +894,43 @@ async function updateStockMovements(
   return updatedMovements;
 }
 
+// Helper function to calculate final price for each item after discount
+function calculateItemFinalPrice(item: InvoiceItemFormData): number {
+  const subtotal = item.quantity * item.price;
+
+  if (item.discountType === DiscountValueType.PERCENTAGE) {
+    const discountAmount = (subtotal * item.discount) / 100;
+    return subtotal - discountAmount;
+  } else {
+    // AMOUNT discount
+    return subtotal - item.discount;
+  }
+}
+
+// Helper function to calculate actual discount for invoice
+function calculateInvoiceActualDiscount(
+  subtotal: number,
+  discount: number,
+  discountType: DiscountValueType
+): number {
+  if (discountType === DiscountValueType.PERCENTAGE) {
+    return (subtotal * discount) / 100;
+  } else {
+    // AMOUNT discount
+    return discount;
+  }
+}
+
+// Helper function to process invoice items with calculated values
+function processInvoiceItems(
+  items: InvoiceItemFormData[]
+): InvoiceItemFormData[] {
+  return items.map(item => ({
+    ...item,
+    finalPrice: calculateItemFinalPrice(item),
+  }));
+}
+
 // Create new invoice
 export async function createInvoice(data: InvoiceFormData) {
   try {
@@ -904,6 +943,16 @@ export async function createInvoice(data: InvoiceFormData) {
         .join(", ");
       throw new Error(`Stock validation failed: ${errorMessages}`);
     }
+
+    // Process items to calculate finalPrice
+    const processedItems = processInvoiceItems(data.items);
+
+    // Calculate actual discount for invoice
+    const actualDiscount = calculateInvoiceActualDiscount(
+      data.subtotal,
+      data.discount,
+      data.discountType
+    );
 
     const remainingAmount = data.totalAmount - 0; // paidAmount starts at 0
 
@@ -919,9 +968,10 @@ export async function createInvoice(data: InvoiceFormData) {
           subtotal: data.subtotal,
           tax: data.tax, //ini ga guna
           taxPercentage: data.taxPercentage,
-          taxAmount: data.taxAmount, // ini ga guna          
+          taxAmount: data.taxAmount, // ini ga guna
           discount: data.discount,
           discountType: data.discountType,
+          actualDiscount: actualDiscount, // Add new field
           shippingCost: data.shippingCost,
           totalAmount: data.totalAmount,
           paidAmount: 0,
@@ -934,9 +984,9 @@ export async function createInvoice(data: InvoiceFormData) {
         },
       });
 
-      // Create invoice items - removed description field
+      // Create invoice items - include finalPrice
       const invoiceItems = await Promise.all(
-        data.items.map(item =>
+        processedItems.map(item =>
           tx.invoiceItems.create({
             data: {
               quantity: item.quantity,
@@ -944,6 +994,7 @@ export async function createInvoice(data: InvoiceFormData) {
               discount: item.discount,
               discountType: item.discountType,
               totalPrice: item.totalPrice,
+              finalPrice: item.finalPrice || 0, // Add new field
               invoiceId: invoice.id,
               productId: item.productId, // No longer nullable
             },
@@ -1006,6 +1057,16 @@ export async function updateInvoice(
         .join(", ");
       throw new Error(`Stock validation failed: ${errorMessages}`);
     }
+
+    // Process items to calculate finalPrice
+    const processedItems = processInvoiceItems(data.items);
+
+    // Calculate actual discount for invoice
+    const actualDiscount = calculateInvoiceActualDiscount(
+      data.subtotal,
+      data.discount,
+      data.discountType
+    );
 
     const result = await db.$transaction(async tx => {
       // Get current invoice to preserve paidAmount and fetch existing items for stock reversal
@@ -1078,6 +1139,7 @@ export async function updateInvoice(
           taxAmount: data.taxAmount, // Nominal pajak yang disimpan
           discount: data.discount,
           discountType: data.discountType,
+          actualDiscount: actualDiscount, // Add new field
           shippingCost: data.shippingCost,
           totalAmount: data.totalAmount,
           remainingAmount: remainingAmount,
@@ -1094,10 +1156,9 @@ export async function updateInvoice(
         where: { invoiceId: id },
       });
 
-      // Create new invoice items - removed description field
+      // Create new invoice items - include finalPrice
       const invoiceItems = await Promise.all(
-        data.items.map((item, index) => {
-
+        processedItems.map((item, index) => {
           return tx.invoiceItems.create({
             data: {
               quantity: item.quantity,
@@ -1105,6 +1166,7 @@ export async function updateInvoice(
               discount: item.discount,
               discountType: item.discountType,
               totalPrice: item.totalPrice,
+              finalPrice: item.finalPrice || 0, // Add new field
               invoiceId: invoice.id,
               productId: item.productId, // No longer nullable
             },
@@ -1286,7 +1348,6 @@ export async function markInvoiceAsSent(invoiceId: string) {
 
     // Only update status to SENT if current status is DRAFT
     if (currentInvoice.status !== InvoiceStatus.DRAFT) {
-
       return {
         success: true,
         invoice: currentInvoice,
@@ -1570,7 +1631,6 @@ export async function cancelInvoice(
         );
       }
 
-
       // Cancel all related payments
       if (invoice.payments.length > 0) {
         await tx.payments.updateMany({
@@ -1585,6 +1645,13 @@ export async function cancelInvoice(
           },
         });
       }
+
+      // Restore stock for canceled invoice (without deleting original stock movements)
+      const stockRestorations = await restoreStockForCancellation(
+        tx,
+        invoiceId,
+        canceledBy
+      );
 
       // Update invoice status to CANCELLED
       const updatedInvoice = await tx.invoices.update({
@@ -1620,7 +1687,10 @@ export async function cancelInvoice(
         }
       }
 
-      return updatedInvoice;
+      return {
+        updatedInvoice,
+        stockRestorations,
+      };
     });
 
     revalidatePath("/sales/invoice-cancellation");
@@ -1635,7 +1705,9 @@ export async function cancelInvoice(
 
     return {
       success: true,
-      data: result,
+      data: result.updatedInvoice,
+      stockRestorations: result.stockRestorations,
+      message: `Invoice ${result.updatedInvoice.code} berhasil dibatalkan. Stok produk telah dikembalikan.`,
     };
   } catch (error) {
     console.error("Error canceling invoice:", error);

@@ -23,7 +23,6 @@ import {
   deleteInvoice,
   markInvoiceAsSent,
 } from "@/lib/actions/invoices";
-import { getCreditNotesByInvoice } from "@/lib/actions/creditNotes";
 import { getCompanyProfiles } from "@/lib/actions/company-profiles";
 import { getActiveTax } from "@/lib/actions/taxes";
 import {
@@ -137,9 +136,6 @@ export default function EditInvoicePage() {
   const [invoiceData, setInvoiceData] = useState<any>(null);
   const [hasFailedDeliveries, setHasFailedDeliveries] = useState(false);
   const [isApprovingRedelivery, setIsApprovingRedelivery] = useState(false);
-  const [creditNotes, setCreditNotes] = useState<any[]>([]);
-  const [isLoadingCreditNotes, setIsLoadingCreditNotes] = useState(false);
-  const [showCreditNotesModal, setShowCreditNotesModal] = useState(false);
 
   // Function to translate payment status to Indonesian
   const getPaymentStatusIndonesian = (status: string) => {
@@ -242,7 +238,6 @@ export default function EditInvoicePage() {
     if (!isDataLoaded) {
       return;
     }
-
 
     const subtotal = formData.items.reduce(
       (sum, item) => sum + item.totalPrice,
@@ -390,32 +385,6 @@ export default function EditInvoicePage() {
     }
   }, [invoiceId]); // Remove calculateItemDiscount dependency
 
-  // Fetch credit notes for this invoice (optional feature)
-  useEffect(() => {
-    const fetchCreditNotes = async () => {
-      if (!invoiceId) return;
-
-      try {
-        setIsLoadingCreditNotes(true);
-        const result = await getCreditNotesByInvoice(invoiceId);
-
-        if (result.success && result.data) {
-          setCreditNotes(result.data || []);
-        } else {
-          // Credit notes are optional, just log the error silently
-          setCreditNotes([]); // Set empty array if credit notes are not available
-        }
-      } catch (error) {
-        // Credit notes are optional, don't show error to user
-        setCreditNotes([]); // Set empty array if credit notes feature is not available
-      } finally {
-        setIsLoadingCreditNotes(false);
-      }
-    };
-
-    fetchCreditNotes();
-  }, [invoiceId]);
-
   // Memoized calculations to prevent unnecessary recalculations
   const calculations = React.useMemo(() => {
     // Hitung total potongan item (untuk tampilan saja)
@@ -447,19 +416,10 @@ export default function EditInvoicePage() {
     // Pajak hanya ditampilkan sebagai informasi, tidak dihitung dalam total
     const totalTax = 0; // Hapus kalkulasi pajak
 
-    // Hitung total credit notes untuk dikurangi dari total pembayaran
-    const totalCreditNotes = creditNotes.reduce(
-      (sum, cn) => sum + (cn.total || 0),
-      0
-    );
-
-    // Total pembayaran: subtotal - order level discount + shipping - credit notes (tanpa pajak)
+    // Total pembayaran: subtotal - order level discount + shipping (tanpa pajak)
     // (diskon item sudah dikurangi di subtotal)
     const totalAmount =
-      subtotal -
-      orderLevelDiscountAmount +
-      (formData.shippingCost || 0) -
-      totalCreditNotes;
+      subtotal - orderLevelDiscountAmount + (formData.shippingCost || 0);
 
     return {
       subtotal,
@@ -468,7 +428,6 @@ export default function EditInvoicePage() {
       totalDiscount,
       totalTax,
       totalAmount,
-      totalCreditNotes, // Add credit notes total to calculations
     };
   }, [
     formData.items,
@@ -478,7 +437,6 @@ export default function EditInvoicePage() {
     formData.shippingCost,
     calculateItemDiscount,
     calculateOrderLevelDiscount,
-    creditNotes, // Add creditNotes as dependency
   ]);
 
   // Update formData when calculations change
@@ -775,7 +733,6 @@ export default function EditInvoicePage() {
     field: keyof InvoiceItemFormData,
     value: any
   ) => {
-
     const newItems = [...formData.items];
     newItems[index] = { ...newItems[index], [field]: value };
 
@@ -1884,31 +1841,6 @@ export default function EditInvoicePage() {
                 </span>
               </div>
 
-              {/* Credit Notes Summary */}
-              {creditNotes.length > 0 && (
-                <div className="flex justify-between">
-                  <span className="text-gray-700 dark:text-gray-300">
-                    Total Pengembalian:
-                    <button
-                      type="button"
-                      onClick={() => setShowCreditNotesModal(true)}
-                      className="text-xs bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 px-2 py-1 rounded hover:bg-blue-200 dark:hover:bg-blue-800 transition-colors"
-                    >
-                      Detail
-                    </button>
-                  </span>
-
-                  <div className="flex items-center gap-2">
-                    <span className="font-medium text-red-600 dark:text-red-400">
-                      -
-                      {formatRupiah(
-                        creditNotes.reduce((sum, cn) => sum + cn.total, 0)
-                      )}
-                    </span>
-                  </div>
-                </div>
-              )}
-
               <div className="flex justify-between border-t pt-2 border-gray-200 dark:border-gray-600">
                 <span className="text-lg font-semibold text-gray-900 dark:text-gray-100">
                   Total Pembayaran:
@@ -1921,151 +1853,6 @@ export default function EditInvoicePage() {
           </div>
         </div>
       </ManagementForm>
-
-      {/* Credit Notes Detail Modal */}
-      {showCreditNotesModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white dark:bg-gray-900 rounded-lg max-w-4xl w-full max-h-[90vh] overflow-hidden">
-            <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-gray-700">
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
-                Detail Credit Notes (Nota Pengembalian)
-              </h3>
-              <button
-                onClick={() => setShowCreditNotesModal(false)}
-                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
-              >
-                <svg
-                  className="w-6 h-6"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M6 18L18 6M6 6l12 12"
-                  />
-                </svg>
-              </button>
-            </div>
-
-            <div className="p-6 overflow-y-auto max-h-[calc(90vh-140px)]">
-              <div className="space-y-4">
-                {creditNotes.map(creditNote => (
-                  <div
-                    key={creditNote.id}
-                    className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-700 rounded-lg p-4"
-                  >
-                    <div className="flex justify-between items-start mb-3">
-                      <div>
-                        <h5 className="font-semibold text-yellow-800 dark:text-yellow-200">
-                          {creditNote.creditNoteNo}
-                        </h5>
-                        <p className="text-sm text-yellow-700 dark:text-yellow-300">
-                          {new Date(
-                            creditNote.creditNoteDate
-                          ).toLocaleDateString("id-ID")}
-                        </p>
-                      </div>
-                      <div className="text-right">
-                        <span className="text-lg font-semibold text-yellow-800 dark:text-yellow-200">
-                          -{formatRupiah(creditNote.total)}
-                        </span>
-                        <div className="text-xs text-yellow-600 dark:text-yellow-400 mt-1">
-                          Status: {creditNote.status}
-                        </div>
-                      </div>
-                    </div>
-
-                    {creditNote.notes && (
-                      <p className="text-sm text-yellow-700 dark:text-yellow-300 mb-3">
-                        {creditNote.notes}
-                      </p>
-                    )}
-
-                    {/* Credit Note Items */}
-                    <div className="space-y-2">
-                      <h6 className="text-sm font-medium text-yellow-800 dark:text-yellow-200">
-                        Item yang dikembalikan:
-                      </h6>
-                      {creditNote.credit_note_lines &&
-                      creditNote.credit_note_lines.length > 0 ? (
-                        <div className="bg-white dark:bg-gray-800 rounded border border-yellow-200 dark:border-yellow-700 overflow-x-auto">
-                          <table className="w-full text-sm">
-                            <thead className="bg-yellow-100 dark:bg-yellow-900/30">
-                              <tr>
-                                <th className="px-3 py-2 text-left text-yellow-800 dark:text-yellow-200">
-                                  Produk
-                                </th>
-                                <th className="px-3 py-2 text-center text-yellow-800 dark:text-yellow-200">
-                                  Qty
-                                </th>
-                                <th className="px-3 py-2 text-right text-yellow-800 dark:text-yellow-200">
-                                  Harga
-                                </th>
-                                <th className="px-3 py-2 text-right text-yellow-800 dark:text-yellow-200">
-                                  Total
-                                </th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {creditNote.credit_note_lines.map(
-                                (line: any, index: number) => (
-                                  <tr
-                                    key={index}
-                                    className="border-t border-yellow-200 dark:border-yellow-700"
-                                  >
-                                    <td className="px-3 py-2 text-gray-900 dark:text-gray-100">
-                                      {line.products?.name || "Unknown Product"}
-                                      {line.products?.code && (
-                                        <span className="text-xs text-gray-500 ml-2">
-                                          ({line.products.code})
-                                        </span>
-                                      )}
-                                    </td>
-                                    <td className="px-3 py-2 text-center text-gray-900 dark:text-gray-100">
-                                      {line.qty} {line.products?.unit || "pcs"}
-                                    </td>
-                                    <td className="px-3 py-2 text-right text-gray-900 dark:text-gray-100">
-                                      {formatRupiah(line.unitPrice)}
-                                    </td>
-                                    <td className="px-3 py-2 text-right text-gray-900 dark:text-gray-100">
-                                      {formatRupiah(line.lineTotal)}
-                                    </td>
-                                  </tr>
-                                )
-                              )}
-                            </tbody>
-                          </table>
-                        </div>
-                      ) : (
-                        <div className="text-sm text-yellow-700 dark:text-yellow-300 italic">
-                          Tidak ada detail item yang dikembalikan
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="border-t border-gray-200 dark:border-gray-700 p-4 bg-gray-50 dark:bg-gray-800">
-              <div className="flex justify-between items-center">
-                <span className="font-semibold text-red-800 dark:text-red-200">
-                  Total Keseluruhan Pengembalian:
-                </span>
-                <span className="text-lg font-bold text-red-800 dark:text-red-200">
-                  -
-                  {formatRupiah(
-                    creditNotes.reduce((sum, cn) => sum + cn.total, 0)
-                  )}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Confirmation Modal */}
       <ConfirmationModal

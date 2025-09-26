@@ -2391,7 +2391,7 @@ Alasan: ${returnReason}`,
                   <h4 className="font-semibold text-blue-800 dark:text-blue-200 mb-3">
                     Ringkasan Pengembalian
                   </h4>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm dark:text-gray-300">
                     <div>
                       <p>
                         <strong>Total Item Dikembalikan:</strong>{" "}

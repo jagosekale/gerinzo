@@ -306,6 +306,7 @@ model Invoices {
   customerId        String?
   discount          Float             @default(0)
   discountType      DiscountValueType @default(AMOUNT)
+  actualDiscount    Float             @default(0)
   paymentStatus     PaymentStatus     @default(UNPAID)
   updatedBy         String?
   purchaseOrderId   String?           @unique
@@ -344,6 +345,7 @@ model InvoiceItems {
   quantity          Float
   price             Float
   totalPrice        Float
+  finalPrice        Float               @default(0)
   createdAt         DateTime            @default(now())
   updatedAt         DateTime            @updatedAt
   invoiceId         String

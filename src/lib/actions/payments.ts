@@ -178,7 +178,7 @@ export async function getAvailableInvoices(): Promise<InvoiceOption[]> {
         },
       },
       orderBy: {
-        invoiceDate: "desc",
+        invoiceDate: "asc",
       },
     });
 
@@ -613,7 +613,6 @@ export async function updatePayment(id: string, data: PaymentFormData) {
             status: invoiceStatusToSet,
           },
         });
-
 
         // Update Order and PO status to COMPLETED when payment is CLEARED (regardless of delivery status)
         // If there's a related order, update its status to COMPLETED

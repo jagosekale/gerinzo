@@ -178,6 +178,35 @@ export async function createCreditNote(data: CreditNoteFormData) {
             },
           });
         }
+
+        // Update invoice items to reduce quantity and totalPrice
+        const invoiceItem = await tx.invoiceItems.findUnique({
+          where: { id: item.invoiceItemId },
+          select: {
+            id: true,
+            quantity: true,
+            totalPrice: true,
+            price: true,
+          },
+        });
+
+        if (invoiceItem) {
+          const newQuantity = Math.max(0, invoiceItem.quantity - item.quantity);
+          const returnedTotalPrice = item.quantity * invoiceItem.price;
+          const newTotalPrice = Math.max(
+            0,
+            invoiceItem.totalPrice - returnedTotalPrice
+          );
+
+          await tx.invoiceItems.update({
+            where: { id: item.invoiceItemId },
+            data: {
+              quantity: newQuantity,
+              totalPrice: newTotalPrice,
+              updatedAt: new Date(),
+            },
+          });
+        }
       }
 
       // Update invoice totalAmount - reduce by credit note total
@@ -354,6 +383,32 @@ export async function deleteCreditNote(creditNoteId: string, userId: string) {
             data: {
               quantityReturned: newReturnedQuantity,
               quantityDelivered: newDeliveredQuantity,
+              updatedAt: new Date(),
+            },
+          });
+        }
+
+        // Restore invoice items quantity and totalPrice
+        const invoiceItem = await tx.invoiceItems.findUnique({
+          where: { id: line.invoiceLineId },
+          select: {
+            id: true,
+            quantity: true,
+            totalPrice: true,
+            price: true,
+          },
+        });
+
+        if (invoiceItem) {
+          const restoredQuantity = invoiceItem.quantity + line.qty;
+          const restoredTotalPrice = line.qty * invoiceItem.price;
+          const newTotalPrice = invoiceItem.totalPrice + restoredTotalPrice;
+
+          await tx.invoiceItems.update({
+            where: { id: line.invoiceLineId },
+            data: {
+              quantity: restoredQuantity,
+              totalPrice: newTotalPrice,
               updatedAt: new Date(),
             },
           });

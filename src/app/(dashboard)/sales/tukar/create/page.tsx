@@ -15,6 +15,7 @@ import {
   getAvailableInvoices,
   getAvailableProducts,
   getInvoiceById,
+  getSwapsByInvoiceId,
   SwapData,
   SwapDetailData,
 } from "@/lib/actions/swaps";
@@ -79,6 +80,7 @@ interface Invoice {
   id: string;
   code: string;
   dueDate?: Date | null;
+  totalAmount: number;
   customer: {
     name: string;
   } | null;
@@ -120,6 +122,10 @@ export default function CreateSwapPage() {
   const [availableProducts, setAvailableProducts] = useState<Product[]>([]);
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
   const [isLoadingData, setIsLoadingData] = useState(true);
+  const [availableQuantities, setAvailableQuantities] = useState<{
+    oldItems: { [productId: string]: number };
+    replacementItems: { [productId: string]: number };
+  } | null>(null);
 
   const [formData, setFormData] = useState<SwapFormData>({
     code: "",
@@ -136,6 +142,77 @@ export default function CreateSwapPage() {
   // Get selling price (no tax calculation)
   const getSellingPrice = (product: Product): number => {
     return product.sellingPrice || product.cost;
+  };
+
+  // Get available quantities considering previous swaps
+  const getAvailableQuantities = async () => {
+    if (!selectedInvoice) return null;
+
+    try {
+      // Get all swaps for this invoice
+      const existingSwaps = await getSwapsByInvoiceId(selectedInvoice.id);
+
+      const availableOldItems: { [productId: string]: number } = {};
+      const availableReplacementItems: { [productId: string]: number } = {};
+
+      // For old items: calculate available based on invoice quantity + previously swapped back
+      selectedInvoice.invoiceItems?.forEach((invoiceItem: any) => {
+        const currentQtyInInvoice = invoiceItem.quantity;
+
+        // Find how much of this item was swapped before (outgoing from invoice)
+        const totalSwappedOut = existingSwaps.reduce(
+          (sum: number, swap: any) => {
+            return (
+              sum +
+              (swap.swapDetails?.reduce((detailSum: number, detail: any) => {
+                return detail.oldItemId === invoiceItem.products.id
+                  ? detailSum + detail.oldItemQuantity
+                  : detailSum;
+              }, 0) || 0)
+            );
+          },
+          0
+        );
+
+        // Available = current in invoice - already swapped out
+        availableOldItems[invoiceItem.products.id] = Math.max(
+          0,
+          currentQtyInInvoice - totalSwappedOut
+        );
+      });
+
+      // For replacement items: current stock + quantities that were taken for previous swaps
+      availableProducts.forEach((product: any) => {
+        const currentStock = product.currentStock;
+
+        // Find how much of this item was taken for previous swaps
+        const totalTakenForSwaps = existingSwaps.reduce(
+          (sum: number, swap: any) => {
+            return (
+              sum +
+              (swap.swapDetails?.reduce((detailSum: number, detail: any) => {
+                return detail.replacementItemId === product.id
+                  ? detailSum + detail.replacementItemQuantity
+                  : detailSum;
+              }, 0) || 0)
+            );
+          },
+          0
+        );
+
+        // Available = current stock + what was taken for swaps before (since those items are now in customer's hands)
+        availableReplacementItems[product.id] =
+          currentStock + totalTakenForSwaps;
+      });
+
+      return {
+        oldItems: availableOldItems,
+        replacementItems: availableReplacementItems,
+      };
+    } catch (error) {
+      console.error("Error calculating available quantities:", error);
+      return null;
+    }
   };
 
   // Calculate invoice comparison (original vs after swap)
@@ -173,12 +250,8 @@ export default function CreateSwapPage() {
       0
     );
 
-    // Calculate current invoice total (all items)
-    const currentInvoiceTotal =
-      selectedInvoice.invoiceItems?.reduce(
-        (sum, item) => sum + item.price * item.quantity,
-        0
-      ) || 0;
+    // Use the actual invoice total amount (includes discounts and all calculations)
+    const currentInvoiceTotal = selectedInvoice.totalAmount || 0;
 
     // Calculate new invoice total after swap
     const newInvoiceTotal =
@@ -259,6 +332,10 @@ export default function CreateSwapPage() {
         const invoice = await getInvoiceById(invoiceId);
 
         setSelectedInvoice(invoice);
+
+        // Calculate available quantities for the selected invoice
+        const quantities = await getAvailableQuantities();
+        setAvailableQuantities(quantities);
 
         // Set deadline from invoice dueDate if available
         if (invoice.dueDate) {
@@ -398,7 +475,7 @@ export default function CreateSwapPage() {
   };
 
   // Validate form
-  const validateForm = (): boolean => {
+  const validateForm = async (): Promise<boolean> => {
     const errors: SwapFormErrors = {};
 
     if (!formData.code.trim()) {
@@ -432,23 +509,56 @@ export default function CreateSwapPage() {
     if (hasInvalidOldQuantity) {
       errors.validation =
         "Semua item lama harus dipilih dan quantity harus lebih dari 0";
-    } else if (hasInvalidReplacementQuantity) {
-      errors.validation =
-        "Semua item pengganti harus dipilih dan quantity harus lebih dari 0";
+      setFormErrors(errors);
+      return false;
     }
 
-    // Validate replacement item stock availability
+    if (hasInvalidReplacementQuantity) {
+      errors.validation =
+        "Semua item pengganti harus dipilih dan quantity harus lebih dari 0";
+      setFormErrors(errors);
+      return false;
+    }
+
+    // Get available quantities considering previous swaps
+    const availableQuantities = await getAvailableQuantities();
+
+    if (!availableQuantities) {
+      errors.validation = "Gagal memuat informasi stok yang tersedia";
+      setFormErrors(errors);
+      return false;
+    }
+
+    // Validate old item and replacement item availability
     for (let i = 0; i < formData.oldItems.length; i++) {
       const oldItem = formData.oldItems[i];
       const replacementItem = formData.replacementItems[i];
 
       if (oldItem && replacementItem) {
-        const product = availableProducts.find(
-          p => p.id === replacementItem.replacementItemId
-        );
-        if (product && product.currentStock < replacementItem.quantity) {
-          errors.validation = `Stok item pengganti "${product.name}" tidak mencukupi. Tersedia: ${product.currentStock}, Dibutuhkan: ${replacementItem.quantity}`;
-          break;
+        // Check old item availability from invoice
+        const availableOldQty =
+          availableQuantities.oldItems[oldItem.oldItemId] || 0;
+        if (availableOldQty < oldItem.quantity) {
+          const oldProduct = selectedInvoice?.invoiceItems?.find(
+            item => item.products.id === oldItem.oldItemId
+          )?.products;
+          errors.validation = `Quantity item lama "${oldProduct?.name}" tidak mencukupi. Tersedia untuk tukar: ${availableOldQty}, Diminta: ${oldItem.quantity}`;
+          setFormErrors(errors);
+          return false;
+        }
+
+        // Check replacement item availability (current stock + previously taken)
+        const availableReplacementQty =
+          availableQuantities.replacementItems[
+            replacementItem.replacementItemId
+          ] || 0;
+        if (availableReplacementQty < replacementItem.quantity) {
+          const replacementProduct = availableProducts.find(
+            p => p.id === replacementItem.replacementItemId
+          );
+          errors.validation = `Stok item pengganti "${replacementProduct?.name}" tidak mencukupi. Tersedia: ${availableReplacementQty}, Dibutuhkan: ${replacementItem.quantity}`;
+          setFormErrors(errors);
+          return false;
         }
       }
     }
@@ -467,7 +577,8 @@ export default function CreateSwapPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!validateForm()) {
+    const isValid = await validateForm();
+    if (!isValid) {
       toast.error("Mohon perbaiki kesalahan pada form");
       return;
     }
@@ -715,21 +826,36 @@ export default function CreateSwapPage() {
                           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                             Quantity
                           </label>
-                          <Input
-                            name="jumlah"
-                            type="number"
-                            min="0"
-                            max={selectedItem?.quantity || 999}
-                            value={item.quantity.toString()}
-                            onChange={e =>
-                              handleOldItemChange(
-                                index,
-                                "quantity",
-                                parseInt(e.target.value) || 0
-                              )
-                            }
-                            className="w-full"
-                          />
+                          {(() => {
+                            const availableOldQty =
+                              availableQuantities?.oldItems[item.oldItemId] ||
+                              selectedItem?.quantity ||
+                              999;
+                            return (
+                              <div>
+                                <Input
+                                  name="jumlah"
+                                  type="number"
+                                  min="0"
+                                  max={availableOldQty}
+                                  value={item.quantity.toString()}
+                                  onChange={e =>
+                                    handleOldItemChange(
+                                      index,
+                                      "quantity",
+                                      parseInt(e.target.value) || 0
+                                    )
+                                  }
+                                  className="w-full"
+                                />
+                                {item.oldItemId && availableQuantities && (
+                                  <div className="text-xs text-gray-500 mt-1">
+                                    Max yang bisa ditukar: {availableOldQty}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })()}
                         </div>
 
                         <div>
@@ -738,10 +864,15 @@ export default function CreateSwapPage() {
                           </label>
                           <div className="px-3 py-2 bg-gray-50 dark:bg-gray-700 rounded-lg text-sm dark:text-gray-200">
                             {(() => {
-                              const selectedItem = selectedInvoice?.invoiceItems?.find(
-                                invoiceItem => invoiceItem.products.id === item.oldItemId
-                              );
-                              const costPerItem = selectedItem?.products?.cost || item.costPerItem || 0;
+                              const selectedItem =
+                                selectedInvoice?.invoiceItems?.find(
+                                  invoiceItem =>
+                                    invoiceItem.products.id === item.oldItemId
+                                );
+                              const costPerItem =
+                                selectedItem?.products?.cost ||
+                                item.costPerItem ||
+                                0;
                               return formatRupiah(costPerItem * item.quantity);
                             })()}
                           </div>
@@ -841,21 +972,39 @@ export default function CreateSwapPage() {
                           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                             Quantity
                           </label>
-                          <Input
-                            name="stok"
-                            type="number"
-                            min="0"
-                            max={selectedProduct?.currentStock || 999}
-                            value={item.quantity.toString()}
-                            onChange={e =>
-                              handleReplacementItemChange(
-                                index,
-                                "quantity",
-                                parseInt(e.target.value) || 0
-                              )
-                            }
-                            className="w-full"
-                          />
+                          {(() => {
+                            const availableReplacementQty =
+                              availableQuantities?.replacementItems[
+                                item.replacementItemId
+                              ] ||
+                              selectedProduct?.currentStock ||
+                              999;
+                            return (
+                              <div>
+                                <Input
+                                  name="stok"
+                                  type="number"
+                                  min="0"
+                                  max={availableReplacementQty}
+                                  value={item.quantity.toString()}
+                                  onChange={e =>
+                                    handleReplacementItemChange(
+                                      index,
+                                      "quantity",
+                                      parseInt(e.target.value) || 0
+                                    )
+                                  }
+                                  className="w-full"
+                                />
+                                {item.replacementItemId &&
+                                  availableQuantities && (
+                                    <div className="text-xs text-gray-500 mt-1">
+                                      Stok tersedia: {availableReplacementQty}
+                                    </div>
+                                  )}
+                              </div>
+                            );
+                          })()}
                         </div>
 
                         <div>

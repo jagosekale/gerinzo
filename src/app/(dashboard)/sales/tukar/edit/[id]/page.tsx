@@ -82,6 +82,7 @@ interface Invoice {
   id: string;
   code: string;
   dueDate?: Date | null;
+  totalAmount: number;
   customer: {
     name: string;
   } | null;
@@ -160,37 +161,38 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
     const availableOldItems: { [itemId: string]: number } = {};
     const availableReplacementItems: { [itemId: string]: number } = {};
 
-    // For old items: current quantity in invoice + quantity that was swapped before
+    // For old items: current quantity in invoice + quantity from current swap being edited
     selectedInvoice.invoiceItems?.forEach(invoiceItem => {
       const currentQtyInInvoice = invoiceItem.quantity;
 
-      // Find how much of this item was swapped before (from existing swap details)
-      const swappedQtyBefore =
+      // Find how much of this item was swapped in the current swap being edited
+      const currentSwapQty =
         existingSwap.swapDetails?.reduce((sum: number, detail: any) => {
           return detail.oldItemId === invoiceItem.products.id
             ? sum + detail.oldItemQuantity
             : sum;
         }, 0) || 0;
 
-      // Available = current in invoice + what was swapped before
+      // Available = current in invoice + what was swapped in this swap (since we're editing it)
       availableOldItems[invoiceItem.products.id] =
-        currentQtyInInvoice + swappedQtyBefore;
+        currentQtyInInvoice + currentSwapQty;
     });
 
-    // For replacement items: current stock + quantity that was taken for swap before
+    // For replacement items: current stock + quantity that was taken for current swap being edited
     availableProducts.forEach(product => {
       const currentStock = product.currentStock;
 
-      // Find how much of this item was taken for swap before
-      const takenForSwapBefore =
+      // Find how much of this item was taken for current swap being edited
+      const takenForCurrentSwap =
         existingSwap.swapDetails?.reduce((sum: number, detail: any) => {
           return detail.replacementItemId === product.id
             ? sum + detail.replacementItemQuantity
             : sum;
         }, 0) || 0;
 
-      // Available = current stock + what was taken for swap before
-      availableReplacementItems[product.id] = currentStock + takenForSwapBefore;
+      // Available = current stock + what was taken for current swap (since we're editing it)
+      availableReplacementItems[product.id] =
+        currentStock + takenForCurrentSwap;
     });
 
     return {
@@ -234,12 +236,8 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
       0
     );
 
-    // Calculate current invoice total (all items)
-    const currentInvoiceTotal =
-      selectedInvoice.invoiceItems?.reduce(
-        (sum, item) => sum + item.price * item.quantity,
-        0
-      ) || 0;
+    // Use the actual invoice total amount (includes discounts and all calculations)
+    const currentInvoiceTotal = selectedInvoice.totalAmount || 0;
 
     // Calculate new invoice total after swap
     const newInvoiceTotal =
