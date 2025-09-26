@@ -131,7 +131,6 @@ export default function CreatePaymentPage() {
   const [formErrors, setFormErrors] = useState<PaymentFormErrors>({});
   const [isUploading, setIsUploading] = useState(false);
 
-  console.log(formData);
 
   // Load initial data
   useEffect(() => {

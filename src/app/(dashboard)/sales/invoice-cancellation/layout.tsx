@@ -29,8 +29,6 @@ export default async function InvoiceCancellationLayout({
     data: cancelableInvoicesData,
   };
 
-  console.log("data Invoice Cancellation: ", myStaticData);
-
   return (
     // Wrap children with your DataProvider
     <DataProvider data={myStaticData}>

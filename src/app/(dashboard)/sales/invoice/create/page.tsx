@@ -161,8 +161,6 @@ export default function CreateInvoicePage() {
     ],
   });
 
-  // console.log(formData);
-
   const [formErrors, setFormErrors] = useState<InvoiceFormErrors>({});
 
   useEffect(() => {

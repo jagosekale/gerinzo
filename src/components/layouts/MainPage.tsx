@@ -12,7 +12,6 @@ import {
 
 export const MainPage = () => {
   const handleDetail = (row: any) => {
-    console.log("Edit:", row);
   };
   const columns = [
     { header: "Name", accessor: "name" },
@@ -198,7 +197,6 @@ export const MainPage = () => {
   const handleDateChange = (dates: { startDate: Date; endDate: Date }) => {
     setStartDate(dates.startDate);
     setEndDate(dates.endDate);
-    console.log("Date range changed:", dates);
   };
   const [startDate, setStartDate] = useState(
     new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
@@ -221,7 +219,6 @@ export const MainPage = () => {
 
   // Event handlers
   const handleSearch = (query: string) => {
-    console.log("Searching for:", query);
     // Implement search logic here
   };
   return (

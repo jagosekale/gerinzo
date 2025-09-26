@@ -389,7 +389,6 @@ export default function CreatePurchaseOrderPage() {
         };
       });
 
-      console.log(order);
 
       setFormData(prev => ({
         ...prev,

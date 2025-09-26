@@ -6,7 +6,6 @@ export async function seedPurchaseOrders(
   createdUsers: Users[],
   createdOrders: Orders[]
 ): Promise<PurchaseOrders[]> {
-  console.log("🔄 Seeding Purchase Orders...");
 
   const adminUser = createdUsers.find((user) => user.role === "ADMIN");
   const warehouseUser = createdUsers.find((user) => user.role === "WAREHOUSE");
@@ -107,6 +106,5 @@ export async function seedPurchaseOrders(
     createdPurchaseOrders.push(purchaseOrder);
   }
 
-  console.log(`✅ Created ${createdPurchaseOrders.length} Purchase Orders`);
   return createdPurchaseOrders;
 }

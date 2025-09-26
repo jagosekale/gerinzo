@@ -58,19 +58,6 @@ export async function GET(request: NextRequest) {
       orderBy: [{ dueDate: "asc" }, { invoiceDate: "desc" }],
     });
 
-    console.log(`Found ${invoices.length} invoices with receivables criteria`);
-    console.log(
-      "Sample invoice data:",
-      invoices.slice(0, 3).map((inv) => ({
-        code: inv.code,
-        totalAmount: inv.totalAmount,
-        paidAmount: inv.paidAmount,
-        remainingAmount: inv.remainingAmount,
-        paymentStatus: inv.paymentStatus,
-        dueDate: inv.dueDate,
-      }))
-    );
-
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
@@ -88,15 +75,12 @@ export async function GET(request: NextRequest) {
       let actualRemainingAmount = invoice.remainingAmount;
       if (invoice.paymentStatus === "UNPAID" && invoice.remainingAmount === 0) {
         actualRemainingAmount = invoice.totalAmount - invoice.paidAmount;
-        console.log(`🔧 Data fix for ${invoice.code}: calculated remainingAmount ${actualRemainingAmount} (total: ${invoice.totalAmount}, paid: ${invoice.paidAmount})`);
       } else if (invoice.paymentStatus === "PARTIALLY_PAID" && invoice.remainingAmount === 0) {
         actualRemainingAmount = invoice.totalAmount - invoice.paidAmount;
-        console.log(`🔧 Data fix for ${invoice.code}: calculated remainingAmount ${actualRemainingAmount} (total: ${invoice.totalAmount}, paid: ${invoice.paidAmount})`);
       }
 
       // Skip invoices with no remaining amount (even after calculation)
       if (actualRemainingAmount <= 0) {
-        console.log(`❌ Skipping ${invoice.code}: no remaining amount (${actualRemainingAmount})`);
         return null;
       }
 
@@ -141,16 +125,6 @@ export async function GET(request: NextRequest) {
         ? receivables.filter((r) => r!.category === category)
         : receivables;
 
-    // Debug logging
-    console.log("🔍 Filtered receivables count:", filteredReceivables.length);
-    console.log("📊 Sample receivables:", filteredReceivables.slice(0, 3).map(r => ({
-      code: r?.code,
-      remainingAmount: r?.remainingAmount,
-      totalAmount: r?.totalAmount,
-      paidAmount: r?.paidAmount,
-      category: r?.category
-    })));
-
     // Calculate statistics (filter out any null values just in case)
     const validReceivables = filteredReceivables.filter(r => r !== null) as NonNullable<typeof filteredReceivables[0]>[];
     
@@ -179,7 +153,6 @@ export async function GET(request: NextRequest) {
           : 0,
     };
 
-    console.log("💰 Calculated stats:", stats);
 
     return NextResponse.json({
       success: true,

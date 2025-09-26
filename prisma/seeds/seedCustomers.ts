@@ -2,7 +2,6 @@ import { PrismaClient } from "@prisma/client";
 import { v4 as uuid } from "uuid";
 
 export async function seedCustomers(prisma: PrismaClient) {
-  console.log("👥 Creating sample customers...");
   const customersToCreate = [
     {
       id: uuid(),
@@ -61,7 +60,5 @@ export async function seedCustomers(prisma: PrismaClient) {
   for (const customerData of customersToCreate) {
     await prisma.customers.create({ data: customerData });
   }
-
-  console.log("✅ Customers created.");
   return prisma.customers.findMany();
 }

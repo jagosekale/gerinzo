@@ -6,7 +6,6 @@ export async function seedInvoiceItems(
   createdProducts: Products[],
   createdInvoices: Invoices[]
 ) {
-  console.log("🔄 Seeding Invoice Items...");
 
   const sampleProducts = createdProducts.slice(0, 5);
   let itemsCreated = 0;
@@ -38,5 +37,4 @@ export async function seedInvoiceItems(
     }
   }
 
-  console.log(`✅ Created ${itemsCreated} Invoice Items`);
 }

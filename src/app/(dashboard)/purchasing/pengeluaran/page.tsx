@@ -71,7 +71,6 @@ const excludedAccessors = ["expenseDate", "dueDate", "status", "notes"];
 export default function ExpensePage() {
   const data = useSharedData();
 
-  console.log(data);
 
   // Add safety checks for data
   if (!data) {

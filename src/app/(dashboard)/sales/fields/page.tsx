@@ -180,21 +180,18 @@ export default function SalesFieldPage() {
       const formData = new FormData();
       formData.append("files", file);
 
-      console.log("Uploading camera photo to server...");
 
       const response = await fetch("/api/upload", {
         method: "POST",
         body: formData,
       });
 
-      console.log("Upload response status:", response.status);
 
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`);
       }
 
       const result = await response.json();
-      console.log("Upload result:", result);
 
       if (result.success) {
         // Add uploaded file path to photos state
@@ -206,7 +203,6 @@ export default function SalesFieldPage() {
         }
 
         toast.success("Foto berhasil diupload!");
-        console.log("Camera photo berhasil diupload ke server");
       } else {
         console.error("Upload failed:", result.error);
         toast.error(`Gagal mengupload foto: ${result.error}`);
@@ -249,10 +245,6 @@ export default function SalesFieldPage() {
         );
         if (response.ok) {
           const customers = await response.json();
-          console.log(
-            `Search for "${query}" returned ${customers.length} customers:`,
-            customers
-          );
           const customerAsStores: Store[] = customers.map(
             (customer: Customer) => ({
               id: customer.id,
@@ -304,11 +296,6 @@ export default function SalesFieldPage() {
       });
 
       const result = await response.json();
-      if (result.success) {
-        console.log("File deleted successfully from server");
-      } else {
-        console.error("Failed to delete file:", result.error);
-      }
     } catch (error) {
       console.error("Error deleting file:", error);
     }

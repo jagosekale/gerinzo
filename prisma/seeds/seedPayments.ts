@@ -6,7 +6,6 @@ export async function seedPayments(
   createdUsers: Users[],
   createdInvoices: Invoices[]
 ) {
-  console.log("🔄 Seeding Payments...");
 
   const salesUser = createdUsers.find(user => user.role === "SALES");
   const adminUser = createdUsers.find(user => user.role === "ADMIN");
@@ -147,6 +146,4 @@ export async function seedPayments(
     });
     paymentsCreated++;
   }
-
-  console.log(`✅ Created ${paymentsCreated} Payments`);
 }

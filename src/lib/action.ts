@@ -10,8 +10,6 @@ const signUp = async (formData: FormData) => {
       const email = formData.get("email") as string;
       const password = formData.get("password") as string;
 
-      console.log("Sign up attempt:", { name, email, password: "***" });
-
       // Basic validation
       if (!name || !email || !password) {
         throw new Error("All fields are required");
@@ -27,7 +25,6 @@ const signUp = async (formData: FormData) => {
       }
 
       // Create user with required fields
-      console.log("Creating user in database...");
       const newUser = await db.users.create({
         data: {
           id: uuid(), // Generate UUID for id
@@ -38,10 +35,6 @@ const signUp = async (formData: FormData) => {
         },
       });
 
-      console.log("User created successfully:", {
-        id: newUser.id,
-        email: newUser.email,
-      });
     },
     successMessage: "Account created successfully",
   });

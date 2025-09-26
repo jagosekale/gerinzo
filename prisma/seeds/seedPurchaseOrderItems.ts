@@ -6,7 +6,6 @@ export async function seedPurchaseOrderItems(
   createdProducts: Products[],
   createdPurchaseOrders: PurchaseOrders[]
 ) {
-  console.log("🔄 Seeding Purchase Order Items...");
 
   const sampleProducts = createdProducts.slice(0, 5);
   let itemsCreated = 0;
@@ -36,5 +35,4 @@ export async function seedPurchaseOrderItems(
     }
   }
 
-  console.log(`✅ Created ${itemsCreated} Purchase Order Items`);
 }

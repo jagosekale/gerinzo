@@ -2,7 +2,6 @@ import { PrismaClient } from "@prisma/client";
 import { v4 as uuid } from "uuid";
 
 export async function seedStores(prisma: PrismaClient) {
-  console.log("🏪 Creating sample stores...");
   const storesToCreate = [
     {
       id: uuid(),
@@ -37,5 +36,4 @@ export async function seedStores(prisma: PrismaClient) {
     await prisma.store.create({ data: storeData });
   }
 
-  console.log("✅ Stores created.");
 }

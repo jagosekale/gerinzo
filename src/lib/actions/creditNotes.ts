@@ -455,7 +455,6 @@ export async function getCreditNotesByInvoice(invoiceId: string) {
     };
   } catch (error) {
     // Credit notes are optional feature - don't log as error
-    console.log("Credit notes not available:", error);
     return {
       success: false,
       error: "Credit notes feature not available",

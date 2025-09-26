@@ -78,14 +78,11 @@ export default function CreateProductionLogPage() {
   const [errorLoadingData, setErrorLoadingData] = useState<string | null>(null); // [BARU] State untuk error loading data
 
   const [formData, setFormData] = useState<ProductionLogFormData>({
-    code: "", // [PERUBAHAN] Default kosong, akan diisi useEffect
     productionDate: new Date().toISOString().split("T")[0],
     notes: "",
     producedById: user?.id || "",
     items: [{ productId: "", quantity: 0, notes: "", salaryPerBottle: 0 }],
   });
-
-  console.log(formData);
 
   const [formErrors, setFormErrors] = useState<ProductionLogFormErrors>({});
 

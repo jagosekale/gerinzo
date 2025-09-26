@@ -12,7 +12,6 @@ export async function seedInvoices(
   createdCustomers: Customers[],
   createdPurchaseOrders: PurchaseOrders[]
 ): Promise<Invoices[]> {
-  console.log("🔄 Seeding Invoices...");
 
   const adminUser = createdUsers.find((user) => user.role === "ADMIN");
   if (!adminUser) {
@@ -187,6 +186,5 @@ export async function seedInvoices(
     createdInvoices.push(invoice);
   }
 
-  console.log(`✅ Created ${createdInvoices.length} Invoices`);
   return createdInvoices;
 }

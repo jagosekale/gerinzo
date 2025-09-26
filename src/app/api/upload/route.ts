@@ -12,15 +12,12 @@ if (!fs.existsSync(uploadDir)) {
 // Handle file upload (POST)
 export async function POST(req: NextRequest): Promise<NextResponse> {
   try {
-    console.log("Upload API called");
 
     const formData = await req.formData();
     const files = formData.getAll("files") as File[];
 
-    console.log(`Received ${files.length} files`);
 
     if (!files || files.length === 0) {
-      console.log("No files provided");
       return NextResponse.json(
         { success: false, error: "No files provided" },
         { status: 400 }
@@ -30,7 +27,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     // Check if upload directory exists and is writable
     try {
       await fs.promises.access(uploadDir, fs.constants.W_OK);
-      console.log("Upload directory is writable:", uploadDir);
     } catch (error) {
       console.error("Upload directory not writable:", error);
       return NextResponse.json(
@@ -43,11 +39,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
     for (const file of files) {
       if (!file.size) {
-        console.log("Skipping empty file");
         continue;
       }
 
-      console.log(`Processing file: ${file.name}, size: ${file.size} bytes`);
 
       // Generate unique filename
       const timestamp = Date.now();
@@ -56,20 +50,17 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       const fileName = `field-visit-${timestamp}-${randomString}${fileExtension}`;
       const filePath = path.join(uploadDir, fileName);
 
-      console.log(`Saving to: ${filePath}`);
 
       // Convert file to buffer and write to disk
       const bytes = await file.arrayBuffer();
       const buffer = Buffer.from(bytes);
 
       await writeFile(filePath, buffer);
-      console.log(`File saved successfully: ${fileName}`);
 
       // Return relative path for frontend
       uploadedFiles.push(`/uploads/${fileName}`);
     }
 
-    console.log(`Successfully uploaded ${uploadedFiles.length} files`);
 
     return NextResponse.json(
       { success: true, files: uploadedFiles },

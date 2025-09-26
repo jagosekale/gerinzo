@@ -3,7 +3,6 @@ import { PrismaClient } from "@prisma/client";
 const prisma = new PrismaClient();
 
 export async function seedProductions() {
-  console.log("🏭 Seeding productions...");
 
   try {
     // Get some products for production
@@ -13,7 +12,6 @@ export async function seedProductions() {
     });
 
     if (products.length === 0) {
-      console.log("⚠️ No products found. Please seed products first.");
       return;
     }
 
@@ -23,7 +21,6 @@ export async function seedProductions() {
     });
 
     if (!user) {
-      console.log("⚠️ No suitable user found. Please seed users first.");
       return;
     }
 
@@ -447,13 +444,7 @@ export async function seedProductions() {
           },
         });
       }
-
-      console.log(
-        `✅ Created production: ${createdProduction.code} with ${items.length} items`
-      );
     }
-
-    console.log("🎉 Productions seeded successfully!");
   } catch (error) {
     console.error("❌ Error seeding productions:", error);
     throw error;

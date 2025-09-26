@@ -1,14 +1,12 @@
 import { PrismaClient } from "@prisma/client";
 
 export async function seedCompanyProfiles(prisma: PrismaClient) {
-  console.log("📋 Seeding company profiles...");
 
   try {
     // Check if company profile already exists
     const existingProfile = await prisma.companyProfiles.findFirst();
 
     if (existingProfile) {
-      console.log("✅ Company profile already exists, skipping...");
       return [existingProfile];
     }
 
@@ -32,7 +30,6 @@ export async function seedCompanyProfiles(prisma: PrismaClient) {
       },
     });
 
-    console.log("✅ Company profile seeded successfully");
     return [companyProfile];
   } catch (error) {
     console.error("❌ Error seeding company profiles:", error);

@@ -135,16 +135,8 @@ const SalesDashboard = () => {
         limit: 5,
       });
       if (ordersResult.success) {
-        console.log("=== LATEST ORDERS DEBUG ===");
-        console.log("Orders loaded:", ordersResult.data?.length);
         ordersResult.data?.forEach((order: any, index: number) => {
-          console.log(
-            `Order ${index + 1}: ${order.orderNumber}, Status: ${
-              order.status
-            }, CompletedAt: ${order.completedAt}`
-          );
         });
-        console.log("=== END LATEST ORDERS DEBUG ===");
         setOrders(ordersResult.data as Order[]);
       }
 
@@ -154,18 +146,10 @@ const SalesDashboard = () => {
         ? (allOrdersResult.data as Order[])
         : [];
 
-      console.log("=== ALL ORDERS DEBUG ===");
-      console.log("All orders loaded:", allOrders.length);
       allOrders.forEach((order: any, index: number) => {
         if (order.orderNumber?.includes("ORD-202509")) {
-          console.log(
-            `Found September order ${index + 1}: ${
-              order.orderNumber
-            }, Status: ${order.status}, CompletedAt: ${order.completedAt}`
-          );
         }
       });
-      console.log("=== END ALL ORDERS DEBUG ===");
 
       // Load field visits for this sales user
       const visitsResponse = await fetch(
@@ -198,13 +182,7 @@ const SalesDashboard = () => {
     if (
       order.orderNumber === "ORD-202509-001" ||
       order.orderNumber?.includes("ORD-202509")
-    ) {
-      console.log(`=== DEBUG ${order.orderNumber} ===`);
-      console.log("Order status:", order.status);
-      console.log("CompletedAt:", order.completedAt);
-      console.log("Order ID:", order.id);
-      console.log("=== END DEBUG ===");
-    }
+    )
 
     // If order is cancelled, it's cancelled
     if (order.status === "CANCELLED" || order.status === "CANCELED") {
@@ -218,28 +196,18 @@ const SalesDashboard = () => {
     if (order.status === "COMPLETED") {
       // STRICT REQUIREMENT 1: Must have completedAt timestamp
       if (!order.completedAt) {
-        console.log(
-          `Order ${order.orderNumber} marked COMPLETED but missing completedAt - returning PENDING`
-        );
         return "PENDING";
       }
 
       // STRICT REQUIREMENT 2: completedAt must be a valid date
       const completedDate = new Date(order.completedAt);
       if (!(completedDate instanceof Date) || isNaN(completedDate.getTime())) {
-        console.log(
-          `Order ${order.orderNumber} has invalid completedAt date - returning PENDING`
-        );
         return "PENDING";
       }
 
       // STRICT REQUIREMENT 3: For September 2025 orders, apply extra validation
       // Since these are recent orders and causing issues, be extra conservative
       if (order.orderNumber?.includes("ORD-202509")) {
-        console.log(
-          `September 2025 order ${order.orderNumber} - applying extra validation`
-        );
-
         // For September orders, require additional business validation
         // If there are any doubts about completion, mark as PENDING
         const now = new Date();
@@ -249,11 +217,6 @@ const SalesDashboard = () => {
         // If order was "completed" very recently (within 24 hours),
         // be extra cautious and require manual verification
         if (hoursAgo < 24) {
-          console.log(
-            `Order ${order.orderNumber} completed recently (${hoursAgo.toFixed(
-              1
-            )} hours ago) - requiring manual verification`
-          );
           return "PENDING";
         }
       }
@@ -279,13 +242,6 @@ const SalesDashboard = () => {
     const currentMonth = now.getMonth();
     const currentYear = now.getFullYear();
 
-    console.log(
-      "Debug - Current month:",
-      currentMonth,
-      "Current year:",
-      currentYear
-    );
-    console.log("Debug - All orders:", orderData.length);
 
     // Filter orders for current month
     const currentMonthOrders = orderData.filter((order) => {
@@ -294,30 +250,9 @@ const SalesDashboard = () => {
         orderDate.getMonth() === currentMonth &&
         orderDate.getFullYear() === currentYear;
 
-      if (orderData.length < 10) {
-        // Log first few orders for debugging
-        console.log(
-          "Debug - Order:",
-          order.orderNumber,
-          "Date:",
-          orderDate,
-          "Is current month:",
-          isCurrentMonth
-        );
-        console.log(
-          "Debug - Order status:",
-          order.status,
-          "CompletedAt:",
-          order.completedAt,
-          "Actual status:",
-          getActualOrderStatus(order)
-        );
-      }
-
       return isCurrentMonth;
     });
 
-    console.log("Debug - Current month orders:", currentMonthOrders.length);
 
     // Filter visits for current month
     const currentMonthVisits = visitData.filter((visit) => {

@@ -2,7 +2,6 @@ import { PrismaClient } from "@prisma/client";
 import { v4 as uuid } from "uuid";
 
 export async function seedCategoriesAndProducts(prisma: PrismaClient) {
-  console.log("📦 Creating categories and products...");
 
   // Get active tax
   const activeTax = await prisma.taxs.findFirst({
@@ -14,9 +13,6 @@ export async function seedCategoriesAndProducts(prisma: PrismaClient) {
   }
 
   const taxRate = parseFloat(activeTax.nominal) / 100; // Convert percentage to decimal
-  console.log(
-    `📊 Using active tax: ${activeTax.nominal}% (${activeTax.notes})`
-  );
 
   const oilCategory = await prisma.categories.create({
     data: {
@@ -130,15 +126,7 @@ export async function seedCategoriesAndProducts(prisma: PrismaClient) {
 
   for (const productData of productsToCreate) {
     await prisma.products.create({ data: productData });
-    console.log(
-      `✅ Created product: ${
-        productData.name
-      } - Price: Rp ${productData.price.toLocaleString()} → Selling Price: Rp ${productData.sellingPrice?.toLocaleString()} (with ${
-        activeTax.nominal
-      }% tax)`
-    );
   }
 
-  console.log("✅ Categories and products created.");
   return prisma.products.findMany();
 }

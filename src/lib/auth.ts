@@ -32,7 +32,6 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           throw new Error("Account has been deactivated. Please contact your administrator.");
         }
 
-        console.log(user);
 
         // User object from Prisma query
         return {

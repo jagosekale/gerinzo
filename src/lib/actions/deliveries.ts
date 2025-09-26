@@ -38,7 +38,7 @@ export type DeliveryWithDetails = {
   updatedAt: Date;
   deliveryItems?: {
     id: string;
-    invoiceItemId: string;
+    invoiceItemId: string | null;
     quantityToDeliver: number;
     quantityDelivered: number;
     quantityReturned: number;
@@ -56,7 +56,7 @@ export type DeliveryWithDetails = {
         unit: string;
         price: number;
       };
-    };
+    } | null;
   }[];
   invoice: {
     id: string;
@@ -498,17 +498,11 @@ export async function updateDeliveryStatus(
           invoiceStatusUpdate = {
             status: InvoiceStatus.COMPLETED,
           };
-          console.log(
-            `[DELIVERY STATUS UPDATE] Setting invoice ${currentDelivery.invoiceId} status to COMPLETED due to successful delivery and PAID status`
-          );
         } else {
           // If invoice is not PAID yet, set to DELIVERED
           invoiceStatusUpdate = {
             status: InvoiceStatus.DELIVERED,
           };
-          console.log(
-            `[DELIVERY STATUS UPDATE] Setting invoice ${currentDelivery.invoiceId} status to DELIVERED due to successful delivery`
-          );
         }
       } else if (status === "CANCELLED") {
         // When delivery is cancelled, update invoice status to CANCELLED
@@ -529,17 +523,10 @@ export async function updateDeliveryStatus(
       if (status === "RETURNED" || status === "CANCELLED") {
         // Force allowRedelivery to false regardless of current state
         invoiceStatusUpdate.allowRedelivery = false;
-        console.log(
-          `[DELIVERY STATUS UPDATE] Resetting allowRedelivery to false for invoice ${currentDelivery.invoiceId} due to delivery status: ${status}`
-        );
       }
 
       // Update invoice if needed
       if (Object.keys(invoiceStatusUpdate).length > 0) {
-        console.log(
-          `[DELIVERY STATUS UPDATE] Updating invoice ${currentDelivery.invoiceId} with:`,
-          invoiceStatusUpdate
-        );
         await tx.invoices.update({
           where: { id: currentDelivery.invoiceId },
           data: invoiceStatusUpdate,
@@ -578,9 +565,6 @@ export async function updateDeliveryStatus(
           });
         }
 
-        console.log(
-          `[DELIVERY STATUS UPDATE] Updated ${deliveryItems.length} delivery items to DELIVERED status`
-        );
       }
 
       return { delivery, stockMovements };
@@ -769,9 +753,6 @@ export async function deleteDelivery(id: string) {
         throw new Error("Delivery not found");
       }
 
-      console.log(
-        `[DELETE DELIVERY] Deleting delivery ${deliveryToDelete.code} with status ${deliveryToDelete.status}`
-      );
 
       // Check if there are other deliveries for the same invoice
       const otherDeliveries = await tx.deliveries.findMany({
@@ -781,9 +762,6 @@ export async function deleteDelivery(id: string) {
         },
       });
 
-      console.log(
-        `[DELETE DELIVERY] Found ${otherDeliveries.length} other deliveries for invoice ${deliveryToDelete.invoice.code}`
-      );
 
       // Initialize stockMovementsToDelete variable
       let stockMovementsToDelete: any[] = [];
@@ -801,9 +779,6 @@ export async function deleteDelivery(id: string) {
           },
         });
 
-        console.log(
-          `[DELETE DELIVERY] Found ${stockMovementsToDelete.length} stock movements to delete`
-        );
 
         if (stockMovementsToDelete.length > 0) {
           // Delete stock movements
@@ -824,10 +799,6 @@ export async function deleteDelivery(id: string) {
               },
             });
           }
-
-          console.log(
-            `[DELETE DELIVERY] Restored stock for ${stockMovementsToDelete.length} products`
-          );
         }
       }
 
@@ -840,14 +811,6 @@ export async function deleteDelivery(id: string) {
             allowRedelivery: false, // Reset redelivery approval
           },
         });
-
-        console.log(
-          `[DELETE DELIVERY] Updated invoice ${deliveryToDelete.invoice.code} status to SENT (no other deliveries found)`
-        );
-      } else {
-        console.log(
-          `[DELETE DELIVERY] Invoice ${deliveryToDelete.invoice.code} status not updated (${otherDeliveries.length} other deliveries exist)`
-        );
       }
 
       // Finally, delete the delivery
@@ -947,9 +910,6 @@ export async function approveRedelivery(
       }
 
       // Update invoice to allow Pengiriman ulang and reset status to SENT
-      console.log(
-        `[APPROVE REDELIVERY] Setting allowRedelivery to true for invoice ${invoiceId}`
-      );
       const updatedInvoice = await tx.invoices.update({
         where: { id: invoiceId },
         data: {
@@ -1233,11 +1193,6 @@ export async function checkAllowRedeliveryStatus(invoiceId: string) {
     if (!invoice) {
       throw new Error("Invoice not found");
     }
-
-    console.log(
-      `[DEBUG] Invoice ${invoice.code} - allowRedelivery: ${invoice.allowRedelivery}, status: ${invoice.status}`
-    );
-    console.log(`[DEBUG] Deliveries:`, invoice.deliveries);
 
     return {
       success: true,

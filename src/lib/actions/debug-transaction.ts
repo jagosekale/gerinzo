@@ -32,7 +32,6 @@ export async function debugTransactionData() {
       },
     });
 
-    console.log("📋 Sample orders:", sampleOrders);
 
     // Ambil beberapa sample invoices
     const sampleInvoices = await db.invoices.findMany({
@@ -53,7 +52,6 @@ export async function debugTransactionData() {
       },
     });
 
-    console.log("📋 Sample invoices:", sampleInvoices);
 
     return {
       ordersCount,

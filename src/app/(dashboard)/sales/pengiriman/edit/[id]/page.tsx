@@ -345,12 +345,8 @@ export default function EditDeliveryPage() {
 
       // First, delete all credit notes related to this delivery/invoice
       if (creditNotes && creditNotes.length > 0) {
-        console.log(
-          `Found ${creditNotes.length} credit notes to delete before deleting delivery`
-        );
 
         for (const creditNote of creditNotes) {
-          console.log(`Deleting credit note: ${creditNote.creditNoteNo}`);
           const creditNoteResult = await deleteCreditNote(
             creditNote.id,
             user.id
@@ -362,10 +358,6 @@ export default function EditDeliveryPage() {
             );
             return;
           }
-
-          console.log(
-            `Successfully deleted credit note: ${creditNote.creditNoteNo}`
-          );
         }
 
         toast.success(
@@ -664,7 +656,6 @@ Alasan: ${returnReason}`,
   };
 
   const handleDeleteCreditNote = async () => {
-    console.log("handleDeleteCreditNote called");
 
     if (!creditNoteToDelete || !user?.id) {
       toast.error("Data tidak lengkap untuk menghapus credit note");
@@ -1806,15 +1797,8 @@ Alasan: ${returnReason}`,
                           onClick={e => {
                             e.preventDefault();
                             e.stopPropagation();
-                            console.log("Delete button clicked, opening modal");
-                            console.log(
-                              "Current modal state:",
-                              isDeleteCreditNoteModalOpen
-                            );
-                            console.log("Credit note to delete:", creditNote);
                             setCreditNoteToDelete(creditNote);
                             setIsDeleteCreditNoteModalOpen(true);
-                            console.log("Modal should now be open");
                           }}
                           disabled={deletingCreditNoteId === creditNote.id}
                         >
@@ -2531,12 +2515,10 @@ Alasan: ${returnReason}`,
       <ConfirmationModal
         isOpen={isDeleteCreditNoteModalOpen}
         onClose={() => {
-          console.log("Modal close button clicked");
           setIsDeleteCreditNoteModalOpen(false);
           setCreditNoteToDelete(null);
         }}
         onConfirm={() => {
-          console.log("Modal confirm button clicked");
           handleDeleteCreditNote();
         }}
         isLoading={deletingCreditNoteId !== null}

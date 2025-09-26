@@ -179,9 +179,6 @@ export async function createProductionLog(data: ProductionLogFormData) {
           4,
           "0"
         )}`;
-        console.log(
-          `Attempt ${attempt}: Generated code ${finalCode} for production`
-        );
 
         // Create production log with generated code
         const productionLog = await tx.productions.create({
@@ -311,9 +308,6 @@ export async function createProductionLog(data: ProductionLogFormData) {
         error.message.includes("code") &&
         attempt < maxRetries
       ) {
-        console.log(
-          `Code collision detected, retrying... (attempt ${attempt}/${maxRetries})`
-        );
         await new Promise(resolve => setTimeout(resolve, 100 * attempt)); // Exponential backoff
         continue; // Retry with new code
       }

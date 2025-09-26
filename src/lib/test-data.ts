@@ -49,7 +49,6 @@ export async function createTestUsers() {
       });
     }
 
-    console.log("Test users created successfully");
     return { success: true };
   } catch (error) {
     console.error("Error creating test users:", error);
@@ -102,7 +101,6 @@ export async function createTestCustomers() {
       });
     }
 
-    console.log("Test customers created successfully");
     return { success: true };
   } catch (error) {
     console.error("Error creating test customers:", error);

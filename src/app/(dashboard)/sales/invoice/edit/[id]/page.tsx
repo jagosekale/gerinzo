@@ -243,7 +243,6 @@ export default function EditInvoicePage() {
       return;
     }
 
-    console.log("=== RECALCULATING TOTALS ===");
 
     const subtotal = formData.items.reduce(
       (sum, item) => sum + item.totalPrice,
@@ -370,12 +369,6 @@ export default function EditInvoicePage() {
           }),
         }));
 
-        console.log("=== LOADED INVOICE DATA ===");
-        console.log("Invoice from database:", invoice);
-        console.log("Purchase Order ID:", invoice.purchaseOrderId);
-        console.log("Total Amount from DB:", invoice.totalAmount);
-        console.log("Available Purchase Orders:", orders);
-
         const customer = customers.find(
           (c: any) => c.id === invoice.customerId
         );
@@ -407,19 +400,13 @@ export default function EditInvoicePage() {
         const result = await getCreditNotesByInvoice(invoiceId);
 
         if (result.success && result.data) {
-          console.log("Credit notes data received:", result.data);
           setCreditNotes(result.data || []);
         } else {
           // Credit notes are optional, just log the error silently
-          console.log(
-            "Credit notes not available or error occurred:",
-            result.error
-          );
           setCreditNotes([]); // Set empty array if credit notes are not available
         }
       } catch (error) {
         // Credit notes are optional, don't show error to user
-        console.log("Credit notes feature not available:", error);
         setCreditNotes([]); // Set empty array if credit notes feature is not available
       } finally {
         setIsLoadingCreditNotes(false);
@@ -788,14 +775,9 @@ export default function EditInvoicePage() {
     field: keyof InvoiceItemFormData,
     value: any
   ) => {
-    console.log(`=== ITEM CHANGE ===`);
-    console.log(`Index: ${index}, Field: ${field}, Value:`, value);
-    console.log("Current items before change:", formData.items);
 
     const newItems = [...formData.items];
     newItems[index] = { ...newItems[index], [field]: value };
-
-    console.log("Item after field update:", newItems[index]);
 
     // Recalculate totalPrice for this item menggunakan fungsi discount yang benar
     if (
@@ -811,18 +793,8 @@ export default function EditInvoicePage() {
         item.discountType
       );
       item.totalPrice = (item.price - discountAmount) * item.quantity;
-
-      console.log("Recalculated totalPrice for item:", {
-        price: item.price,
-        discount: item.discount,
-        discountType: item.discountType,
-        quantity: item.quantity,
-        discountAmount,
-        totalPrice: item.totalPrice,
-      });
     }
 
-    console.log("New items array:", newItems);
     setFormData({ ...formData, items: newItems });
   };
 

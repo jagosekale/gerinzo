@@ -129,11 +129,6 @@ export default function EditOrderPage({
   // Helper function to calculate crates from quantity
   const calculateCrates = (quantity: number, productName: string): number => {
     const bottlesPerCrate = getBottlesPerCrate(productName);
-    console.log(
-      `calculateCrates: ${productName} - quantity: ${quantity}, bottlesPerCrate: ${bottlesPerCrate}, result: ${
-        quantity / bottlesPerCrate
-      }`
-    );
     return quantity / bottlesPerCrate;
   };
 
@@ -204,17 +199,6 @@ export default function EditOrderPage({
           crates: item.quantity, // Quantity dari database adalah krat
         }));
 
-        console.log(
-          "Loaded order items with discounts:",
-          formItems.map(item => ({
-            productName: item.productName,
-            discount: item.discount,
-            discountType: item.discountType, // Show actual discountType value
-            rawDatabaseItem: orderData.orderItems.find(
-              dbItem => dbItem.productId === item.productId
-            ),
-          }))
-        );
 
         setItems(formItems);
 

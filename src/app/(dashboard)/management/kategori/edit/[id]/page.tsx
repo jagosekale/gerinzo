@@ -200,7 +200,6 @@ export default function EditCategoryPage() {
     return <div>Kategori tidak ditemukan</div>;
   }
 
-  console.log("sub" + data.subModule);
 
   return (
     <>

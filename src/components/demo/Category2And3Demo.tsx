@@ -50,7 +50,6 @@ const Category2And3Demo = () => {
   const handleDateChange = (dates: { startDate: Date; endDate: Date }) => {
     setStartDate(dates.startDate);
     setEndDate(dates.endDate);
-    console.log("Date range changed:", dates);
   };
   const [startDate, setStartDate] = useState(
     new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
@@ -168,7 +167,6 @@ const Category2And3Demo = () => {
 
   // Event handlers
   const handleSearch = (query: string) => {
-    console.log("Searching for:", query);
     // Implement search logic here
   };
 
@@ -184,12 +182,10 @@ const Category2And3Demo = () => {
   };
 
   const handleEdit = (row: any) => {
-    console.log("Edit:", row);
     setIsModalOpen(true);
   };
 
   const handleDelete = (row: any) => {
-    console.log("Delete:", row);
   };
 
   const handleFormSubmit = (e: React.FormEvent) => {

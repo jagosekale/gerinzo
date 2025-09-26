@@ -323,19 +323,6 @@ export default function OrdersPage() {
 
       startTransition(async () => {
         try {
-          console.log("=== SUBMITTING ORDER CREATE ===");
-          console.log(
-            "Items being sent to createOrder:",
-            items.map(item => ({
-              productName: item.productName,
-              quantity: item.quantity,
-              crates: item.crates,
-              price: item.price,
-              discount: item.discount,
-              discountType: item.discountType,
-            }))
-          );
-          console.log("=== END CREATE DEBUG ===");
 
           const result = await createOrder({
             salesId: user.id, // Use current user ID

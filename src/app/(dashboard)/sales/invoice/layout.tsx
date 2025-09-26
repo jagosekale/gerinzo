@@ -29,8 +29,6 @@ export default async function InvoiceLayout({
     data: await getInvoices(),
   };
 
-  console.log("data Invoice: ", myStaticData);
-
   return (
     // Wrap children with your DataProvider
     <DataProvider data={myStaticData}>

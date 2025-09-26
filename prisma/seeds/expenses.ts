@@ -3,7 +3,6 @@ import { PrismaClient } from '@prisma/client';
 const prisma = new PrismaClient();
 
 export async function seedExpenses() {
-  console.log('🌱 Seeding expenses...');
 
   // Create sample expense transactions
   const expenseData = [
@@ -250,7 +249,6 @@ export async function seedExpenses() {
     });
   }
 
-  console.log('✅ Expenses seeded successfully');
 }
 
 export default seedExpenses;

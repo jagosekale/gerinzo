@@ -3,7 +3,6 @@ import { PrismaClient } from "@prisma/client";
 const prisma = new PrismaClient();
 
 export async function seedTaxes() {
-  console.log("🌱 Seeding taxes...");
 
   const taxes = [
     {
@@ -26,17 +25,14 @@ export async function seedTaxes() {
   try {
     // Delete existing taxes if any
     await prisma.taxs.deleteMany({});
-    console.log("🗑️  Cleared existing taxes");
 
     // Create new taxes
     for (const tax of taxes) {
       await prisma.taxs.create({
         data: tax,
       });
-      console.log(`✅ Created tax: ${tax.nominal}% - ${tax.notes}`);
     }
 
-    console.log("✅ Tax seeding completed successfully!");
   } catch (error) {
     console.error("❌ Error seeding taxes:", error);
     throw error;

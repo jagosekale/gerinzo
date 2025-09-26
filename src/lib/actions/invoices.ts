@@ -968,9 +968,6 @@ export async function createInvoice(data: InvoiceFormData) {
             status: PurchaseOrderStatus.PROCESSING,
           },
         });
-        console.log(
-          `[CREATE INVOICE] Purchase Order ${data.purchaseOrderId} status updated to PROCESSING (invoice created)`
-        );
       }
 
       return { invoice, invoiceItems, stockMovements };
@@ -1053,9 +1050,6 @@ export async function updateInvoice(
               status: PurchaseOrderStatus.PENDING, // Reset to PENDING when invoice is unlinked
             },
           });
-          console.log(
-            `[UPDATE INVOICE] Previous Purchase Order ${currentInvoice.purchaseOrderId} status reset to PENDING (invoice unlinked)`
-          );
         }
 
         // If new Purchase Order is selected, set it to PROCESSING
@@ -1066,9 +1060,6 @@ export async function updateInvoice(
               status: PurchaseOrderStatus.PROCESSING,
             },
           });
-          console.log(
-            `[UPDATE INVOICE] New Purchase Order ${data.purchaseOrderId} status updated to PROCESSING (invoice linked)`
-          );
         }
       }
 
@@ -1106,14 +1097,6 @@ export async function updateInvoice(
       // Create new invoice items - removed description field
       const invoiceItems = await Promise.all(
         data.items.map((item, index) => {
-          console.log(`Creating item ${index}:`, {
-            quantity: item.quantity,
-            price: item.price,
-            discount: item.discount,
-            discountType: item.discountType,
-            totalPrice: item.totalPrice,
-            productId: item.productId,
-          });
 
           return tx.invoiceItems.create({
             data: {
@@ -1197,9 +1180,6 @@ export async function deleteInvoice(id: string, deletedBy: string = "system") {
             status: PurchaseOrderStatus.PENDING,
           },
         });
-        console.log(
-          `[DELETE INVOICE] Purchase Order ${invoiceToDelete.purchaseOrderId} status reset to PENDING (invoice deleted)`
-        );
       }
 
       // Delete invoice items first (cascade should handle this, but explicit is better)
@@ -1306,9 +1286,6 @@ export async function markInvoiceAsSent(invoiceId: string) {
 
     // Only update status to SENT if current status is DRAFT
     if (currentInvoice.status !== InvoiceStatus.DRAFT) {
-      console.log(
-        `[INVOICE PRINT] Invoice ${currentInvoice.code} status is ${currentInvoice.status}, no status change needed`
-      );
 
       return {
         success: true,
@@ -1593,23 +1570,6 @@ export async function cancelInvoice(
         );
       }
 
-      // STOCK RESTORATION LOGIC:
-      // - For most statuses (DRAFT, SENT, PAID, DELIVERED): Restore stock because it was reduced when invoice was created
-      // - For RETURNED status: Do NOT restore stock because it was already restored during the return process
-      //
-      // When invoice is created → stock is reduced
-      // When goods are returned → stock is restored via return process
-      // If we cancel RETURNED invoice → stock should NOT be restored again (would be double restoration)
-      if (invoice.status !== "RETURNED") {
-        await restoreStockForCancellation(tx, invoiceId, canceledBy);
-        console.log(
-          `[CANCEL INVOICE] Stock restored for cancelled invoice ${invoice.code} (status: ${invoice.status})`
-        );
-      } else {
-        console.log(
-          `[CANCEL INVOICE] Stock NOT restored for invoice ${invoice.code} - status is RETURNED (stock already restored during return)`
-        );
-      }
 
       // Cancel all related payments
       if (invoice.payments.length > 0) {

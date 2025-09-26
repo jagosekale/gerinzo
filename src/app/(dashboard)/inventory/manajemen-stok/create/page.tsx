@@ -117,8 +117,6 @@ export default function CreateManagementStockPage() {
     items: [{ productId: "", quantity: 0, notes: "", stockOpnameItemId: "" }],
   });
 
-  console.log(formData);
-
   const [formErrors, setFormErrors] = useState<ManagementStockFormErrors>({});
 
   useEffect(() => {
@@ -170,7 +168,6 @@ export default function CreateManagementStockPage() {
       const selectedOpname = reconciledOpnames.find(
         opname => opname.id === formData.selectedOpnameId
       );
-      console.log(selectedOpname);
 
       if (selectedOpname) {
         const opnameItems = selectedOpname.stockOpnameItems.map(item => ({

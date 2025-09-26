@@ -18,7 +18,6 @@ export default async function ExpenseLayout({
     data: await getExpenses(),
   };
 
-  console.log("data Expense: ", myStaticData);
 
   return (
     // Wrap children with your DataProvider

@@ -86,19 +86,15 @@ export default function RevenueAnalytics() {
       setLoadingTargets(true);
       const targetType = "MONTHLY";
 
-      console.log("🔍 Fetching targets with targetType:", targetType);
 
       const response = await fetch(
         `/api/company-targets?targetType=${targetType}&viewType=${viewType}`
       );
       const result = await response.json();
 
-      console.log("📥 Targets API response:", result);
-      console.log("📊 Targets data:", result.data);
 
       if (result.success) {
         setTargets(result.data || []);
-        console.log("✅ Targets set to state:", result.data || []);
       } else {
         console.error("Failed to fetch company targets:", result.error);
         setTargets([]);
@@ -113,11 +109,7 @@ export default function RevenueAnalytics() {
   }, [viewType]); // Depend on viewType
 
   const handleTargetSuccess = () => {
-    console.log("🎯 Target success callback triggered, refreshing targets...");
     toast.success("Target saved successfully! Refreshing data...");
-
-    // Also log the current state
-    console.log("🔄 Current targets before refresh:", targets);
 
     // Add a small delay to ensure the target was saved before refetching
     setTimeout(() => {

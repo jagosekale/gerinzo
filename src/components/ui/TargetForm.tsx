@@ -65,7 +65,6 @@ export function TargetForm({ onSuccess }: TargetFormProps) {
         isActive: true,
       };
 
-      console.log("📤 Submitting company target:", requestData);
 
       // Use API endpoint for company targets
       const response = await fetch("/api/company-targets", {
@@ -77,7 +76,6 @@ export function TargetForm({ onSuccess }: TargetFormProps) {
       });
 
       const result = await response.json();
-      console.log("📥 Create result:", result);
 
       if (result.success) {
         const actionMessage =
@@ -86,7 +84,6 @@ export function TargetForm({ onSuccess }: TargetFormProps) {
             : "Target created successfully!";
 
         toast.success(result.message || actionMessage);
-        console.log(`✅ Company target ${result.action}:`, result);
 
         setFormData({
           targetType: "MONTHLY",

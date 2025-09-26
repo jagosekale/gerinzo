@@ -33,12 +33,9 @@ import { seedExpenses } from "./expenses";
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log("🌱 Starting database seeding...");
-  console.log("====================================");
 
   try {
     // 1. Seed basic data first (users, categories, products)
-    console.log("\n📋 Step 1: Seeding basic data...");
     const users = await seedUsers(prisma);
     const products = await seedCategoriesAndProducts(prisma);
     const customers = await seedCustomers(prisma);
@@ -51,7 +48,6 @@ async function main() {
     const ownerUser = users.find(user => user.role === "OWNER") || users[0];
 
     // 2. Seed business flow data (orders -> purchase orders -> invoices)
-    console.log("\n📋 Step 2: Seeding business flow data...");
     const orders = await seedOrders(prisma, customers, products, salesUser);
 
     // blockk=======================================
@@ -67,18 +63,13 @@ async function main() {
     await seedInvoiceItems(prisma, products, invoices);
 
     // 3. Seed operational data (delivery notes, payments, productions)
-    console.log("\n📋 Step 3: Seeding operational data...");
 
     await seedPayments(prisma, users, invoices);
 
     await seedProductions();
 
     // 4. Seed financial data (expenses)
-    console.log("\n📋 Step 4: Seeding financial data...");
     await seedExpenses();
-
-    console.log("\n✅ Database seeding completed successfully!");
-    console.log("====================================");
   } catch (error) {
     console.error("❌ Error during seeding:", error);
     throw error;

@@ -13,7 +13,6 @@ export async function seedOrders(
   products: Products[],
   salesUser: Users
 ): Promise<Orders[]> {
-  console.log("📝 Creating sample orders with updated discounts...");
 
   const createdOrders: Orders[] = []; // Array untuk menyimpan orders yang dibuat
 
@@ -52,9 +51,6 @@ export async function seedOrders(
         },
       },
     });
-    console.log(
-      `✅ Created order: ${newOrder.orderNumber} with total: ${totalAmount}`
-    );
     createdOrders.push(newOrder); // Tambahkan ke array
     return newOrder;
   };
@@ -201,6 +197,5 @@ export async function seedOrders(
     ]
   );
 
-  console.log("✅ Sample orders with variations created successfully.");
   return createdOrders; // Return array orders yang dibuat
 }

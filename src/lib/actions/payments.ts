@@ -348,16 +348,6 @@ export async function createPayment(data: PaymentFormData) {
           },
         });
 
-        console.log(
-          `Invoice ${
-            data.invoiceId
-          } status updated to ${invoiceStatusToSet} (payment cleared${
-            invoice.status === InvoiceStatus.DELIVERED
-              ? " and previously delivered"
-              : ""
-          })`
-        );
-
         // Update Order and PO status to COMPLETED when payment is CLEARED (regardless of delivery status)
         // If there's a related order, update its status to COMPLETED
         if (invoice.purchaseOrder?.order?.id) {
@@ -368,9 +358,6 @@ export async function createPayment(data: PaymentFormData) {
               completedAt: new Date(),
             },
           });
-          console.log(
-            `Order ${invoice.purchaseOrder.order.id} status updated to COMPLETED (payment cleared)`
-          );
         }
 
         // If there's a related purchase order, update its status to COMPLETED
@@ -627,15 +614,6 @@ export async function updatePayment(id: string, data: PaymentFormData) {
           },
         });
 
-        console.log(
-          `Invoice ${
-            data.invoiceId
-          } status updated to ${invoiceStatusToSet} (payment cleared${
-            targetInvoice.status === InvoiceStatus.DELIVERED
-              ? " and previously delivered"
-              : ""
-          })`
-        );
 
         // Update Order and PO status to COMPLETED when payment is CLEARED (regardless of delivery status)
         // If there's a related order, update its status to COMPLETED
@@ -647,9 +625,6 @@ export async function updatePayment(id: string, data: PaymentFormData) {
               completedAt: new Date(),
             },
           });
-          console.log(
-            `Order ${targetInvoice.purchaseOrder.order.id} status updated to COMPLETED (payment cleared)`
-          );
         }
 
         // If there's a related purchase order, update its status to COMPLETED
@@ -660,9 +635,6 @@ export async function updatePayment(id: string, data: PaymentFormData) {
               status: PurchaseOrderStatus.COMPLETED,
             },
           });
-          console.log(
-            `Purchase Order ${targetInvoice.purchaseOrderId} status updated to COMPLETED (payment cleared)`
-          );
         }
       }
 

@@ -120,8 +120,6 @@ const columns = [
 export default function InvoiceCancellationPage() {
   const data = useSharedData();
 
-  console.log(data);
-
   // Add safety checks for data
   if (!data) {
     return (

@@ -6,17 +6,11 @@ import db from "@/lib/db";
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    console.log("📝 Received POST request body:", body);
 
     const { targetType, targetPeriod, targetAmount, isActive } = body;
 
     // Validate required fields
     if (!targetType || !targetPeriod || !targetAmount) {
-      console.log("❌ Validation failed - missing fields:", {
-        targetType: !!targetType,
-        targetPeriod: !!targetPeriod,
-        targetAmount: !!targetAmount,
-      });
       return NextResponse.json(
         {
           success: false,
@@ -26,7 +20,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    console.log("✅ Validation passed, calling createCompanyTarget...");
 
     // Create company target using the server action
     const result = await createCompanyTarget({
@@ -36,12 +29,10 @@ export async function POST(request: NextRequest) {
       isActive: isActive !== undefined ? isActive : true,
     });
 
-    console.log("📊 createCompanyTarget result:", result);
 
     if (result.success) {
       return NextResponse.json(result);
     } else {
-      console.log("❌ createCompanyTarget failed:", result.error);
       return NextResponse.json(result, { status: 400 });
     }
   } catch (error) {

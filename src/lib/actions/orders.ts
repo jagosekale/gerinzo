@@ -415,18 +415,6 @@ export async function getOrders({
       order_items: order.orderItems,
     }));
 
-    console.log("=== GET ORDERS RESULT ===");
-    console.log("Orders found:", transformedOrders.length);
-    if (transformedOrders.length > 0) {
-      console.log("First order sample:", {
-        id: transformedOrders[0].id,
-        totalAmount: transformedOrders[0].totalAmount,
-        totalDiscount: transformedOrders[0].totalDiscount,
-        discountType: transformedOrders[0].discountType,
-        discountUnit: transformedOrders[0].discountUnit,
-      });
-    }
-    console.log("=== END GET ORDERS ===");
 
     return {
       success: true,
@@ -606,18 +594,6 @@ export async function getOrderById(orderId: string) {
       order_items: order.orderItems,
     };
 
-    console.log("=== LOADED ORDER FROM DB ===");
-    console.log(
-      "Order items discounts from DB:",
-      order.orderItems.map(item => ({
-        productName: item.products.name,
-        discount: item.discount,
-        discountType: item.discountType, // Show actual discountType value
-        discountTypeType: typeof item.discountType, // Show type
-      }))
-    );
-    console.log("=== END DB LOAD ===");
-
     return {
       success: true,
       data: transformedOrder,
@@ -668,20 +644,6 @@ export async function updateOrder({
   }>;
 }) {
   try {
-    console.log("=== UPDATE ORDER START ===");
-    console.log("orderId:", orderId);
-    console.log("discountType:", discountType);
-    console.log("discountUnit:", discountUnit);
-    console.log("totalDiscount received:", totalDiscount);
-    console.log(
-      "items with discounts:",
-      items.map(item => ({
-        productId: item.productId,
-        discount: item.discount,
-      }))
-    );
-    console.log("=== UPDATE ORDER DEBUG END ===");
-
     // Check if order exists and can be edited
     const existingOrder = await db.orders.findUnique({
       where: { id: orderId },
@@ -763,12 +725,6 @@ export async function updateOrder({
     const finalTotalDiscount = totalItemDiscounts + orderLevelDiscount;
     const totalAmount = subtotal - finalTotalDiscount + (shippingCost || 0);
 
-    console.log("=== SERVER TOTAL CALCULATION ===");
-    console.log("discountType:", discountType);
-    console.log("discountUnit:", discountUnit);
-    console.log("calculatedTotalAmount:", totalAmount);
-    console.log("shippingCost:", shippingCost);
-    console.log("=== END SERVER CALCULATION ===");
 
     // Update customer data if provided
     if (customerName || customerEmail || customerPhone) {
@@ -800,19 +756,12 @@ export async function updateOrder({
       },
     });
 
-    console.log("=== ORDER UPDATED IN DB ===");
-    console.log("totalDiscount saved to DB:", updatedOrder.totalDiscount);
-    console.log("discountType saved to DB:", updatedOrder.discountType);
-    console.log("discountUnit saved to DB:", updatedOrder.discountUnit);
-    console.log("=== END DB UPDATE LOG ===");
-
     // Handle order items - delete existing and create new ones
     await db.orderItems.deleteMany({
       where: { orderId },
     });
 
     // Create new order items
-    console.log("Creating order items:", items);
     for (const item of items) {
       // Get product to fetch selling price
       const product = await db.products.findUnique({
@@ -825,12 +774,6 @@ export async function updateOrder({
 
       const productPrice = product.sellingPrice || 0;
 
-      console.log("Creating item:", {
-        productId: item.productId,
-        quantity: item.quantity,
-        price: productPrice,
-        discount: item.discount,
-      });
 
       await db.orderItems.create({
         data: {
