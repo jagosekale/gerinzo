@@ -822,83 +822,9 @@ export default function EditInvoicePage() {
     }
   };
 
-  // const handleSubmit = async (event: React.FormEvent) => {
-  //   event.preventDefault(); // Prevent default form submission
-
-  //   if (!validateForm()) {
-  //     toast.error("Mohon periksa kembali form yang diisi");
-  //     return;
-  //   }
-
-  //   setIsSubmitting(true);
-  //   try {
-  //     const invoiceData = {
-  //       code: formData.code,
-  //       invoiceDate: new Date(formData.invoiceDate),
-  //       dueDate: formData.dueDate ? new Date(formData.dueDate) : null,
-  //       status: formData.status as any,
-  //       type: formData.type,
-  //       subtotal: formData.subtotal,
-  //       tax: formData.tax,
-  //       taxPercentage: formData.taxPercentage,
-  //       discount: formData.discount,
-  //       discountType: formData.discountType,
-  //       shippingCost: formData.shippingCost,
-  //       totalAmount: formData.totalAmount,
-  //       notes: formData.notes || undefined,
-  //       customerId: formData.customerId || null,
-  //       purchaseOrderId: formData.purchaseOrderId || undefined,
-  //       createdBy: formData.createdBy,
-  //       useDeliveryNote: formData.useDeliveryNote,
-  //       items: formData.items,
-  //     };
-
-  //     // Debug logging
-  //     console.log("=== SUBMITTING INVOICE UPDATE ===");
-  //     console.log("Invoice ID:", invoiceId);
-  //     console.log("Form Data Items:", formData.items);
-  //     console.log("Invoice Data being sent:", invoiceData);
-
-  //     // Use current user ID for updatedBy
-  //     const updatedBy = user?.id || formData.createdBy;
-
-  //     const result = await updateInvoice(invoiceId, invoiceData, updatedBy);
-
-  //     if (result.success) {
-  //       toast.success("Invoice berhasil diperbarui!");
-  //       router.push("/sales/invoice");
-  //     }
-  //   } catch (error: any) {
-  //     console.error("Error updating invoice:", error);
-  //     toast.error(error.message || "Gagal memperbarui invoice");
-  //   } finally {
-  //     setIsSubmitting(false);
-  //   }
-  // };
-
   const handleCancel = () => {
     router.push("/sales/invoice");
   };
-
-  // const handleDelete = async () => {
-  //   setIsDeleting(true);
-  //   try {
-  //     const result = await deleteInvoice(invoiceId, user?.id || "unknown");
-
-  //     if (result.success) {
-  //       toast.success("Invoice deleted successfully");
-  //       router.push("/sales/invoice");
-  //     } else {
-  //       toast.error("Failed to delete invoice");
-  //     }
-  //   } catch (error) {
-  //     console.error("Error deleting invoice:", error);
-  //     toast.error("Failed to delete invoice");
-  //   } finally {
-  //     setIsDeleting(false);
-  //     setShowDeleteModal(false);
-  //   }
-  // };
 
   // Auto-fill customer and items when purchase order is selected
   // BUT ONLY if data is not already loaded from existing invoice

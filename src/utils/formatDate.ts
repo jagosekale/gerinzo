@@ -18,4 +18,3 @@ export const formatDate = (date: Date | string, options: Intl.DateTimeFormatOpti
 
 // Example usage
 // const formattedDate = formatDate(new Date());
-// console.log(formattedDate); // Output example: 18 Juli 2025

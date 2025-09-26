@@ -201,17 +201,6 @@ export default function EditOrderPage({
 
 
         setItems(formItems);
-
-        // Debug calculations after items are set
-        setTimeout(() => {
-          console.log("=== FRONTEND CALCULATION DEBUG ===");
-          console.log("orderDiscount:", orderDiscount);
-          console.log("orderDiscountUnit:", orderDiscountUnit);
-          console.log("Subtotal:", calculateSubtotal());
-          console.log("Item discounts:", calculateItemDiscounts());
-          console.log("Final total:", calculateTotal());
-          console.log("=== END FRONTEND DEBUG ===");
-        }, 100);
       } else {
         toast.error("Order tidak ditemukan");
         router.push("/sales/order-history");
@@ -290,9 +279,6 @@ export default function EditOrderPage({
       }
 
       if (field === "discount") {
-        console.log(
-          `Updating discount for item ${index}: input="${value}", parsed=${numValue}`
-        );
       }
       updatedItems[index][field] = numValue;
     } else {
@@ -417,27 +403,6 @@ export default function EditOrderPage({
 
       startTransition(async () => {
         try {
-          console.log("=== SUBMITTING ORDER EDIT ===");
-          console.log("orderDiscount:", orderDiscount);
-          console.log("orderDiscountUnit:", orderDiscountUnit);
-
-          console.log("calculatedSubtotal:", calculateSubtotal());
-          console.log("calculatedItemDiscounts:", calculateItemDiscounts());
-          console.log("calculatedOrderDiscount:", calculateOrderDiscount());
-          console.log("Frontend calculated total amount:", calculateTotal());
-          console.log(
-            "Submitting order with items:",
-            items.map(item => ({
-              productId: item.productId,
-              productName: item.productName,
-              quantity: item.quantity,
-              crates: item.crates,
-              price: item.price,
-              discount: item.discount,
-              discountType: item.discountType,
-            }))
-          );
-          console.log("=== END SUBMIT DEBUG ===");
 
           const result = await updateOrder({
             orderId: resolvedParams.id,

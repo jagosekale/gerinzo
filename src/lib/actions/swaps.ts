@@ -591,7 +591,6 @@ export async function createSwap(data: SwapData) {
     // Convert swapGroups to swapDetails for database operations
     const swapDetails = convertSwapGroupsToDetails(data.swapGroups);
 
-    // console.log(swapDetails);
 
     // Start transaction
     const result = await db.$transaction(async tx => {
@@ -1246,14 +1245,12 @@ async function recalculateInvoiceTotals(tx: any, invoiceId: string) {
     throw new Error("Invoice not found for total recalculation");
   }
 
-  // console.log(invoice.invoiceItems);
 
   // Calculate new subtotal from all invoice items
   const newSubtotal = invoice.invoiceItems.reduce(
     (sum: number, item: any) => sum + item.totalPrice,
     0
   );
-  // console.log(newSubtotal);
 
   // Calculate discount amount
   let discountAmount = 0;
@@ -1266,7 +1263,6 @@ async function recalculateInvoiceTotals(tx: any, invoiceId: string) {
   // Calculate total amount
   const totalAmount = newSubtotal - discountAmount + invoice.shippingCost;
 
-  // console.log(totalAmount);
 
   // Calculate remaining amount
   const remainingAmount = totalAmount - invoice.paidAmount;
