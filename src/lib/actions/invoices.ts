@@ -894,19 +894,6 @@ async function updateStockMovements(
   return updatedMovements;
 }
 
-// Helper function to calculate final price for each item after discount
-function calculateItemFinalPrice(item: InvoiceItemFormData): number {
-  const subtotal = item.quantity * item.price;
-
-  if (item.discountType === DiscountValueType.PERCENTAGE) {
-    const discountAmount = (subtotal * item.discount) / 100;
-    return subtotal - discountAmount;
-  } else {
-    // AMOUNT discount
-    return subtotal - item.discount;
-  }
-}
-
 // Helper function to calculate actual discount for invoice
 function calculateInvoiceActualDiscount(
   subtotal: number,
@@ -914,21 +901,19 @@ function calculateInvoiceActualDiscount(
   discountType: DiscountValueType
 ): number {
   if (discountType === DiscountValueType.PERCENTAGE) {
-    return (subtotal * discount) / 100;
+    return Math.round((subtotal * discount) / 100);
   } else {
     // AMOUNT discount
-    return discount;
+    return Math.round(discount);
   }
 }
 
-// Helper function to process invoice items with calculated values
+// Helper function to process invoice items - tidak perlu lagi hitung finalPrice di backend
 function processInvoiceItems(
   items: InvoiceItemFormData[]
 ): InvoiceItemFormData[] {
-  return items.map(item => ({
-    ...item,
-    finalPrice: calculateItemFinalPrice(item),
-  }));
+  // Return items as is, karena finalPrice sudah dihitung di frontend
+  return items;
 }
 
 // Create new invoice
@@ -944,15 +929,11 @@ export async function createInvoice(data: InvoiceFormData) {
       throw new Error(`Stock validation failed: ${errorMessages}`);
     }
 
-    // Process items to calculate finalPrice
+    // Process items - finalPrice sudah dikirim dari frontend
     const processedItems = processInvoiceItems(data.items);
 
-    // Calculate actual discount for invoice
-    const actualDiscount = calculateInvoiceActualDiscount(
-      data.subtotal,
-      data.discount,
-      data.discountType
-    );
+    // actualDiscount sudah dikirim dari frontend, tidak perlu hitung lagi
+    const actualDiscount = data.actualDiscount || 0;
 
     const remainingAmount = data.totalAmount - 0; // paidAmount starts at 0
 
@@ -1058,15 +1039,11 @@ export async function updateInvoice(
       throw new Error(`Stock validation failed: ${errorMessages}`);
     }
 
-    // Process items to calculate finalPrice
+    // Process items - finalPrice sudah dikirim dari frontend
     const processedItems = processInvoiceItems(data.items);
 
-    // Calculate actual discount for invoice
-    const actualDiscount = calculateInvoiceActualDiscount(
-      data.subtotal,
-      data.discount,
-      data.discountType
-    );
+    // actualDiscount sudah dikirim dari frontend, tidak perlu hitung lagi
+    const actualDiscount = data.actualDiscount || 0;
 
     const result = await db.$transaction(async tx => {
       // Get current invoice to preserve paidAmount and fetch existing items for stock reversal

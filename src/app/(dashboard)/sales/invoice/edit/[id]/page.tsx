@@ -53,6 +53,7 @@ interface InvoiceItemFormData {
   discount: number;
   discountType: "AMOUNT" | "PERCENTAGE";
   totalPrice: number;
+  finalPrice?: number; // harga setelah diskon per 1 unit
 }
 
 interface InvoiceFormData {
@@ -68,6 +69,7 @@ interface InvoiceFormData {
   discount: number;
   discountType: "AMOUNT" | "PERCENTAGE";
   discountDetail?: string;
+  actualDiscount?: number; // nilai diskon yang sesungguhnya
   shippingCost: number;
   totalAmount: number;
   notes: string;
@@ -228,6 +230,24 @@ export default function EditInvoicePage() {
         return (price * discount) / 100;
       }
       return discount;
+    },
+    []
+  );
+
+  // Fungsi untuk menghitung final price per satuan (bukan per quantity)
+  const calculateFinalPrice = React.useCallback(
+    (
+      price: number,
+      discount: number,
+      discountType: "AMOUNT" | "PERCENTAGE"
+    ) => {
+      if (discountType === "PERCENTAGE") {
+        const discountAmount = (price * discount) / 100;
+        return Math.round(price - discountAmount);
+      } else {
+        // AMOUNT discount per unit
+        return Math.round(price - discount);
+      }
     },
     []
   );
@@ -494,6 +514,25 @@ export default function EditInvoicePage() {
 
     setIsSubmitting(true);
     try {
+      // Calculate actual discount
+      const actualDiscount = Math.round(
+        calculateOrderLevelDiscount(
+          formData.subtotal,
+          formData.discount,
+          formData.discountType
+        )
+      );
+
+      // Process items to include finalPrice per unit
+      const processedItems = formData.items.map(item => ({
+        ...item,
+        finalPrice: calculateFinalPrice(
+          item.price,
+          item.discount,
+          item.discountType
+        ),
+      }));
+
       const invoiceData = {
         code: formData.code,
         invoiceDate: new Date(formData.invoiceDate),
@@ -506,6 +545,7 @@ export default function EditInvoicePage() {
         taxAmount: formData.taxAmount, // Nominal pajak yang akan disimpan
         discount: formData.discount,
         discountType: formData.discountType,
+        actualDiscount, // nilai diskon yang sesungguhnya
         shippingCost: formData.shippingCost,
         totalAmount: formData.totalAmount,
         notes: formData.notes || undefined,
@@ -513,7 +553,7 @@ export default function EditInvoicePage() {
         purchaseOrderId: formData.purchaseOrderId || undefined,
         createdBy: formData.createdBy,
         useDeliveryNote: formData.useDeliveryNote,
-        items: formData.items,
+        items: processedItems,
       };
 
       const result = await updateInvoice(
@@ -1757,6 +1797,18 @@ export default function EditInvoicePage() {
                       )}
                     </span>
                   </div>
+                  {/* Hidden input untuk actual discount */}
+                  <input
+                    type="hidden"
+                    name="actualDiscount"
+                    value={Math.round(
+                      calculateOrderLevelDiscount(
+                        formData.subtotal,
+                        formData.discount,
+                        formData.discountType
+                      )
+                    )}
+                  />
                   <div className="flex justify-between text-sm border-t pt-2 border-gray-200 dark:border-gray-600">
                     <span className="text-gray-700 dark:text-gray-300 font-medium">
                       Total Potongan:

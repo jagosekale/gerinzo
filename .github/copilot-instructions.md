@@ -1,17 +1,32 @@
-1.karena ada pengecekan di total invoice tidak boleh kurang dari qty total invoice maka tidak bisa 
-kasus:
-stok barang 1 itu ada 50 dan saya sudah membuat tukar barang 1 25 dengan barang 2 50
-dan kemdian saya ingin mengeditnya menjadi
-barnag pada invoice saat ini
-barang 1 setelah pembuatan tukar yang pertama adalah 25 
-barang 2 setelah pembuatan tukar yang pertama adalah 50
+# Perbaikan logika
+Saya telah menambahkan kolom baru pada database untuk actualDiscount pada table invoices, dan finalPrice pada tabel invoiceItems
 
-saat edit barang 1 seharusnya masih bisa tukar 50 yakan?
-dan untuk barang 2 stok awalnya adalah 500 tetapi setelah tukar menjadi 450 jadi masih bisa tukar dengan barang 500 tersebut yakan?
+## Penambahan kolom database
+- kolom actualDiscount adalah menghitung diskon setelah semua item di dijumlahkan dan actualDiscount ini juga juga berbentuk rupiah jadi meskipun diskon yang menggunakan persen itu akan menjadi rupiah dan di simpan pada kolom actualDiscount
 
-jadi kekurangannya disini adalah quantity barang invoie dan barang tukar ini seharusnya ditotal kembali ke qty invoice dan stok produk yakan?
+- kolom finalPrice ini untuk menghitung barang setelah diskon dari setiap barang per pcs atau 1 kuantiti dan finalPrice ini juga juga berbentuk rupiah jadi meskipun diskon yang menggunakan persen itu akan menjadi rupiah dan di simpan pada kolom actualDiscount
 
+## Masalah
+Masalah yang saya hadapi saat ini adalah saat ada pengembalian barang ke gudang pada sistem masih mengurangi harga barang dengan harga aslinya tanpa menghitung diskon sehingga total pada invoice itu tidak akurat, begitu juga perhitungan total invoice saat ini sistem saya belum membaca diskon keseluruhan setelah menghitung ulang diskon.
 
-2.ini juga terjadi pada item pengganti yaitu jika stok saat ini adalah 0 maka tidak bisa kirim padahal masih ada history sebelumnya 
-misal barang 2 setelah penuakaran 50 adalah 0
-nah pada form edit ini barang 2 tidak dapat diproses lagi padahal harusnya masih bisa tetapi saya ingin menambahkan barang pengganti lainnya.
+## Solusi
+Sehingga untuk mengatasinya saya membuat kolom baru yaitu finalPrice untuk menghitung harga item per 1 kuantiti supaya pengembalian barang dengan akurat.dan menambahkan actualDiscount untuk menghitung ulang total Diskon lebih akurat lagi.
+
+## Modul yang harus di Perbaiki
+ini adalah modul yang ada pengembalian barang serta perhitungan ulang total invoice: 
+
+1. Credit Note (retur barang): 
+Perbaiki dengan memperhatikan finalPrice dan ActualDiscount. 
+   * Fungsi create
+   * Fungsi delete
+
+2. Tukar Barang (tukar guling):
+Perbaiki hanya memperhatikan ActualDiscount. 
+   * Form create
+   * Fungsi create
+
+Perbaiki dengan memperhatikan finalPrice dan ActualDiscount. 
+   final price di perhatikan saat ada perubahan atau penghapusan item lama yang akan dimasukkan ke invoice
+   * Form edit
+   * Fungsi update
+   * Fungsi delete
