@@ -170,7 +170,7 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
     // For old items in EDIT mode:
     // The invoice.quantity already reflects the reduced quantity after the swap
     // To get the original available quantity, we need to add back what was swapped
-    selectedInvoice.invoiceItems?.forEach(invoiceItem => {
+    selectedInvoice.invoiceItems?.forEach((invoiceItem) => {
       const currentQtyInInvoice = invoiceItem.quantity; // This is already reduced by previous swap
 
       // Find how much of this item was taken by the current swap being edited
@@ -196,7 +196,7 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
     });
 
     // For replacement items: current stock + quantity that was taken for current swap being edited
-    availableProducts.forEach(product => {
+    availableProducts.forEach((product) => {
       const currentStock = product.currentStock;
 
       // Find how much of this item was taken for current swap being edited
@@ -235,7 +235,7 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
     const originalSwappedItemsTotal = formData.oldItems.reduce(
       (sum, oldItem) => {
         const invoiceItem = selectedInvoice.invoiceItems?.find(
-          item => item.products.id === oldItem.oldItemId
+          (item) => item.products.id === oldItem.oldItemId
         );
         if (invoiceItem) {
           // Calculate based on quantity being swapped using cost (harga produksi), not price
@@ -254,8 +254,7 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
     );
 
     // Use baseTotal from existing swap as the original invoice total (before any swaps)
-    const originalInvoiceTotal =
-      existingSwap.baseTotal;
+    const originalInvoiceTotal = existingSwap.baseTotal;
 
     // For edit mode, we need to reconstruct the original subtotal, shipping, and discount
     const currentShipping = selectedInvoice.shippingCost || 0;
@@ -396,7 +395,7 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
       return;
     }
 
-    setFormData(prev => ({
+    setFormData((prev) => ({
       ...prev,
       invoiceId,
       oldItems: [],
@@ -415,11 +414,11 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
           const deadlineDate = new Date(invoice.dueDate)
             .toISOString()
             .split("T")[0];
-          setFormData(prev => ({ ...prev, deadline: deadlineDate }));
+          setFormData((prev) => ({ ...prev, deadline: deadlineDate }));
         }
 
         // Automatically add one row for old items and replacement items
-        setFormData(prev => ({
+        setFormData((prev) => ({
           ...prev,
           oldItems: [{ oldItemId: "", quantity: 1, costPerItem: 0 }],
           replacementItems: [
@@ -441,13 +440,13 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
     setFormData({ ...formData, [field]: value });
 
     if (formErrors[field as keyof SwapFormErrors]) {
-      setFormErrors(prevErrors => ({ ...prevErrors, [field]: undefined }));
+      setFormErrors((prevErrors) => ({ ...prevErrors, [field]: undefined }));
     }
   };
 
   // Add old item
   const addOldItem = () => {
-    setFormData(prev => ({
+    setFormData((prev) => ({
       ...prev,
       oldItems: [
         ...prev.oldItems,
@@ -458,7 +457,7 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
 
   // Remove old item
   const removeOldItem = (index: number) => {
-    setFormData(prev => ({
+    setFormData((prev) => ({
       ...prev,
       oldItems: prev.oldItems.filter((_, i) => i !== index),
     }));
@@ -476,7 +475,7 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
     // Update cost when item is selected
     if (field === "oldItemId" && value) {
       const selectedItem = selectedInvoice?.invoiceItems?.find(
-        item => item.products.id === value
+        (item) => item.products.id === value
       );
       if (selectedItem) {
         // Untuk oldItems, gunakan harga invoice (bukan cost produksi)
@@ -488,12 +487,12 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
       }
     }
 
-    setFormData(prev => ({ ...prev, oldItems: newItems }));
+    setFormData((prev) => ({ ...prev, oldItems: newItems }));
   };
 
   // Add replacement item
   const addReplacementItem = () => {
-    setFormData(prev => ({
+    setFormData((prev) => ({
       ...prev,
       replacementItems: [
         ...prev.replacementItems,
@@ -504,7 +503,7 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
 
   // Remove replacement item
   const removeReplacementItem = (index: number) => {
-    setFormData(prev => ({
+    setFormData((prev) => ({
       ...prev,
       replacementItems: prev.replacementItems.filter((_, i) => i !== index),
     }));
@@ -522,7 +521,7 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
     // Update price when item is selected
     if (field === "replacementItemId" && value) {
       const selectedProduct = availableProducts.find(
-        product => product.id === value
+        (product) => product.id === value
       );
       if (selectedProduct) {
         const sellingPrice = getSellingPrice(selectedProduct);
@@ -530,14 +529,14 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
       }
     }
 
-    setFormData(prev => ({ ...prev, replacementItems: newItems }));
+    setFormData((prev) => ({ ...prev, replacementItems: newItems }));
   };
 
   // Get already selected old item IDs (excluding current index)
   const getSelectedOldItemIds = (excludeIndex?: number): string[] => {
     return formData.oldItems
       .map((item, index) => (index !== excludeIndex ? item.oldItemId : null))
-      .filter(id => id && id !== "") as string[];
+      .filter((id) => id && id !== "") as string[];
   };
 
   // Get already selected replacement item IDs (excluding current index)
@@ -546,7 +545,7 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
       .map((item, index) =>
         index !== excludeIndex ? item.replacementItemId : null
       )
-      .filter(id => id && id !== "") as string[];
+      .filter((id) => id && id !== "") as string[];
   };
 
   // Validate form
@@ -575,10 +574,10 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
 
     // Validate quantities are greater than 0
     const hasInvalidOldQuantity = formData.oldItems.some(
-      item => !item.oldItemId || item.quantity <= 0
+      (item) => !item.oldItemId || item.quantity <= 0
     );
     const hasInvalidReplacementQuantity = formData.replacementItems.some(
-      item => !item.replacementItemId || item.quantity <= 0
+      (item) => !item.replacementItemId || item.quantity <= 0
     );
 
     if (hasInvalidOldQuantity) {
@@ -603,7 +602,7 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
 
         if (availableOldQty < oldItem.quantity) {
           const oldProduct = selectedInvoice?.invoiceItems?.find(
-            item => item.products.id === oldItem.oldItemId
+            (item) => item.products.id === oldItem.oldItemId
           )?.products;
           const productName =
             oldProduct?.name || `Product ID: ${oldItem.oldItemId}`;
@@ -618,7 +617,7 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
           ] || 0;
         if (availableReplacementQty < replacementItem.quantity) {
           const replacementProduct = availableProducts.find(
-            p => p.id === replacementItem.replacementItemId
+            (p) => p.id === replacementItem.replacementItemId
           );
           errors.validation = `Stok item pengganti "${replacementProduct?.name}" tidak mencukupi. Tersedia: ${availableReplacementQty}, Dibutuhkan: ${replacementItem.quantity}`;
           break;
@@ -783,7 +782,7 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
                 name="code"
                 placeholder="Masukkan kode tukar guling"
                 value={formData.code}
-                onChange={e => handleInputChange("code", e.target.value)}
+                onChange={(e) => handleInputChange("code", e.target.value)}
                 disabled={isSubmitting}
                 className={formErrors.code ? "border-red-500" : ""}
               />
@@ -796,7 +795,7 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
             >
               <InputDate
                 value={formData.swapDate ? new Date(formData.swapDate) : null}
-                onChange={date => {
+                onChange={(date) => {
                   const dateString = date
                     ? date.toISOString().split("T")[0]
                     : "";
@@ -829,7 +828,7 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
                   placeholder="-- Pilih Invoice --"
                   searchable={true}
                   searchPlaceholder="Cari invoice atau customer..."
-                  options={availableInvoices.map(invoice => ({
+                  options={availableInvoices.map((invoice) => ({
                     value: invoice.id,
                     label: `${invoice.code} - ${
                       invoice.customer?.name || "No customer"
@@ -842,7 +841,7 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
             <FormField label="Deadline Invoice">
               <InputDate
                 value={formData.deadline ? new Date(formData.deadline) : null}
-                onChange={value =>
+                onChange={(value) =>
                   handleInputChange(
                     "deadline",
                     value ? value.toISOString().split("T")[0] : ""
@@ -861,7 +860,7 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
             <InputTextArea
               name="notes"
               value={formData.notes}
-              onChange={e => handleInputChange("notes", e.target.value)}
+              onChange={(e) => handleInputChange("notes", e.target.value)}
               placeholder="Catatan tambahan (opsional)"
               rows={3}
             />
@@ -896,7 +895,8 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
                   {formData.oldItems.map((item, index) => {
                     // Try to find the selected item in invoice items first
                     let selectedItem = selectedInvoice.invoiceItems?.find(
-                      invoiceItem => invoiceItem.products.id === item.oldItemId
+                      (invoiceItem) =>
+                        invoiceItem.products.id === item.oldItemId
                     );
 
                     // If not found and we have existing swap data, try to find from existing swap details
@@ -930,7 +930,7 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
                           </label>
                           <select
                             value={item.oldItemId}
-                            onChange={e =>
+                            onChange={(e) =>
                               handleOldItemChange(
                                 index,
                                 "oldItemId",
@@ -943,7 +943,7 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
                             {/* Show currently selected item even if not in available list */}
                             {item.oldItemId &&
                               !selectedInvoice.invoiceItems?.find(
-                                invoiceItem =>
+                                (invoiceItem) =>
                                   invoiceItem.products.id === item.oldItemId
                               ) && (
                                 <option value={item.oldItemId}>
@@ -952,7 +952,7 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
                                 </option>
                               )}
                             {selectedInvoice.invoiceItems
-                              ?.filter(invoiceItem => {
+                              ?.filter((invoiceItem) => {
                                 const selectedIds =
                                   getSelectedOldItemIds(index);
                                 // Include current item even if it's "selected" elsewhere
@@ -963,7 +963,7 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
                                   invoiceItem.products.id === item.oldItemId
                                 );
                               })
-                              .map(invoiceItem => (
+                              .map((invoiceItem) => (
                                 <option
                                   key={invoiceItem.id}
                                   value={invoiceItem.products.id}
@@ -1002,7 +1002,7 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
                                   min="0"
                                   max={maxQty}
                                   value={item.quantity.toString()}
-                                  onChange={e =>
+                                  onChange={(e) =>
                                     handleOldItemChange(
                                       index,
                                       "quantity",
@@ -1029,7 +1029,7 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
                             {(() => {
                               const selectedItem =
                                 selectedInvoice?.invoiceItems?.find(
-                                  invoiceItem =>
+                                  (invoiceItem) =>
                                     invoiceItem.products.id === item.oldItemId
                                 );
 
@@ -1084,7 +1084,7 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
                   {formData.replacementItems.map((item, index) => {
                     // Try to find the selected product in available products first
                     let selectedProduct = availableProducts.find(
-                      product => product.id === item.replacementItemId
+                      (product) => product.id === item.replacementItemId
                     );
 
                     // If not found and we have existing swap data, try to find from existing swap details
@@ -1114,7 +1114,7 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
                           </label>
                           <select
                             value={item.replacementItemId}
-                            onChange={e =>
+                            onChange={(e) =>
                               handleReplacementItemChange(
                                 index,
                                 "replacementItemId",
@@ -1127,7 +1127,8 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
                             {/* Show currently selected item even if not in available list */}
                             {item.replacementItemId &&
                               !availableProducts.find(
-                                product => product.id === item.replacementItemId
+                                (product) =>
+                                  product.id === item.replacementItemId
                               ) && (
                                 <option value={item.replacementItemId}>
                                   {selectedProduct?.name ||
@@ -1135,7 +1136,7 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
                                 </option>
                               )}
                             {availableProducts
-                              .filter(product => {
+                              .filter((product) => {
                                 // Get available quantities including swap history
                                 const availableQuantities =
                                   getAvailableQuantities();
@@ -1158,7 +1159,7 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
                                   notAlreadySelected
                                 );
                               })
-                              .map(product => {
+                              .map((product) => {
                                 const availableQuantities =
                                   getAvailableQuantities();
                                 const availableQty =
@@ -1231,7 +1232,7 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
                                   min="0"
                                   max={maxQty}
                                   value={item.quantity.toString()}
-                                  onChange={e =>
+                                  onChange={(e) =>
                                     handleReplacementItemChange(
                                       index,
                                       "quantity",
@@ -1403,6 +1404,40 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
                           <div className="space-y-2 text-sm">
                             <div className="flex justify-between items-center">
                               <span className="text-gray-600 dark:text-gray-400">
+                                Subtotal original:
+                              </span>
+                              <span className="font-medium text-gray-900 dark:text-white">
+                                {formatRupiah(
+                                  (() => {
+                                    const currentShipping =
+                                      selectedInvoice.shippingCost || 0;
+                                    const currentDiscount =
+                                      selectedInvoice.discount || 0;
+                                    const currentDiscountType =
+                                      selectedInvoice.discountType;
+                                    const originalInvoiceTotal =
+                                      existingSwap?.baseTotal || 0;
+
+                                    let originalSubtotal =
+                                      originalInvoiceTotal - currentShipping;
+                                    if (currentDiscountType === "PERCENTAGE") {
+                                      originalSubtotal =
+                                        (originalInvoiceTotal -
+                                          currentShipping) /
+                                        (1 - currentDiscount / 100);
+                                    } else {
+                                      originalSubtotal =
+                                        originalInvoiceTotal -
+                                        currentShipping +
+                                        currentDiscount;
+                                    }
+                                    return originalSubtotal;
+                                  })()
+                                )}
+                              </span>
+                            </div>
+                            <div className="flex justify-between items-center">
+                              <span className="text-gray-600 dark:text-gray-400">
                                 Nilai item yang ditukar:
                               </span>
                               <span className="font-medium text-red-600">
@@ -1424,9 +1459,111 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
                               </span>
                             </div>
                             <div className="border-t pt-2 border-gray-200 dark:border-gray-600">
+                              <div className="flex justify-between items-center">
+                                <span className="text-gray-600 dark:text-gray-400">
+                                  Subtotal baru:
+                                </span>
+                                <span className="font-medium text-gray-900 dark:text-white">
+                                  {formatRupiah(
+                                    (() => {
+                                      const currentShipping =
+                                        selectedInvoice.shippingCost || 0;
+                                      const currentDiscount =
+                                        selectedInvoice.discount || 0;
+                                      const currentDiscountType =
+                                        selectedInvoice.discountType;
+                                      const originalInvoiceTotal =
+                                        existingSwap?.baseTotal || 0;
+
+                                      let originalSubtotal =
+                                        originalInvoiceTotal - currentShipping;
+                                      if (
+                                        currentDiscountType === "PERCENTAGE"
+                                      ) {
+                                        originalSubtotal =
+                                          (originalInvoiceTotal -
+                                            currentShipping) /
+                                          (1 - currentDiscount / 100);
+                                      } else {
+                                        originalSubtotal =
+                                          originalInvoiceTotal -
+                                          currentShipping +
+                                          currentDiscount;
+                                      }
+
+                                      const itemDifference =
+                                        invoiceCalc.newReplacementItemsTotal -
+                                        invoiceCalc.originalSwappedItemsTotal;
+                                      return originalSubtotal + itemDifference;
+                                    })()
+                                  )}
+                                </span>
+                              </div>
+                            </div>
+                            <div className="flex justify-between items-center">
+                              <span className="text-gray-600 dark:text-gray-400">
+                                Diskon (
+                                {selectedInvoice.discountType === "PERCENTAGE"
+                                  ? `${selectedInvoice.discount}%`
+                                  : "Nominal"}
+                                ):
+                              </span>
+                              <span className="font-medium text-orange-600">
+                                -
+                                {formatRupiah(
+                                  (() => {
+                                    const currentShipping =
+                                      selectedInvoice.shippingCost || 0;
+                                    const currentDiscount =
+                                      selectedInvoice.discount || 0;
+                                    const currentDiscountType =
+                                      selectedInvoice.discountType;
+                                    const originalInvoiceTotal =
+                                      existingSwap?.baseTotal || 0;
+
+                                    let originalSubtotal =
+                                      originalInvoiceTotal - currentShipping;
+                                    if (currentDiscountType === "PERCENTAGE") {
+                                      originalSubtotal =
+                                        (originalInvoiceTotal -
+                                          currentShipping) /
+                                        (1 - currentDiscount / 100);
+                                    } else {
+                                      originalSubtotal =
+                                        originalInvoiceTotal -
+                                        currentShipping +
+                                        currentDiscount;
+                                    }
+
+                                    const itemDifference =
+                                      invoiceCalc.newReplacementItemsTotal -
+                                      invoiceCalc.originalSwappedItemsTotal;
+                                    const newSubtotal =
+                                      originalSubtotal + itemDifference;
+
+                                    if (currentDiscountType === "PERCENTAGE") {
+                                      return (
+                                        (newSubtotal * currentDiscount) / 100
+                                      );
+                                    } else {
+                                      return currentDiscount;
+                                    }
+                                  })()
+                                )}
+                              </span>
+                            </div>
+                            <div className="flex justify-between items-center">
+                              <span className="text-gray-600 dark:text-gray-400">
+                                Ongkos kirim:
+                              </span>
+                              <span className="font-medium text-blue-600">
+                                +{formatRupiah(selectedInvoice.shippingCost)}
+                              </span>
+                            </div>
+                            <div className="border-t pt-2 border-gray-200 dark:border-gray-600">
                               <div className="flex justify-between items-center font-bold">
                                 <span className="text-gray-900 dark:text-white">
-                                  Selisih:
+                                  Selisih Total Invoice:
                                 </span>
                                 <span
                                   className={
