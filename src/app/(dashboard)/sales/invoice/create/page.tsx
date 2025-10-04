@@ -1083,7 +1083,7 @@ export default function CreateInvoicePage() {
                                     ...newItems[index],
                                     productId: selectedProductId,
                                     price: selectedProduct
-                                      ? selectedProduct.sellingPrice || 0
+                                      ? selectedProduct.price || 0
                                       : newItems[index].price,
                                   };
 

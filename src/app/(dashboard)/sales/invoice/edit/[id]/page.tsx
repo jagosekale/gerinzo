@@ -1512,8 +1512,7 @@ export default function EditInvoicePage() {
                                     ...newItems[index],
                                     productId: selectedProductId,
                                     price: selectedProduct
-                                      ? selectedProduct.sellingPrice ||
-                                        selectedProduct.price
+                                      ? selectedProduct.price || 0
                                       : newItems[index].price,
                                   };
 
