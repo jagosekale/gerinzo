@@ -98,6 +98,7 @@ interface Invoice {
       name: string;
       code: string;
       cost: number;
+      sellingPrice: number | null;
     };
   }>;
 }
@@ -234,16 +235,17 @@ export default function CreateSwapPage() {
       };
     }
 
-    // Calculate original invoice total for items being swapped
+    // Calculate original invoice total for items being swapped using sellingPrice (consistent with other calculations)
     const originalSwappedItemsTotal = formData.oldItems.reduce(
       (sum, oldItem) => {
         const invoiceItem = selectedInvoice.invoiceItems?.find(
-          item => item.products.id === oldItem.oldItemId
+          (item) => item.products.id === oldItem.oldItemId
         );
         if (invoiceItem) {
-          // Calculate based on quantity being swapped using cost (harga produksi), not price
-          const costPerUnit = invoiceItem.products.cost;
-          return sum + costPerUnit * oldItem.quantity;
+          // Use sellingPrice first, fallback to cost - consistent with other calculations
+          const pricePerUnit =
+            invoiceItem.products.sellingPrice || invoiceItem.products.cost || 0;
+          return sum + pricePerUnit * oldItem.quantity;
         }
         return sum;
       },
@@ -268,9 +270,8 @@ export default function CreateSwapPage() {
 
     // Calculate new subtotal: current subtotal + item difference
     const newSubtotal = currentSubtotal + itemDifference;
-    
 
-    // Calculate new discount based on discount type (applied to the final total)
+    // Calculate new discount based on discount type
     let newActualDiscount = 0;
     if (currentDiscountType === "PERCENTAGE") {
       newActualDiscount = (newSubtotal * currentDiscount) / 100;
@@ -298,10 +299,17 @@ export default function CreateSwapPage() {
 
   // Calculate totals
   const calculateTotals = () => {
-    const totalOldValue = formData.oldItems.reduce(
-      (sum, item) => sum + item.costPerItem * item.quantity,
-      0
-    );
+    const totalOldValue = formData.oldItems.reduce((sum, oldItem) => {
+      const selectedItem = selectedInvoice?.invoiceItems?.find(
+        (item) => item.products.id === oldItem.oldItemId
+      );
+      if (selectedItem) {
+        const pricePerItem =
+          selectedItem.products.sellingPrice || selectedItem.products.cost || 0;
+        return sum + pricePerItem * oldItem.quantity;
+      }
+      return sum;
+    }, 0);
 
     const totalReplacementValue = formData.replacementItems.reduce(
       (sum, item) => sum + item.pricePerItem * item.quantity,
@@ -330,7 +338,7 @@ export default function CreateSwapPage() {
         ]);
         setAvailableInvoices(invoices);
         setAvailableProducts(products);
-        setFormData(prev => ({ ...prev, code: generatedCode }));
+        setFormData((prev) => ({ ...prev, code: generatedCode }));
       } catch (error) {
         console.error("Error loading data:", error);
         toast.error("Gagal memuat data invoice dan produk");
@@ -343,7 +351,7 @@ export default function CreateSwapPage() {
 
   // Handle invoice selection
   const handleInvoiceSelect = async (invoiceId: string) => {
-    setFormData(prev => ({
+    setFormData((prev) => ({
       ...prev,
       invoiceId,
       oldItems: [],
@@ -357,7 +365,7 @@ export default function CreateSwapPage() {
 
         setSelectedInvoice(invoice);
         const totalAmount = invoice.totalAmount;
-        setFormData(prev => ({ ...prev, baseTotal: totalAmount }));
+        setFormData((prev) => ({ ...prev, baseTotal: totalAmount }));
         // Calculate available quantities for the selected invoice
         const quantities = await getAvailableQuantities();
         setAvailableQuantities(quantities);
@@ -367,7 +375,7 @@ export default function CreateSwapPage() {
           const deadlineDate = new Date(invoice.dueDate)
             .toISOString()
             .split("T")[0];
-          setFormData(prev => ({
+          setFormData((prev) => ({
             ...prev,
             deadline: deadlineDate,
             baseTotal: totalAmount,
@@ -375,7 +383,7 @@ export default function CreateSwapPage() {
         }
 
         // Automatically add one row for old items and replacement items
-        setFormData(prev => ({
+        setFormData((prev) => ({
           ...prev,
           oldItems: [{ oldItemId: "", quantity: 1, costPerItem: 0 }],
           replacementItems: [
@@ -397,13 +405,13 @@ export default function CreateSwapPage() {
     setFormData({ ...formData, [field]: value });
 
     if (formErrors[field as keyof SwapFormErrors]) {
-      setFormErrors(prevErrors => ({ ...prevErrors, [field]: undefined }));
+      setFormErrors((prevErrors) => ({ ...prevErrors, [field]: undefined }));
     }
   };
 
   // Add old item
   const addOldItem = () => {
-    setFormData(prev => ({
+    setFormData((prev) => ({
       ...prev,
       oldItems: [
         ...prev.oldItems,
@@ -414,7 +422,7 @@ export default function CreateSwapPage() {
 
   // Remove old item
   const removeOldItem = (index: number) => {
-    setFormData(prev => ({
+    setFormData((prev) => ({
       ...prev,
       oldItems: prev.oldItems.filter((_, i) => i !== index),
     }));
@@ -432,7 +440,7 @@ export default function CreateSwapPage() {
     // Update cost when item is selected
     if (field === "oldItemId" && value) {
       const selectedItem = selectedInvoice?.invoiceItems?.find(
-        item => item.products.id === value
+        (item) => item.products.id === value
       );
       if (selectedItem) {
         newItems[index].costPerItem = selectedItem.products.cost || 0;
@@ -442,12 +450,12 @@ export default function CreateSwapPage() {
       }
     }
 
-    setFormData(prev => ({ ...prev, oldItems: newItems }));
+    setFormData((prev) => ({ ...prev, oldItems: newItems }));
   };
 
   // Add replacement item
   const addReplacementItem = () => {
-    setFormData(prev => ({
+    setFormData((prev) => ({
       ...prev,
       replacementItems: [
         ...prev.replacementItems,
@@ -458,7 +466,7 @@ export default function CreateSwapPage() {
 
   // Remove replacement item
   const removeReplacementItem = (index: number) => {
-    setFormData(prev => ({
+    setFormData((prev) => ({
       ...prev,
       replacementItems: prev.replacementItems.filter((_, i) => i !== index),
     }));
@@ -476,7 +484,7 @@ export default function CreateSwapPage() {
     // Update price when item is selected
     if (field === "replacementItemId" && value) {
       const selectedProduct = availableProducts.find(
-        product => product.id === value
+        (product) => product.id === value
       );
       if (selectedProduct) {
         const sellingPrice = getSellingPrice(selectedProduct);
@@ -484,14 +492,14 @@ export default function CreateSwapPage() {
       }
     }
 
-    setFormData(prev => ({ ...prev, replacementItems: newItems }));
+    setFormData((prev) => ({ ...prev, replacementItems: newItems }));
   };
 
   // Get already selected old item IDs (excluding current index)
   const getSelectedOldItemIds = (excludeIndex?: number): string[] => {
     return formData.oldItems
       .map((item, index) => (index !== excludeIndex ? item.oldItemId : null))
-      .filter(id => id && id !== "") as string[];
+      .filter((id) => id && id !== "") as string[];
   };
 
   // Get already selected replacement item IDs (excluding current index)
@@ -500,7 +508,7 @@ export default function CreateSwapPage() {
       .map((item, index) =>
         index !== excludeIndex ? item.replacementItemId : null
       )
-      .filter(id => id && id !== "") as string[];
+      .filter((id) => id && id !== "") as string[];
   };
 
   // Validate form
@@ -529,10 +537,10 @@ export default function CreateSwapPage() {
 
     // Validate quantities are greater than 0
     const hasInvalidOldQuantity = formData.oldItems.some(
-      item => !item.oldItemId || item.quantity <= 0
+      (item) => !item.oldItemId || item.quantity <= 0
     );
     const hasInvalidReplacementQuantity = formData.replacementItems.some(
-      item => !item.replacementItemId || item.quantity <= 0
+      (item) => !item.replacementItemId || item.quantity <= 0
     );
 
     if (hasInvalidOldQuantity) {
@@ -569,7 +577,7 @@ export default function CreateSwapPage() {
           availableQuantities.oldItems[oldItem.oldItemId] || 0;
         if (availableOldQty < oldItem.quantity) {
           const oldProduct = selectedInvoice?.invoiceItems?.find(
-            item => item.products.id === oldItem.oldItemId
+            (item) => item.products.id === oldItem.oldItemId
           )?.products;
           errors.validation = `Quantity item lama "${oldProduct?.name}" tidak mencukupi. Tersedia untuk tukar: ${availableOldQty}, Diminta: ${oldItem.quantity}`;
           setFormErrors(errors);
@@ -583,7 +591,7 @@ export default function CreateSwapPage() {
           ] || 0;
         if (availableReplacementQty < replacementItem.quantity) {
           const replacementProduct = availableProducts.find(
-            p => p.id === replacementItem.replacementItemId
+            (p) => p.id === replacementItem.replacementItemId
           );
           errors.validation = `Stok item pengganti "${replacementProduct?.name}" tidak mencukupi. Tersedia: ${availableReplacementQty}, Dibutuhkan: ${replacementItem.quantity}`;
           setFormErrors(errors);
@@ -619,13 +627,13 @@ export default function CreateSwapPage() {
       const totals = calculateTotals();
 
       // Prepare old items and replacement items for legacy function
-      const oldItems = formData.oldItems.map(item => ({
+      const oldItems = formData.oldItems.map((item) => ({
         oldItemId: item.oldItemId,
         quantity: item.quantity,
         costPerItem: item.costPerItem,
       }));
 
-      const replacementItems = formData.replacementItems.map(item => ({
+      const replacementItems = formData.replacementItems.map((item) => ({
         replacementItemId: item.replacementItemId,
         quantity: item.quantity,
         pricePerItem: item.pricePerItem,
@@ -642,9 +650,25 @@ export default function CreateSwapPage() {
         difference: totals.difference, // Simpan nilai selisih ke database
       };
 
-      await createSwapLegacy(oldItems, replacementItems, swapData);
-      toast.success("Tukar guling berhasil dibuat.");
-      router.push(`/${data.module}/${data.subModule.toLowerCase()}`);
+      console.log("Submitting swap data:", {
+        oldItems,
+        replacementItems,
+        swapData,
+      });
+
+      const result = await createSwapLegacy(
+        oldItems,
+        replacementItems,
+        swapData
+      );
+      console.log("Create swap result:", result);
+
+      if (result.success) {
+        toast.success("Tukar guling berhasil dibuat.");
+        router.push(`/${data.module}/${data.subModule.toLowerCase()}`);
+      } else {
+        throw new Error(result.error || "Gagal menyimpan tukar guling");
+      }
     } catch (error: any) {
       console.error("Terjadi kesalahan saat membuat tukar guling:", error);
       const errorMessage =
@@ -698,7 +722,7 @@ export default function CreateSwapPage() {
                 readOnly
                 placeholder="Masukkan kode tukar guling"
                 value={formData.code}
-                onChange={e => handleInputChange("code", e.target.value)}
+                onChange={(e) => handleInputChange("code", e.target.value)}
                 disabled={isSubmitting}
                 className={formErrors.code ? "border-red-500" : ""}
               />
@@ -711,7 +735,7 @@ export default function CreateSwapPage() {
             >
               <InputDate
                 value={formData.swapDate ? new Date(formData.swapDate) : null}
-                onChange={date => {
+                onChange={(date) => {
                   const dateString = date
                     ? date.toISOString().split("T")[0]
                     : "";
@@ -735,7 +759,7 @@ export default function CreateSwapPage() {
                 placeholder="-- Pilih Invoice --"
                 searchable={true}
                 searchPlaceholder="Cari invoice atau customer..."
-                options={availableInvoices.map(invoice => ({
+                options={availableInvoices.map((invoice) => ({
                   value: invoice.id,
                   label: `${invoice.code} - ${
                     invoice.customer?.name || "No customer"
@@ -747,7 +771,7 @@ export default function CreateSwapPage() {
             <FormField label="Deadline Invoice">
               <InputDate
                 value={formData.deadline ? new Date(formData.deadline) : null}
-                onChange={value =>
+                onChange={(value) =>
                   handleInputChange(
                     "deadline",
                     value ? value.toISOString().split("T")[0] : ""
@@ -766,7 +790,7 @@ export default function CreateSwapPage() {
             <InputTextArea
               name="notes"
               value={formData.notes}
-              onChange={e => handleInputChange("notes", e.target.value)}
+              onChange={(e) => handleInputChange("notes", e.target.value)}
               placeholder="Catatan tambahan (opsional)"
               rows={3}
             />
@@ -800,7 +824,8 @@ export default function CreateSwapPage() {
                 <div className="space-y-3">
                   {formData.oldItems.map((item, index) => {
                     const selectedItem = selectedInvoice.invoiceItems?.find(
-                      invoiceItem => invoiceItem.products.id === item.oldItemId
+                      (invoiceItem) =>
+                        invoiceItem.products.id === item.oldItemId
                     );
 
                     return (
@@ -814,7 +839,7 @@ export default function CreateSwapPage() {
                           </label>
                           <select
                             value={item.oldItemId}
-                            onChange={e =>
+                            onChange={(e) =>
                               handleOldItemChange(
                                 index,
                                 "oldItemId",
@@ -825,14 +850,14 @@ export default function CreateSwapPage() {
                           >
                             <option value="">-- Pilih Item --</option>
                             {selectedInvoice.invoiceItems
-                              ?.filter(invoiceItem => {
+                              ?.filter((invoiceItem) => {
                                 const selectedIds =
                                   getSelectedOldItemIds(index);
                                 return !selectedIds.includes(
                                   invoiceItem.products.id
                                 );
                               })
-                              .map(invoiceItem => (
+                              .map((invoiceItem) => (
                                 <option
                                   key={invoiceItem.id}
                                   value={invoiceItem.products.id}
@@ -869,7 +894,7 @@ export default function CreateSwapPage() {
                                   min="0"
                                   max={availableOldQty}
                                   value={item.quantity.toString()}
-                                  onChange={e =>
+                                  onChange={(e) =>
                                     handleOldItemChange(
                                       index,
                                       "quantity",
@@ -890,20 +915,21 @@ export default function CreateSwapPage() {
 
                         <div>
                           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                            Total Harga Produksi
+                            Total Harga
                           </label>
                           <div className="px-3 py-2 bg-gray-50 dark:bg-gray-700 rounded-lg text-sm dark:text-gray-200">
                             {(() => {
                               const selectedItem =
                                 selectedInvoice?.invoiceItems?.find(
-                                  invoiceItem =>
+                                  (invoiceItem) =>
                                     invoiceItem.products.id === item.oldItemId
                                 );
-                              const costPerItem =
+                              const pricePerItem =
+                                selectedItem?.products?.sellingPrice ||
                                 selectedItem?.products?.cost ||
                                 item.costPerItem ||
                                 0;
-                              return formatRupiah(costPerItem * item.quantity);
+                              return formatRupiah(pricePerItem * item.quantity);
                             })()}
                           </div>
                         </div>
@@ -948,7 +974,7 @@ export default function CreateSwapPage() {
                 <div className="space-y-3">
                   {formData.replacementItems.map((item, index) => {
                     const selectedProduct = availableProducts.find(
-                      product => product.id === item.replacementItemId
+                      (product) => product.id === item.replacementItemId
                     );
 
                     return (
@@ -962,7 +988,7 @@ export default function CreateSwapPage() {
                           </label>
                           <select
                             value={item.replacementItemId}
-                            onChange={e =>
+                            onChange={(e) =>
                               handleReplacementItemChange(
                                 index,
                                 "replacementItemId",
@@ -973,7 +999,7 @@ export default function CreateSwapPage() {
                           >
                             <option value="">-- Pilih Item --</option>
                             {availableProducts
-                              .filter(product => {
+                              .filter((product) => {
                                 const hasStock = product.currentStock > 0;
                                 const selectedIds =
                                   getSelectedReplacementItemIds(index);
@@ -981,7 +1007,7 @@ export default function CreateSwapPage() {
                                   !selectedIds.includes(product.id);
                                 return hasStock && notAlreadySelected;
                               })
-                              .map(product => (
+                              .map((product) => (
                                 <option key={product.id} value={product.id}>
                                   {product.name}
                                 </option>
@@ -1017,7 +1043,7 @@ export default function CreateSwapPage() {
                                   min="0"
                                   max={availableReplacementQty}
                                   value={item.quantity.toString()}
-                                  onChange={e =>
+                                  onChange={(e) =>
                                     handleReplacementItemChange(
                                       index,
                                       "quantity",
@@ -1079,7 +1105,24 @@ export default function CreateSwapPage() {
                       Total Nilai Item Lama
                     </div>
                     <div className="text-xl font-bold text-red-600">
-                      {formatRupiah(totals.totalOldValue)}
+                      {formatRupiah(
+                        (() => {
+                          return formData.oldItems.reduce((sum, oldItem) => {
+                            const selectedItem =
+                              selectedInvoice?.invoiceItems?.find(
+                                (item) => item.products.id === oldItem.oldItemId
+                              );
+                            if (selectedItem) {
+                              const pricePerItem =
+                                selectedItem.products.sellingPrice ||
+                                selectedItem.products.cost ||
+                                0;
+                              return sum + pricePerItem * oldItem.quantity;
+                            }
+                            return sum;
+                          }, 0);
+                        })()
+                      )}
                     </div>
                   </div>
 
@@ -1190,6 +1233,14 @@ export default function CreateSwapPage() {
                           <div className="space-y-2 text-sm">
                             <div className="flex justify-between items-center">
                               <span className="text-gray-600 dark:text-gray-400">
+                                Subtotal saat ini:
+                              </span>
+                              <span className="font-medium text-gray-900 dark:text-white">
+                                {formatRupiah(selectedInvoice.subtotal)}
+                              </span>
+                            </div>
+                            <div className="flex justify-between items-center">
+                              <span className="text-gray-600 dark:text-gray-400">
                                 Nilai item yang ditukar:
                               </span>
                               <span className="font-medium text-red-600">
@@ -1211,9 +1262,63 @@ export default function CreateSwapPage() {
                               </span>
                             </div>
                             <div className="border-t pt-2 border-gray-200 dark:border-gray-600">
+                              <div className="flex justify-between items-center">
+                                <span className="text-gray-600 dark:text-gray-400">
+                                  Subtotal baru:
+                                </span>
+                                <span className="font-medium text-gray-900 dark:text-white">
+                                  {formatRupiah(
+                                    selectedInvoice.subtotal +
+                                      (invoiceCalc.newReplacementItemsTotal -
+                                        invoiceCalc.originalSwappedItemsTotal)
+                                  )}
+                                </span>
+                              </div>
+                            </div>
+                            <div className="flex justify-between items-center">
+                              <span className="text-gray-600 dark:text-gray-400">
+                                Diskon (
+                                {selectedInvoice.discountType === "PERCENTAGE"
+                                  ? `${selectedInvoice.discount}%`
+                                  : "Nominal"}
+                                ):
+                              </span>
+                              <span className="font-medium text-orange-600">
+                                -
+                                {formatRupiah(
+                                  (() => {
+                                    const newSubtotal =
+                                      selectedInvoice.subtotal +
+                                      (invoiceCalc.newReplacementItemsTotal -
+                                        invoiceCalc.originalSwappedItemsTotal);
+                                    if (
+                                      selectedInvoice.discountType ===
+                                      "PERCENTAGE"
+                                    ) {
+                                      return (
+                                        (newSubtotal *
+                                          selectedInvoice.discount) /
+                                        100
+                                      );
+                                    } else {
+                                      return selectedInvoice.discount;
+                                    }
+                                  })()
+                                )}
+                              </span>
+                            </div>
+                            <div className="flex justify-between items-center">
+                              <span className="text-gray-600 dark:text-gray-400">
+                                Ongkos kirim:
+                              </span>
+                              <span className="font-medium text-blue-600">
+                                +{formatRupiah(selectedInvoice.shippingCost)}
+                              </span>
+                            </div>
+                            <div className="border-t pt-2 border-gray-200 dark:border-gray-600">
                               <div className="flex justify-between items-center font-bold">
                                 <span className="text-gray-900 dark:text-white">
-                                  Selisih:
+                                  Selisih Total Invoice:
                                 </span>
                                 <span
                                   className={

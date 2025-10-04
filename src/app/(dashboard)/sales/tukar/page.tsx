@@ -3,22 +3,29 @@
 
 import { ManagementHeader, ManagementContent } from "@/components/ui";
 import { useSharedData } from "@/contexts/StaticData";
-import React from "react"; // Essential for JSX
+import React, { useState, useEffect } from "react"; // Essential for JSX
 import { formatDate } from "@/utils/formatDate";
 import { Button } from "@/components/ui";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { useRouter } from "next/navigation";
+import { getSwaps } from "@/lib/actions/swaps";
 
 const columns = [
   {
     header: "Kode Tukar Guling",
     accessor: "code",
-    render: (value: string) => value || "-",
+    cell: (info: { getValue: () => any }) => {
+      const value = info.getValue();
+      return value || "-";
+    },
   },
   {
     header: "Tanggal",
     accessor: "swapDate",
-    render: (value: Date) => formatDate(value),
+    cell: (info: { getValue: () => any }) => {
+      const value = info.getValue();
+      return value ? formatDate(new Date(value)) : "-";
+    },
   },
   {
     header: "Invoice",
@@ -91,10 +98,32 @@ export default function TukarGulingPage() {
   const data = useSharedData();
   const { user } = useCurrentUser();
   const router = useRouter();
+  const [swaps, setSwaps] = useState<any[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
   // Check if user has permission to add new swap
   const allowedRoles = ["OWNER", "ADMIN"];
   const canAddSwap = user && allowedRoles.includes(user.role || "");
+
+  // Load swaps data
+  useEffect(() => {
+    const loadSwaps = async () => {
+      try {
+        setIsLoading(true);
+        const swapsData = await getSwaps();
+        console.log("Swaps data received:", swapsData);
+        console.log("Number of swaps:", swapsData?.length || 0);
+        setSwaps(swapsData || []);
+      } catch (error) {
+        console.error("Error loading swaps:", error);
+        setSwaps([]);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    loadSwaps();
+  }, []);
 
   return (
     <div className="bg-white dark:bg-gray-950 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700">
@@ -124,14 +153,33 @@ export default function TukarGulingPage() {
         </div>
       </div>
 
-      <ManagementContent
-        sampleData={data.data || []}
-        columns={columns}
-        excludedAccessors={excludedAccessors}
-        dateAccessor="swapDate"
-        emptyMessage="Belum ada data tukar guling"
-        linkPath="/sales/tukar"
-      />
+      {isLoading ? (
+        <div className="flex justify-center items-center p-8">
+          <div className="text-gray-500 dark:text-gray-400">
+            Memuat data tukar guling...
+          </div>
+        </div>
+      ) : (
+        <>
+          {console.log("Rendering ManagementContent with swaps:", swaps)}
+          {swaps && swaps.length > 0 ? (
+            <ManagementContent
+              sampleData={swaps}
+              columns={columns}
+              excludedAccessors={excludedAccessors}
+              dateAccessor="swapDate"
+              emptyMessage="Belum ada data tukar guling"
+              linkPath="/sales/tukar"
+            />
+          ) : (
+            <div className="flex justify-center items-center p-8">
+              <div className="text-gray-500 dark:text-gray-400">
+                Belum ada data tukar guling. Silakan buat tukar guling baru.
+              </div>
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }
