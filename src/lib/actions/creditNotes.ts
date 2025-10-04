@@ -187,12 +187,14 @@ export async function createCreditNote(data: CreditNoteFormData) {
             quantity: true,
             totalPrice: true,
             price: true,
+            finalPrice: true, // Add finalPrice untuk perhitungan yang akurat
           },
         });
 
         if (invoiceItem) {
           const newQuantity = Math.max(0, invoiceItem.quantity - item.quantity);
-          const returnedTotalPrice = item.quantity * invoiceItem.price;
+          // Gunakan finalPrice (harga setelah diskon per unit) bukan price
+          const returnedTotalPrice = item.quantity * invoiceItem.finalPrice;
           const newTotalPrice = Math.max(
             0,
             invoiceItem.totalPrice - returnedTotalPrice
@@ -212,28 +214,52 @@ export async function createCreditNote(data: CreditNoteFormData) {
       // Update invoice totalAmount - reduce by credit note total
       const currentInvoice = await tx.invoices.findUnique({
         where: { id: data.invoiceId },
-        select: { totalAmount: true, remainingAmount: true },
+        select: {
+          totalAmount: true,
+          remainingAmount: true,
+          subtotal: true,
+          actualDiscount: true,
+          shippingCost: true,
+          discount: true, // Ambil discount untuk menghitung ulang actualDiscount
+          discountType: true, // Ambil discountType untuk menghitung ulang actualDiscount
+        },
       });
 
       if (!currentInvoice) {
         throw new Error("Invoice not found");
       }
 
-      const newInvoiceTotalAmount = Math.max(
+      // Recalculate invoice totals using discount and discountType
+      const newSubtotal = currentInvoice.subtotal - total; // Subtract credit note total from subtotal
+      const discountValue = currentInvoice.discount || 0;
+      const discountType = currentInvoice.discountType || "AMOUNT";
+
+      // Hitung ulang actualDiscount berdasarkan subtotal baru
+      let newActualDiscount = 0;
+      if (discountType === "PERCENTAGE") {
+        newActualDiscount = (newSubtotal * discountValue) / 100;
+      } else {
+        newActualDiscount = discountValue; // AMOUNT discount tetap sama
+      }
+
+      const newTotalAmount = Math.max(
         0,
-        currentInvoice.totalAmount - total
+        newSubtotal - newActualDiscount + currentInvoice.shippingCost
+      );
+      const newRemainingAmount = Math.max(
+        0,
+        newTotalAmount -
+          (currentInvoice.totalAmount - currentInvoice.remainingAmount)
       );
 
-      const newInvoiceRemainingAmount = Math.max(
-        0,
-        currentInvoice.remainingAmount - total
-      );
-
+      // Update invoice with recalculated totals
       await tx.invoices.update({
         where: { id: data.invoiceId },
         data: {
-          totalAmount: newInvoiceTotalAmount,
-          remainingAmount: newInvoiceRemainingAmount,
+          subtotal: newSubtotal,
+          actualDiscount: newActualDiscount, // Update actualDiscount dengan nilai yang baru
+          totalAmount: newTotalAmount,
+          remainingAmount: newRemainingAmount,
           updatedAt: new Date(),
         },
       });
@@ -242,7 +268,7 @@ export async function createCreditNote(data: CreditNoteFormData) {
         creditNote,
         stockMovements,
         originalInvoiceTotal: currentInvoice.totalAmount,
-        newInvoiceTotal: newInvoiceTotalAmount,
+        newInvoiceTotal: newTotalAmount,
         creditNoteTotal: total,
       };
     });
@@ -310,7 +336,15 @@ export async function deleteCreditNote(creditNoteId: string, userId: string) {
       // Store original values for response
       const originalInvoiceTotal = await tx.invoices.findUnique({
         where: { id: creditNote.invoiceId },
-        select: { totalAmount: true, remainingAmount: true },
+        select: {
+          totalAmount: true,
+          remainingAmount: true,
+          subtotal: true,
+          actualDiscount: true,
+          shippingCost: true,
+          discount: true, // Ambil discount untuk menghitung ulang actualDiscount
+          discountType: true, // Ambil discountType untuk menghitung ulang actualDiscount
+        },
       });
 
       if (!originalInvoiceTotal) {
@@ -396,12 +430,14 @@ export async function deleteCreditNote(creditNoteId: string, userId: string) {
             quantity: true,
             totalPrice: true,
             price: true,
+            finalPrice: true, // Add finalPrice untuk perhitungan yang akurat
           },
         });
 
         if (invoiceItem) {
           const restoredQuantity = invoiceItem.quantity + line.qty;
-          const restoredTotalPrice = line.qty * invoiceItem.price;
+          // Gunakan finalPrice (harga setelah diskon per unit) bukan price
+          const restoredTotalPrice = line.qty * invoiceItem.finalPrice;
           const newTotalPrice = invoiceItem.totalPrice + restoredTotalPrice;
 
           await tx.invoiceItems.update({
@@ -415,15 +451,31 @@ export async function deleteCreditNote(creditNoteId: string, userId: string) {
         }
       }
 
-      // Restore invoice total amount (add back credit note total)
+      // Restore invoice total amount using discount and discountType (add back credit note total)
+      const newSubtotal = originalInvoiceTotal.subtotal + creditNote.total;
+      const discountValue = originalInvoiceTotal.discount || 0;
+      const discountType = originalInvoiceTotal.discountType || "AMOUNT";
+
+      // Hitung ulang actualDiscount berdasarkan subtotal yang dipulihkan
+      let newActualDiscount = 0;
+      if (discountType === "PERCENTAGE") {
+        newActualDiscount = (newSubtotal * discountValue) / 100;
+      } else {
+        newActualDiscount = discountValue; // AMOUNT discount tetap sama
+      }
+
       const newInvoiceTotalAmount =
-        originalInvoiceTotal.totalAmount + creditNote.total;
+        newSubtotal - newActualDiscount + originalInvoiceTotal.shippingCost;
       const newInvoiceRemainingAmount =
-        originalInvoiceTotal.remainingAmount + creditNote.total;
+        newInvoiceTotalAmount -
+        (originalInvoiceTotal.totalAmount -
+          originalInvoiceTotal.remainingAmount);
 
       await tx.invoices.update({
         where: { id: creditNote.invoiceId },
         data: {
+          subtotal: newSubtotal,
+          actualDiscount: newActualDiscount, // Update actualDiscount dengan nilai yang baru
           totalAmount: newInvoiceTotalAmount,
           remainingAmount: newInvoiceRemainingAmount,
           updatedAt: new Date(),
