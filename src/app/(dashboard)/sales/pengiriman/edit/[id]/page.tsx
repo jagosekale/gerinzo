@@ -345,7 +345,6 @@ export default function EditDeliveryPage() {
 
       // First, delete all credit notes related to this delivery/invoice
       if (creditNotes && creditNotes.length > 0) {
-
         for (const creditNote of creditNotes) {
           const creditNoteResult = await deleteCreditNote(
             creditNote.id,
@@ -532,6 +531,8 @@ Alasan: ${returnReason}`,
         };
       }
 
+      const finalPrice = item.finalPrice || item.price; // Use finalPrice if available
+
       const returnItem: ReturnItem = {
         invoiceItemId: invoiceItemId,
         productId: item.products.id,
@@ -539,7 +540,7 @@ Alasan: ${returnReason}`,
         unit: item.products.unit,
         invoiceQuantity: item.quantity,
         returnQuantity: quantity,
-        unitPrice: item.price,
+        unitPrice: finalPrice, // Use finalPrice instead of original price
         discount: item.discount,
         discountType: item.discountType,
       };
@@ -656,7 +657,6 @@ Alasan: ${returnReason}`,
   };
 
   const handleDeleteCreditNote = async () => {
-
     if (!creditNoteToDelete || !user?.id) {
       toast.error("Data tidak lengkap untuk menghapus credit note");
       return;
@@ -859,7 +859,7 @@ Alasan: ${returnReason}`,
                         Qty Return
                       </th>
                       <th className="px-4 py-3 text-right text-sm font-semibold text-gray-700 dark:text-gray-300 w-28">
-                        Harga
+                        Harga Final
                       </th>
                       <th className="px-4 py-3 text-center text-sm font-semibold text-gray-700 dark:text-gray-300 w-24">
                         Status
@@ -923,9 +923,22 @@ Alasan: ${returnReason}`,
 
                         {/* Price */}
                         <td className="px-4 py-3 text-right">
-                          <span className="text-sm font-medium text-gray-900 dark:text-gray-100">
-                            {formatRupiah(item.invoiceItem?.price || 0)}
-                          </span>
+                          <div className="flex flex-col items-end">
+                            <span className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                              {formatRupiah(
+                                item.invoiceItem?.finalPrice ||
+                                  item.invoiceItem?.price ||
+                                  0
+                              )}
+                            </span>
+                            {item.invoiceItem?.finalPrice &&
+                              item.invoiceItem?.finalPrice !==
+                                item.invoiceItem?.price && (
+                                <span className="text-xs text-gray-500 dark:text-gray-400 line-through">
+                                  {formatRupiah(item.invoiceItem?.price || 0)}
+                                </span>
+                              )}
+                          </div>
                         </td>
 
                         {/* Status */}
@@ -1083,7 +1096,7 @@ Alasan: ${returnReason}`,
                       <span className="font-bold text-xl text-blue-600 dark:text-blue-400">
                         {formatRupiah(delivery.invoice.totalAmount)}
                       </span>
-                      {creditNotes.length > 0 && (
+                      {/* {creditNotes.length > 0 && (
                         <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
                           Original:{" "}
                           {formatRupiah(
@@ -1091,7 +1104,7 @@ Alasan: ${returnReason}`,
                               creditNotes.reduce((sum, cn) => sum + cn.total, 0)
                           )}
                         </div>
-                      )}
+                      )} */}
                     </div>
                   </div>
                 </div>
@@ -2142,7 +2155,9 @@ Alasan: ${returnReason}`,
                               invoiceQuantity: item.quantityDelivered, // Use delivered quantity
                               returnQuantity:
                                 item.quantityDelivered - item.quantityReturned, // Available to return
-                              unitPrice: item.invoiceItem.price,
+                              unitPrice:
+                                item.invoiceItem.finalPrice ||
+                                item.invoiceItem.price, // Use finalPrice if available
                               discount: item.invoiceItem.discount || 0,
                               discountType:
                                 item.invoiceItem.discountType || "FIXED",
@@ -2192,7 +2207,7 @@ Alasan: ${returnReason}`,
                             Qty Dikembalikan
                           </th>
                           <th className="px-4 py-3 text-right text-sm font-semibold text-gray-700 dark:text-gray-300 w-28">
-                            Harga Satuan
+                            Harga Final
                           </th>
                           <th className="px-4 py-3 text-right text-sm font-semibold text-gray-700 dark:text-gray-300 w-32">
                             Total Pengembalian
@@ -2215,8 +2230,10 @@ Alasan: ${returnReason}`,
                                 ri.invoiceItemId === deliveryItem.invoiceItem.id
                             );
                             const returnQty = returnItem?.returnQuantity || 0;
-                            const totalReturn =
-                              returnQty * deliveryItem.invoiceItem.price;
+                            const finalPrice =
+                              deliveryItem.invoiceItem.finalPrice ||
+                              deliveryItem.invoiceItem.price;
+                            const totalReturn = returnQty * finalPrice;
 
                             return (
                               <tr
@@ -2340,11 +2357,19 @@ Alasan: ${returnReason}`,
                                   )}
                                 </td>
                                 <td className="px-4 py-3 text-right">
-                                  <span className="text-sm font-medium text-gray-900 dark:text-gray-100">
-                                    {formatRupiah(
-                                      deliveryItem.invoiceItem.price
+                                  <div className="flex flex-col items-end">
+                                    <span className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                                      {formatRupiah(finalPrice)}
+                                    </span>
+                                    {finalPrice !==
+                                      deliveryItem.invoiceItem.price && (
+                                      <span className="text-xs text-gray-500 dark:text-gray-400 line-through">
+                                        {formatRupiah(
+                                          deliveryItem.invoiceItem.price
+                                        )}
+                                      </span>
                                     )}
-                                  </span>
+                                  </div>
                                 </td>
                                 <td className="px-4 py-3 text-right">
                                   <span className="text-sm font-semibold text-blue-600 dark:text-blue-400">

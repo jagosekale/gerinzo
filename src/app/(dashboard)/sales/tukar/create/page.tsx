@@ -38,6 +38,7 @@ interface SwapFormData {
   code: string;
   swapDate: string;
   invoiceId: string;
+  baseTotal: number;
   notes: string;
   deadline: string;
   oldItems: OldItemFormData[];
@@ -81,6 +82,10 @@ interface Invoice {
   code: string;
   dueDate?: Date | null;
   totalAmount: number;
+  subtotal: number;
+  discount: number;
+  discountType: "AMOUNT" | "PERCENTAGE";
+  shippingCost: number;
   customer: {
     name: string;
   } | null;
@@ -131,6 +136,7 @@ export default function CreateSwapPage() {
     code: "",
     swapDate: new Date().toISOString().split("T")[0],
     invoiceId: "",
+    baseTotal: 0,
     notes: "",
     deadline: "",
     oldItems: [],
@@ -235,9 +241,9 @@ export default function CreateSwapPage() {
           item => item.products.id === oldItem.oldItemId
         );
         if (invoiceItem) {
-          // Calculate based on quantity being swapped, not total quantity in invoice
-          const pricePerUnit = invoiceItem.price;
-          return sum + pricePerUnit * oldItem.quantity;
+          // Calculate based on quantity being swapped using cost (harga produksi), not price
+          const costPerUnit = invoiceItem.products.cost;
+          return sum + costPerUnit * oldItem.quantity;
         }
         return sum;
       },
@@ -250,15 +256,33 @@ export default function CreateSwapPage() {
       0
     );
 
-    // Use the actual invoice total amount (includes discounts and all calculations)
+    // Use the actual invoice values
     const currentInvoiceTotal = selectedInvoice.totalAmount || 0;
+    const currentSubtotal = selectedInvoice.subtotal || 0;
+    const currentShipping = selectedInvoice.shippingCost || 0;
+    const currentDiscount = selectedInvoice.discount || 0;
+    const currentDiscountType = selectedInvoice.discountType;
 
-    // Calculate new invoice total after swap
-    const newInvoiceTotal =
-      currentInvoiceTotal -
-      originalSwappedItemsTotal +
-      newReplacementItemsTotal;
+    // Calculate difference in items (replacement - old)
+    const itemDifference = newReplacementItemsTotal - originalSwappedItemsTotal;
 
+    // Calculate new subtotal: current subtotal + item difference
+    const newSubtotal = currentSubtotal + itemDifference;
+    
+
+    // Calculate new discount based on discount type (applied to the final total)
+    let newActualDiscount = 0;
+    if (currentDiscountType === "PERCENTAGE") {
+      newActualDiscount = (newSubtotal * currentDiscount) / 100;
+    } else {
+      // AMOUNT type - keep the same discount value
+      newActualDiscount = currentDiscount;
+    }
+
+    // Calculate new invoice total: new subtotal - new discount + shipping
+    const newInvoiceTotal = newSubtotal - newActualDiscount + currentShipping;
+
+    // Invoice difference is simple: new total - current total
     const invoiceDifference = newInvoiceTotal - currentInvoiceTotal;
     const isInvoiceImpactPositive = invoiceDifference >= 0;
 
@@ -332,7 +356,8 @@ export default function CreateSwapPage() {
         const invoice = await getInvoiceById(invoiceId);
 
         setSelectedInvoice(invoice);
-
+        const totalAmount = invoice.totalAmount;
+        setFormData(prev => ({ ...prev, baseTotal: totalAmount }));
         // Calculate available quantities for the selected invoice
         const quantities = await getAvailableQuantities();
         setAvailableQuantities(quantities);
@@ -342,7 +367,11 @@ export default function CreateSwapPage() {
           const deadlineDate = new Date(invoice.dueDate)
             .toISOString()
             .split("T")[0];
-          setFormData(prev => ({ ...prev, deadline: deadlineDate }));
+          setFormData(prev => ({
+            ...prev,
+            deadline: deadlineDate,
+            baseTotal: totalAmount,
+          }));
         }
 
         // Automatically add one row for old items and replacement items
@@ -606,6 +635,7 @@ export default function CreateSwapPage() {
         code: formData.code,
         invoiceId: formData.invoiceId,
         swapDate: new Date(formData.swapDate),
+        baseTotal: formData.baseTotal,
         deadline: formData.deadline,
         notes: formData.notes || "",
         createdBy: user?.id || "",

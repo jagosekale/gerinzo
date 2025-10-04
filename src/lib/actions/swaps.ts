@@ -11,6 +11,7 @@ export interface SwapData {
   invoiceId: string;
   swapDate: Date;
   deadline?: string;
+  baseTotal: number;
   notes?: string;
   createdBy?: string;
   difference: number; // Selisih nilai antara item lama dan pengganti
@@ -591,7 +592,6 @@ export async function createSwap(data: SwapData) {
     // Convert swapGroups to swapDetails for database operations
     const swapDetails = convertSwapGroupsToDetails(data.swapGroups);
 
-
     // Start transaction
     const result = await db.$transaction(async tx => {
       // Update invoice deadline if provided
@@ -609,6 +609,7 @@ export async function createSwap(data: SwapData) {
           invoiceId: data.invoiceId,
           swapDate: data.swapDate,
           status: "COMPLETED", // Always set to completed
+          baseTotal: data.baseTotal,
           notes: data.notes,
           createdBy: data.createdBy,
           difference: data.difference, // Simpan nilai selisih
@@ -653,7 +654,6 @@ export async function createSwap(data: SwapData) {
 
       return swap;
     });
-
 
     revalidatePath("/sales/tukar");
     revalidatePath("/sales/invoice");
@@ -1042,11 +1042,15 @@ async function updateInvoiceItemsWithReplacements(
       const remainingOldQuantity =
         originalInvoiceItem.quantity - totalOldQuantitySwapped;
 
+      // Gunakan finalPrice jika tersedia, fallback ke price
+      const unitPrice =
+        originalInvoiceItem.finalPrice || originalInvoiceItem.price;
+
       await tx.invoiceItems.update({
         where: { id: originalInvoiceItem.id },
         data: {
           quantity: remainingOldQuantity,
-          totalPrice: originalInvoiceItem.price * remainingOldQuantity,
+          totalPrice: unitPrice * remainingOldQuantity,
         },
       });
     }
@@ -1245,24 +1249,26 @@ async function recalculateInvoiceTotals(tx: any, invoiceId: string) {
     throw new Error("Invoice not found for total recalculation");
   }
 
-
   // Calculate new subtotal from all invoice items
   const newSubtotal = invoice.invoiceItems.reduce(
     (sum: number, item: any) => sum + item.totalPrice,
     0
   );
 
-  // Calculate discount amount
-  let discountAmount = 0;
-  if (invoice.discountType === "PERCENTAGE") {
-    discountAmount = (newSubtotal * invoice.discount) / 100;
+  // Gunakan discount dan discountType untuk menghitung diskon yang benar dari subtotal baru
+  const discountValue = invoice.discount || 0;
+  const discountType = invoice.discountType || "AMOUNT";
+
+  // Hitung ulang actualDiscount berdasarkan subtotal baru
+  let newActualDiscount = 0;
+  if (discountType === "PERCENTAGE") {
+    newActualDiscount = (newSubtotal * discountValue) / 100;
   } else {
-    discountAmount = invoice.discount;
+    newActualDiscount = discountValue; // AMOUNT discount tetap sama
   }
 
-  // Calculate total amount
-  const totalAmount = newSubtotal - discountAmount + invoice.shippingCost;
-
+  // Calculate total amount using new actualDiscount
+  const totalAmount = newSubtotal - newActualDiscount + invoice.shippingCost;
 
   // Calculate remaining amount
   const remainingAmount = totalAmount - invoice.paidAmount;
@@ -1272,6 +1278,7 @@ async function recalculateInvoiceTotals(tx: any, invoiceId: string) {
     where: { id: invoiceId },
     data: {
       subtotal: newSubtotal,
+      actualDiscount: newActualDiscount, // Update actualDiscount dengan nilai yang baru
       totalAmount: totalAmount,
       remainingAmount: remainingAmount,
     },

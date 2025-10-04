@@ -17,7 +17,6 @@ import {
   getAvailableProducts,
   getInvoiceById,
   SwapData,
-  SwapDetailData,
   SwapGroupData,
   getDeliveredItemsByInvoiceId,
   deleteSwap,
@@ -40,6 +39,7 @@ interface SwapFormData {
   code: string;
   swapDate: string;
   invoiceId: string;
+  baseTotal: number;
   notes: string;
   deadline: string;
   oldItems: OldItemFormData[];
@@ -83,6 +83,10 @@ interface Invoice {
   code: string;
   dueDate?: Date | null;
   totalAmount: number;
+  subtotal: number;
+  discount: number;
+  discountType: "AMOUNT" | "PERCENTAGE";
+  shippingCost: number;
   customer: {
     name: string;
   } | null;
@@ -141,6 +145,7 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
     swapDate: new Date().toISOString().split("T")[0],
     invoiceId: "",
     notes: "",
+    baseTotal: 0,
     deadline: "",
     oldItems: [],
     replacementItems: [],
@@ -155,27 +160,39 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
 
   // Calculate available quantities for edit swap
   const getAvailableQuantities = () => {
-    if (!selectedInvoice || !existingSwap)
+    if (!selectedInvoice || !existingSwap) {
       return { oldItems: {}, replacementItems: {} };
+    }
 
     const availableOldItems: { [itemId: string]: number } = {};
     const availableReplacementItems: { [itemId: string]: number } = {};
 
-    // For old items: current quantity in invoice + quantity from current swap being edited
+    // For old items in EDIT mode:
+    // The invoice.quantity already reflects the reduced quantity after the swap
+    // To get the original available quantity, we need to add back what was swapped
     selectedInvoice.invoiceItems?.forEach(invoiceItem => {
-      const currentQtyInInvoice = invoiceItem.quantity;
+      const currentQtyInInvoice = invoiceItem.quantity; // This is already reduced by previous swap
 
-      // Find how much of this item was swapped in the current swap being edited
-      const currentSwapQty =
+      // Find how much of this item was taken by the current swap being edited
+      const qtyTakenByCurrentSwap =
         existingSwap.swapDetails?.reduce((sum: number, detail: any) => {
           return detail.oldItemId === invoiceItem.products.id
             ? sum + detail.oldItemQuantity
             : sum;
         }, 0) || 0;
 
-      // Available = current in invoice + what was swapped in this swap (since we're editing it)
+      // Available quantity = current remaining quantity + what was taken by this swap
+      // This gives us the quantity that was available before this swap happened
       availableOldItems[invoiceItem.products.id] =
-        currentQtyInInvoice + currentSwapQty;
+        currentQtyInInvoice + qtyTakenByCurrentSwap;
+    });
+
+    // Handle items that were completely swapped and might not exist in invoice anymore
+    existingSwap.swapDetails?.forEach((detail: any) => {
+      if (!availableOldItems[detail.oldItemId]) {
+        // If item is not in invoice items (completely swapped), make it available for editing
+        availableOldItems[detail.oldItemId] = detail.oldItemQuantity;
+      }
     });
 
     // For replacement items: current stock + quantity that was taken for current swap being edited
@@ -221,9 +238,9 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
           item => item.products.id === oldItem.oldItemId
         );
         if (invoiceItem) {
-          // Calculate based on quantity being swapped, not total quantity in invoice
-          const pricePerUnit = invoiceItem.price;
-          return sum + pricePerUnit * oldItem.quantity;
+          // Calculate based on quantity being swapped using cost (harga produksi), not price
+          const costPerUnit = invoiceItem.products.cost;
+          return sum + costPerUnit * oldItem.quantity;
         }
         return sum;
       },
@@ -236,20 +253,52 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
       0
     );
 
-    // Use the actual invoice total amount (includes discounts and all calculations)
-    const currentInvoiceTotal = selectedInvoice.totalAmount || 0;
+    // Use baseTotal from existing swap as the original invoice total (before any swaps)
+    const originalInvoiceTotal =
+      existingSwap.baseTotal;
 
-    // Calculate new invoice total after swap
-    const newInvoiceTotal =
-      currentInvoiceTotal -
-      originalSwappedItemsTotal +
-      newReplacementItemsTotal;
+    // For edit mode, we need to reconstruct the original subtotal, shipping, and discount
+    const currentShipping = selectedInvoice.shippingCost || 0;
+    const currentDiscount = selectedInvoice.discount || 0;
+    const currentDiscountType = selectedInvoice.discountType;
 
-    const invoiceDifference = newInvoiceTotal - currentInvoiceTotal;
+    // Calculate original subtotal from baseTotal (reverse engineering)
+    let originalSubtotal = originalInvoiceTotal - currentShipping;
+    if (currentDiscountType === "PERCENTAGE") {
+      // originalSubtotal - (originalSubtotal * discount / 100) = originalInvoiceTotal - shipping
+      // originalSubtotal * (1 - discount/100) = originalInvoiceTotal - shipping
+      originalSubtotal =
+        (originalInvoiceTotal - currentShipping) / (1 - currentDiscount / 100);
+    } else {
+      // originalSubtotal - discount = originalInvoiceTotal - shipping
+      originalSubtotal =
+        originalInvoiceTotal - currentShipping + currentDiscount;
+    }
+
+    // Calculate difference in items (replacement - old)
+    const itemDifference = newReplacementItemsTotal - originalSwappedItemsTotal;
+
+    // Calculate new subtotal: original subtotal + item difference
+    const newSubtotal = originalSubtotal + itemDifference;
+
+    // Calculate new discount based on discount type (applied to the final total)
+    let newActualDiscount = 0;
+    if (currentDiscountType === "PERCENTAGE") {
+      newActualDiscount = (newSubtotal * currentDiscount) / 100;
+    } else {
+      // AMOUNT type - keep the same discount value
+      newActualDiscount = currentDiscount;
+    }
+
+    // Calculate new invoice total: new subtotal - new discount + shipping
+    const newInvoiceTotal = newSubtotal - newActualDiscount + currentShipping;
+
+    // Invoice difference is calculated from original baseTotal (before any swaps)
+    const invoiceDifference = newInvoiceTotal - originalInvoiceTotal;
     const isInvoiceImpactPositive = invoiceDifference >= 0;
 
     return {
-      originalInvoiceTotal: currentInvoiceTotal,
+      originalInvoiceTotal: originalInvoiceTotal,
       originalSwappedItemsTotal: originalSwappedItemsTotal,
       newReplacementItemsTotal: newReplacementItemsTotal,
       newInvoiceTotal: newInvoiceTotal,
@@ -314,6 +363,7 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
             swapDate: new Date(swapData.swapDate).toISOString().split("T")[0],
             invoiceId: swapData.invoiceId,
             notes: swapData.notes || "",
+            baseTotal: swapData.baseTotal,
             deadline: swapData.invoice.dueDate
               ? new Date(swapData.invoice.dueDate).toISOString().split("T")[0]
               : "",
@@ -547,14 +597,17 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
       const replacementItem = formData.replacementItems[i];
 
       if (oldItem && replacementItem) {
-        // Check old item availability (current in invoice + previously swapped)
+        // Check old item availability (should use original invoice quantity in edit mode)
         const availableOldQty =
           availableQuantities.oldItems[oldItem.oldItemId] || 0;
+
         if (availableOldQty < oldItem.quantity) {
           const oldProduct = selectedInvoice?.invoiceItems?.find(
             item => item.products.id === oldItem.oldItemId
           )?.products;
-          errors.validation = `Quantity item lama "${oldProduct?.name}" tidak mencukupi. Tersedia untuk tukar: ${availableOldQty}, Diminta: ${oldItem.quantity}`;
+          const productName =
+            oldProduct?.name || `Product ID: ${oldItem.oldItemId}`;
+          errors.validation = `Quantity item lama "${productName}" tidak mencukupi. Tersedia untuk tukar: ${availableOldQty}, Diminta: ${oldItem.quantity}`;
           break;
         }
 
