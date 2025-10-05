@@ -123,9 +123,15 @@ export default function DetailedTransactionsPage() {
     {
       header: "Customer/Kategori",
       accessor: "customer",
-      render: (value: string | undefined, row: TransactionDetail) => (
-        <div className="max-w-xs truncate">{value || row.category || "-"}</div>
-      ),
+      render: (value: string | undefined, row: TransactionDetail) => {
+        // For invoices, show customer name or "-" if null/empty
+        if (row.type === "INVOICE") {
+          const customerName = row.customer || "-";
+          return <div className="max-w-xs truncate">{customerName}</div>;
+        }
+        // For expenses, show category
+        return <div className="max-w-xs truncate">{row.category || "-"}</div>;
+      },
     },
     {
       header: "Jumlah",

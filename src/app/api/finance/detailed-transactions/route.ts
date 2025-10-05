@@ -62,17 +62,9 @@ export async function GET(request: NextRequest) {
           ...searchCondition,
         },
         include: {
-          purchaseOrder: {
-            include: {
-              order: {
-                include: {
-                  customer: {
-                    select: {
-                      name: true,
-                    },
-                  },
-                },
-              },
+          customer: {
+            select: {
+              name: true,
             },
           },
           invoiceItems: {
@@ -99,8 +91,7 @@ export async function GET(request: NextRequest) {
         description:
           `Invoice ${invoice.code}` +
           (invoice.notes ? ` - ${invoice.notes}` : ""),
-        customer:
-          invoice.purchaseOrder?.order?.customer?.name || "Unknown Customer",
+        customer: invoice.customer?.name || null,
         amount: invoice.totalAmount,
         status:
           invoice.paymentStatus === "PAID"
@@ -286,7 +277,7 @@ export async function GET(request: NextRequest) {
         AND: [
           { paymentStatus: { not: "PAID" } },
           { status: { not: "COMPLETED" } },
-          { status: { not: "CANCELLED" } }
+          { status: { not: "CANCELLED" } },
         ],
       },
       _sum: {
