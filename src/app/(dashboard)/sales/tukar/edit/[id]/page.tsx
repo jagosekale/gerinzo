@@ -99,6 +99,7 @@ interface Invoice {
       name: string;
       code: string;
       cost: number;
+      sellingPrice: number | null;
     };
   }>;
 }
@@ -231,16 +232,17 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
       };
     }
 
-    // Calculate original invoice total for items being swapped
+    // Calculate original invoice total for items being swapped using sellingPrice (consistent with other calculations)
     const originalSwappedItemsTotal = formData.oldItems.reduce(
       (sum, oldItem) => {
         const invoiceItem = selectedInvoice.invoiceItems?.find(
           (item) => item.products.id === oldItem.oldItemId
         );
         if (invoiceItem) {
-          // Calculate based on quantity being swapped using cost (harga produksi), not price
-          const costPerUnit = invoiceItem.products.cost;
-          return sum + costPerUnit * oldItem.quantity;
+          // Use sellingPrice first, fallback to cost - consistent with other calculations
+          const pricePerUnit =
+            invoiceItem.products.sellingPrice || invoiceItem.products.cost || 0;
+          return sum + pricePerUnit * oldItem.quantity;
         }
         return sum;
       },
@@ -253,47 +255,24 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
       0
     );
 
-    // Use baseTotal from existing swap as the original invoice total (before any swaps)
-    const originalInvoiceTotal = existingSwap.baseTotal;
-
-    // For edit mode, we need to reconstruct the original subtotal, shipping, and discount
+    // Use the actual invoice values (current state after previous swaps)
+    const currentInvoiceTotal = selectedInvoice.totalAmount || 0;
+    const currentSubtotal = selectedInvoice.subtotal || 0;
     const currentShipping = selectedInvoice.shippingCost || 0;
     const currentDiscount = selectedInvoice.discount || 0;
     const currentDiscountType = selectedInvoice.discountType;
 
-    // Calculate original subtotal from baseTotal (reverse engineering)
-    let originalSubtotal = originalInvoiceTotal - currentShipping;
-    if (currentDiscountType === "PERCENTAGE") {
-      // originalSubtotal - (originalSubtotal * discount / 100) = originalInvoiceTotal - shipping
-      // originalSubtotal * (1 - discount/100) = originalInvoiceTotal - shipping
-      originalSubtotal =
-        (originalInvoiceTotal - currentShipping) / (1 - currentDiscount / 100);
-    } else {
-      // originalSubtotal - discount = originalInvoiceTotal - shipping
-      originalSubtotal =
-        originalInvoiceTotal - currentShipping + currentDiscount;
-    }
+    // For original invoice total, use baseTotal from existing swap (before any swaps)
+    const originalInvoiceTotal = existingSwap?.baseTotal || currentInvoiceTotal;
 
     // Calculate difference in items (replacement - old)
     const itemDifference = newReplacementItemsTotal - originalSwappedItemsTotal;
 
-    // Calculate new subtotal: original subtotal + item difference
-    const newSubtotal = originalSubtotal + itemDifference;
+    // Simple calculation: Original invoice total + item difference
+    const newInvoiceTotal = originalInvoiceTotal + itemDifference;
 
-    // Calculate new discount based on discount type (applied to the final total)
-    let newActualDiscount = 0;
-    if (currentDiscountType === "PERCENTAGE") {
-      newActualDiscount = (newSubtotal * currentDiscount) / 100;
-    } else {
-      // AMOUNT type - keep the same discount value
-      newActualDiscount = currentDiscount;
-    }
-
-    // Calculate new invoice total: new subtotal - new discount + shipping
-    const newInvoiceTotal = newSubtotal - newActualDiscount + currentShipping;
-
-    // Invoice difference is calculated from original baseTotal (before any swaps)
-    const invoiceDifference = newInvoiceTotal - originalInvoiceTotal;
+    // Invoice difference is the item difference itself
+    const invoiceDifference = itemDifference;
     const isInvoiceImpactPositive = invoiceDifference >= 0;
 
     return {
@@ -308,10 +287,17 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
 
   // Calculate totals
   const calculateTotals = () => {
-    const totalOldValue = formData.oldItems.reduce(
-      (sum, item) => sum + item.costPerItem * item.quantity,
-      0
-    );
+    const totalOldValue = formData.oldItems.reduce((sum, oldItem) => {
+      const selectedItem = selectedInvoice?.invoiceItems?.find(
+        (item) => item.products.id === oldItem.oldItemId
+      );
+      if (selectedItem) {
+        const pricePerItem =
+          selectedItem.products.sellingPrice || selectedItem.products.cost || 0;
+        return sum + pricePerItem * oldItem.quantity;
+      }
+      return sum;
+    }, 0);
 
     const totalReplacementValue = formData.replacementItems.reduce(
       (sum, item) => sum + item.pricePerItem * item.quantity,
@@ -478,9 +464,7 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
         (item) => item.products.id === value
       );
       if (selectedItem) {
-        // Untuk oldItems, gunakan harga invoice (bukan cost produksi)
-        // karena yang dikirim hanya replacementItems
-        newItems[index].costPerItem = selectedItem.price || 0;
+        newItems[index].costPerItem = selectedItem.products.cost || 0;
       } else {
         // Fallback: reset to 0 if item not found
         newItems[index].costPerItem = 0;
@@ -1023,7 +1007,7 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
 
                         <div>
                           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                            Total Harga Invoice
+                            Total Harga
                           </label>
                           <div className="px-3 py-2 bg-gray-50 dark:bg-gray-700 rounded-lg text-sm dark:text-gray-200">
                             {(() => {
@@ -1033,10 +1017,11 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
                                     invoiceItem.products.id === item.oldItemId
                                 );
 
-                              // Untuk oldItems, gunakan harga dari invoice (bukan cost produksi)
-                              // karena yang dikirim hanya replacementItems
+                              // Use sellingPrice first, fallback to cost - consistent with calculation functions
                               const pricePerItem =
-                                selectedItem?.price || item.costPerItem || 0;
+                                selectedItem?.products?.sellingPrice || 
+                                selectedItem?.products?.cost || 
+                                item.costPerItem || 0;
 
                               return formatRupiah(pricePerItem * item.quantity);
                             })()}
@@ -1404,36 +1389,10 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
                           <div className="space-y-2 text-sm">
                             <div className="flex justify-between items-center">
                               <span className="text-gray-600 dark:text-gray-400">
-                                Subtotal original:
+                                Total Invoice Original:
                               </span>
                               <span className="font-medium text-gray-900 dark:text-white">
-                                {formatRupiah(
-                                  (() => {
-                                    const currentShipping =
-                                      selectedInvoice.shippingCost || 0;
-                                    const currentDiscount =
-                                      selectedInvoice.discount || 0;
-                                    const currentDiscountType =
-                                      selectedInvoice.discountType;
-                                    const originalInvoiceTotal =
-                                      existingSwap?.baseTotal || 0;
-
-                                    let originalSubtotal =
-                                      originalInvoiceTotal - currentShipping;
-                                    if (currentDiscountType === "PERCENTAGE") {
-                                      originalSubtotal =
-                                        (originalInvoiceTotal -
-                                          currentShipping) /
-                                        (1 - currentDiscount / 100);
-                                    } else {
-                                      originalSubtotal =
-                                        originalInvoiceTotal -
-                                        currentShipping +
-                                        currentDiscount;
-                                    }
-                                    return originalSubtotal;
-                                  })()
-                                )}
+                                {formatRupiah(invoiceCalc.originalInvoiceTotal)}
                               </span>
                             </div>
                             <div className="flex justify-between items-center">
@@ -1459,111 +1418,9 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
                               </span>
                             </div>
                             <div className="border-t pt-2 border-gray-200 dark:border-gray-600">
-                              <div className="flex justify-between items-center">
-                                <span className="text-gray-600 dark:text-gray-400">
-                                  Subtotal baru:
-                                </span>
-                                <span className="font-medium text-gray-900 dark:text-white">
-                                  {formatRupiah(
-                                    (() => {
-                                      const currentShipping =
-                                        selectedInvoice.shippingCost || 0;
-                                      const currentDiscount =
-                                        selectedInvoice.discount || 0;
-                                      const currentDiscountType =
-                                        selectedInvoice.discountType;
-                                      const originalInvoiceTotal =
-                                        existingSwap?.baseTotal || 0;
-
-                                      let originalSubtotal =
-                                        originalInvoiceTotal - currentShipping;
-                                      if (
-                                        currentDiscountType === "PERCENTAGE"
-                                      ) {
-                                        originalSubtotal =
-                                          (originalInvoiceTotal -
-                                            currentShipping) /
-                                          (1 - currentDiscount / 100);
-                                      } else {
-                                        originalSubtotal =
-                                          originalInvoiceTotal -
-                                          currentShipping +
-                                          currentDiscount;
-                                      }
-
-                                      const itemDifference =
-                                        invoiceCalc.newReplacementItemsTotal -
-                                        invoiceCalc.originalSwappedItemsTotal;
-                                      return originalSubtotal + itemDifference;
-                                    })()
-                                  )}
-                                </span>
-                              </div>
-                            </div>
-                            <div className="flex justify-between items-center">
-                              <span className="text-gray-600 dark:text-gray-400">
-                                Diskon (
-                                {selectedInvoice.discountType === "PERCENTAGE"
-                                  ? `${selectedInvoice.discount}%`
-                                  : "Nominal"}
-                                ):
-                              </span>
-                              <span className="font-medium text-orange-600">
-                                -
-                                {formatRupiah(
-                                  (() => {
-                                    const currentShipping =
-                                      selectedInvoice.shippingCost || 0;
-                                    const currentDiscount =
-                                      selectedInvoice.discount || 0;
-                                    const currentDiscountType =
-                                      selectedInvoice.discountType;
-                                    const originalInvoiceTotal =
-                                      existingSwap?.baseTotal || 0;
-
-                                    let originalSubtotal =
-                                      originalInvoiceTotal - currentShipping;
-                                    if (currentDiscountType === "PERCENTAGE") {
-                                      originalSubtotal =
-                                        (originalInvoiceTotal -
-                                          currentShipping) /
-                                        (1 - currentDiscount / 100);
-                                    } else {
-                                      originalSubtotal =
-                                        originalInvoiceTotal -
-                                        currentShipping +
-                                        currentDiscount;
-                                    }
-
-                                    const itemDifference =
-                                      invoiceCalc.newReplacementItemsTotal -
-                                      invoiceCalc.originalSwappedItemsTotal;
-                                    const newSubtotal =
-                                      originalSubtotal + itemDifference;
-
-                                    if (currentDiscountType === "PERCENTAGE") {
-                                      return (
-                                        (newSubtotal * currentDiscount) / 100
-                                      );
-                                    } else {
-                                      return currentDiscount;
-                                    }
-                                  })()
-                                )}
-                              </span>
-                            </div>
-                            <div className="flex justify-between items-center">
-                              <span className="text-gray-600 dark:text-gray-400">
-                                Ongkos kirim:
-                              </span>
-                              <span className="font-medium text-blue-600">
-                                +{formatRupiah(selectedInvoice.shippingCost)}
-                              </span>
-                            </div>
-                            <div className="border-t pt-2 border-gray-200 dark:border-gray-600">
                               <div className="flex justify-between items-center font-bold">
                                 <span className="text-gray-900 dark:text-white">
-                                  Selisih Total Invoice:
+                                  Selisih Tukar Guling:
                                 </span>
                                 <span
                                   className={
@@ -1576,6 +1433,16 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
                                     ? "+"
                                     : ""}
                                   {formatRupiah(invoiceCalc.invoiceDifference)}
+                                </span>
+                              </div>
+                            </div>
+                            <div className="border-t pt-2 border-gray-200 dark:border-gray-600">
+                              <div className="flex justify-between items-center font-bold text-lg">
+                                <span className="text-gray-900 dark:text-white">
+                                  Total Invoice Setelah Tukar Guling:
+                                </span>
+                                <span className="text-blue-600">
+                                  {formatRupiah(invoiceCalc.newInvoiceTotal)}
                                 </span>
                               </div>
                             </div>
