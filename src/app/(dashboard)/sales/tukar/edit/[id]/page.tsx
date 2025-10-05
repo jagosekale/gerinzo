@@ -1019,9 +1019,10 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
 
                               // Use sellingPrice first, fallback to cost - consistent with calculation functions
                               const pricePerItem =
-                                selectedItem?.products?.sellingPrice || 
-                                selectedItem?.products?.cost || 
-                                item.costPerItem || 0;
+                                selectedItem?.products?.sellingPrice ||
+                                selectedItem?.products?.cost ||
+                                item.costPerItem ||
+                                0;
 
                               return formatRupiah(pricePerItem * item.quantity);
                             })()}
