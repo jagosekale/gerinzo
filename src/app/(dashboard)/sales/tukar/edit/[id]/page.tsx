@@ -352,23 +352,26 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
             deadline: swapData.invoice.dueDate
               ? new Date(swapData.invoice.dueDate).toISOString().split("T")[0]
               : "",
-            oldItems: swapData.swapDetails
-              .reduce((acc: any[], detail: any) => {
-                // Only add if this oldItemId doesn't already exist
-                const existingOldItem = acc.find(item => item.oldItemId === detail.oldItemId);
-                if (!existingOldItem) {
-                  acc.push({
-                    oldItemId: detail.oldItemId,
-                    quantity: detail.oldItemQuantity,
-                    costPerItem: detail.oldItemCogs,
-                  });
-                }
-                return acc;
-              }, []),
-            replacementItems: swapData.swapDetails
-              .reduce((acc: any[], detail: any) => {
+            oldItems: swapData.swapDetails.reduce((acc: any[], detail: any) => {
+              // Only add if this oldItemId doesn't already exist
+              const existingOldItem = acc.find(
+                (item) => item.oldItemId === detail.oldItemId
+              );
+              if (!existingOldItem) {
+                acc.push({
+                  oldItemId: detail.oldItemId,
+                  quantity: detail.oldItemQuantity,
+                  costPerItem: detail.oldItemCogs,
+                });
+              }
+              return acc;
+            }, []),
+            replacementItems: swapData.swapDetails.reduce(
+              (acc: any[], detail: any) => {
                 // Only add if this replacementItemId doesn't already exist
-                const existingReplacementItem = acc.find(item => item.replacementItemId === detail.replacementItemId);
+                const existingReplacementItem = acc.find(
+                  (item) => item.replacementItemId === detail.replacementItemId
+                );
                 if (!existingReplacementItem) {
                   acc.push({
                     replacementItemId: detail.replacementItemId,
@@ -377,7 +380,9 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
                   });
                 }
                 return acc;
-              }, []),
+              },
+              []
+            ),
           });
         }
       } catch (error) {
