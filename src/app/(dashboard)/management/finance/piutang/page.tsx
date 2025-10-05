@@ -30,7 +30,7 @@ interface ReceivableData {
   totalAmount: number;
   paidAmount: number;
   remainingAmount: number;
-  paymentStatus: "UNPAID" | "PARTIALLY_PAID" | "PAID";
+  paymentStatus: "UNPAID" | "PAID";
   daysOverdue: number;
   category: "CURRENT" | "OVERDUE_1_30" | "OVERDUE_31_60" | "OVERDUE_60_PLUS";
 }
@@ -61,98 +61,116 @@ export default function PiutangPage() {
   const exportToPDF = async () => {
     try {
       // Import jsPDF first
-      const { default: jsPDF } = await import('jspdf');
-      
+      const { default: jsPDF } = await import("jspdf");
+
       // Import autoTable plugin - this extends jsPDF prototype
-      const autoTableModule = await import('jspdf-autotable');
-      
+      const autoTableModule = await import("jspdf-autotable");
+
       // Create new jsPDF instance AFTER importing autoTable
       const doc = new jsPDF();
-      
+
       // Alternative approach: use autoTable from the imported module
       const autoTable = autoTableModule.default;
-      
+
       // Set title
       const title = "Laporan Piutang Usaha";
-      const subtitle = `Periode: ${selectedMonth ? `${selectedMonth}/${selectedYear}` : selectedYear || 'Semua'}`;
-      
+      const subtitle = `Periode: ${
+        selectedMonth
+          ? `${selectedMonth}/${selectedYear}`
+          : selectedYear || "Semua"
+      }`;
+
       // Header
       doc.setFontSize(16);
-      doc.setFont('helvetica', 'bold');
+      doc.setFont("helvetica", "bold");
       doc.text(title, 14, 22);
-      
+
       doc.setFontSize(12);
-      doc.setFont('helvetica', 'normal');
+      doc.setFont("helvetica", "normal");
       doc.text(subtitle, 14, 32);
-      doc.text(`Tanggal Cetak: ${new Date().toLocaleDateString('id-ID')}`, 14, 42);
+      doc.text(
+        `Tanggal Cetak: ${new Date().toLocaleDateString("id-ID")}`,
+        14,
+        42
+      );
 
       // Summary Statistics
       if (stats) {
         const summaryData = [
-          ['Total Piutang', `${stats.totalReceivables} invoice`],
-          ['Total Nominal', formatRupiah(stats.totalAmount)],
-          ['Piutang Lancar', formatRupiah(stats.currentAmount)],
-          ['Terlambat 1-30 hari', formatRupiah(stats.overdue1To30Amount)],
-          ['Terlambat 31-60 hari', formatRupiah(stats.overdue31To60Amount)],
-          ['Terlambat 60+ hari', formatRupiah(stats.overdue60PlusAmount)],
-          ['Rata-rata Hari Terlambat', `${stats.averageDaysOverdue.toFixed(1)} hari`],
+          ["Total Piutang", `${stats.totalReceivables} invoice`],
+          ["Total Nominal", formatRupiah(stats.totalAmount)],
+          ["Piutang Lancar", formatRupiah(stats.currentAmount)],
+          ["Terlambat 1-30 hari", formatRupiah(stats.overdue1To30Amount)],
+          ["Terlambat 31-60 hari", formatRupiah(stats.overdue31To60Amount)],
+          ["Terlambat 60+ hari", formatRupiah(stats.overdue60PlusAmount)],
+          [
+            "Rata-rata Hari Terlambat",
+            `${stats.averageDaysOverdue.toFixed(1)} hari`,
+          ],
         ];
 
         // Use autoTable function directly
         autoTable(doc, {
           startY: 55,
-          head: [['Ringkasan', 'Nilai']],
+          head: [["Ringkasan", "Nilai"]],
           body: summaryData,
-          theme: 'plain',
-          headStyles: { 
+          theme: "plain",
+          headStyles: {
             fillColor: [255, 255, 255],
             textColor: [0, 0, 0],
-            fontStyle: 'bold',
+            fontStyle: "bold",
             lineWidth: 0.5,
-            lineColor: [0, 0, 0]
+            lineColor: [0, 0, 0],
           },
-          styles: { 
+          styles: {
             fontSize: 9,
             lineWidth: 0.5,
-            lineColor: [0, 0, 0]
+            lineColor: [0, 0, 0],
           },
           columnStyles: {
-            0: { cellWidth: 70, halign: 'left' },
-            1: { cellWidth: 70, halign: 'right' }
-          }
+            0: { cellWidth: 70, halign: "left" },
+            1: { cellWidth: 70, halign: "right" },
+          },
         });
       }
 
       // Detail Table - Simplified columns
       const tableColumns = [
-        'No',
-        'Kode',
-        'Customer',
-        'Tgl Invoice',
-        'Jatuh Tempo', 
-        'Total',
-        'Sisa',
-        'Status'
+        "No",
+        "Kode",
+        "Customer",
+        "Tgl Invoice",
+        "Jatuh Tempo",
+        "Total",
+        "Sisa",
+        "Status",
       ];
 
       const tableRows = receivables.map((item, index) => [
         (index + 1).toString(),
         item.code,
-        item.customerName.length > 15 ? item.customerName.substring(0, 15) + '...' : item.customerName,
-        new Date(item.invoiceDate).toLocaleDateString('id-ID', {
-          day: '2-digit',
-          month: '2-digit',
-          year: '2-digit'
+        item.customerName.length > 15
+          ? item.customerName.substring(0, 15) + "..."
+          : item.customerName,
+        new Date(item.invoiceDate).toLocaleDateString("id-ID", {
+          day: "2-digit",
+          month: "2-digit",
+          year: "2-digit",
         }),
-        item.dueDate ? new Date(item.dueDate).toLocaleDateString('id-ID', {
-          day: '2-digit',
-          month: '2-digit', 
-          year: '2-digit'
-        }) : '-',
-        formatRupiah(item.totalAmount).replace('Rp ', ''),
-        formatRupiah(item.remainingAmount).replace('Rp ', ''),
-        item.paymentStatus === 'UNPAID' ? 'Belum Bayar' : 
-        item.paymentStatus === 'PARTIALLY_PAID' ? 'Sebagian' : 'Lunas'
+        item.dueDate
+          ? new Date(item.dueDate).toLocaleDateString("id-ID", {
+              day: "2-digit",
+              month: "2-digit",
+              year: "2-digit",
+            })
+          : "-",
+        formatRupiah(item.totalAmount).replace("Rp ", ""),
+        formatRupiah(item.remainingAmount).replace("Rp ", ""),
+        item.paymentStatus === "UNPAID"
+          ? "Belum Bayar"
+          : item.paymentStatus === "PAID"
+          ? "Lunas"
+          : "Belum Lunas",
       ]);
 
       // Use autoTable function directly
@@ -160,42 +178,47 @@ export default function PiutangPage() {
         startY: stats ? 120 : 55,
         head: [tableColumns],
         body: tableRows,
-        theme: 'plain',
-        headStyles: { 
+        theme: "plain",
+        headStyles: {
           fillColor: [255, 255, 255],
           textColor: [0, 0, 0],
-          fontStyle: 'bold',
+          fontStyle: "bold",
           lineWidth: 0.5,
-          lineColor: [0, 0, 0]
+          lineColor: [0, 0, 0],
         },
-        styles: { 
+        styles: {
           fontSize: 7,
           lineWidth: 0.5,
           lineColor: [0, 0, 0],
-          cellPadding: 2
+          cellPadding: 2,
         },
         columnStyles: {
-          0: { cellWidth: 12, halign: 'center' },
-          1: { cellWidth: 25, halign: 'left' },
-          2: { cellWidth: 30, halign: 'left' },
-          3: { cellWidth: 20, halign: 'center' },
-          4: { cellWidth: 20, halign: 'center' },
-          5: { cellWidth: 30, halign: 'right' },
-          6: { cellWidth: 30, halign: 'right' },
-          7: { cellWidth: 22, halign: 'center' }
+          0: { cellWidth: 12, halign: "center" },
+          1: { cellWidth: 25, halign: "left" },
+          2: { cellWidth: 30, halign: "left" },
+          3: { cellWidth: 20, halign: "center" },
+          4: { cellWidth: 20, halign: "center" },
+          5: { cellWidth: 30, halign: "right" },
+          6: { cellWidth: 30, halign: "right" },
+          7: { cellWidth: 22, halign: "center" },
         },
         margin: { left: 14, right: 14 },
-        tableWidth: 'wrap'
+        tableWidth: "wrap",
       });
 
       // Save the PDF
-      const fileName = `Laporan_Piutang_${selectedMonth ? `${selectedMonth}_${selectedYear}` : selectedYear || 'Semua'}_${new Date().toISOString().split('T')[0]}.pdf`;
+      const fileName = `Laporan_Piutang_${
+        selectedMonth
+          ? `${selectedMonth}_${selectedYear}`
+          : selectedYear || "Semua"
+      }_${new Date().toISOString().split("T")[0]}.pdf`;
       doc.save(fileName);
-      
+
       toast.success("PDF berhasil diunduh");
     } catch (error) {
       console.error("Error generating PDF:", error);
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      const errorMessage =
+        error instanceof Error ? error.message : "Unknown error";
       toast.error(`Gagal mengunduh PDF: ${errorMessage}`);
     }
   };
@@ -447,7 +470,7 @@ export default function PiutangPage() {
 
           <select
             value={filterCategory}
-            onChange={(e) => setFilterCategory(e.target.value)}
+            onChange={e => setFilterCategory(e.target.value)}
             className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
           >
             <option value="ALL">Semua Kategori</option>
@@ -497,17 +520,21 @@ export default function PiutangPage() {
                 Ringkasan Detail
               </h3>
             </div>
-            
+
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div className="bg-gray-50 dark:bg-gray-800 p-3 rounded-lg">
-                  <p className="text-sm text-gray-600 dark:text-gray-400">Total Invoice</p>
+                  <p className="text-sm text-gray-600 dark:text-gray-400">
+                    Total Invoice
+                  </p>
                   <p className="text-lg font-semibold text-gray-900 dark:text-white">
                     {stats.totalReceivables}
                   </p>
                 </div>
                 <div className="bg-gray-50 dark:bg-gray-800 p-3 rounded-lg">
-                  <p className="text-sm text-gray-600 dark:text-gray-400">Rata-rata Terlambat</p>
+                  <p className="text-sm text-gray-600 dark:text-gray-400">
+                    Rata-rata Terlambat
+                  </p>
                   <p className="text-lg font-semibold text-gray-900 dark:text-white">
                     {stats.averageDaysOverdue.toFixed(1)} hari
                   </p>
@@ -516,24 +543,44 @@ export default function PiutangPage() {
 
               <div className="space-y-2">
                 <div className="flex justify-between items-center py-2 border-b border-gray-200 dark:border-gray-700">
-                  <span className="text-sm text-gray-600 dark:text-gray-400">Total Piutang:</span>
-                  <span className="font-semibold text-red-600">{formatRupiah(stats.totalAmount)}</span>
+                  <span className="text-sm text-gray-600 dark:text-gray-400">
+                    Total Piutang:
+                  </span>
+                  <span className="font-semibold text-red-600">
+                    {formatRupiah(stats.totalAmount)}
+                  </span>
                 </div>
                 <div className="flex justify-between items-center py-2 border-b border-gray-200 dark:border-gray-700">
-                  <span className="text-sm text-gray-600 dark:text-gray-400">Piutang Lancar:</span>
-                  <span className="font-semibold text-green-600">{formatRupiah(stats.currentAmount)}</span>
+                  <span className="text-sm text-gray-600 dark:text-gray-400">
+                    Piutang Lancar:
+                  </span>
+                  <span className="font-semibold text-green-600">
+                    {formatRupiah(stats.currentAmount)}
+                  </span>
                 </div>
                 <div className="flex justify-between items-center py-2 border-b border-gray-200 dark:border-gray-700">
-                  <span className="text-sm text-gray-600 dark:text-gray-400">Terlambat 1-30 hari:</span>
-                  <span className="font-semibold text-yellow-600">{formatRupiah(stats.overdue1To30Amount)}</span>
+                  <span className="text-sm text-gray-600 dark:text-gray-400">
+                    Terlambat 1-30 hari:
+                  </span>
+                  <span className="font-semibold text-yellow-600">
+                    {formatRupiah(stats.overdue1To30Amount)}
+                  </span>
                 </div>
                 <div className="flex justify-between items-center py-2 border-b border-gray-200 dark:border-gray-700">
-                  <span className="text-sm text-gray-600 dark:text-gray-400">Terlambat 31-60 hari:</span>
-                  <span className="font-semibold text-orange-600">{formatRupiah(stats.overdue31To60Amount)}</span>
+                  <span className="text-sm text-gray-600 dark:text-gray-400">
+                    Terlambat 31-60 hari:
+                  </span>
+                  <span className="font-semibold text-orange-600">
+                    {formatRupiah(stats.overdue31To60Amount)}
+                  </span>
                 </div>
                 <div className="flex justify-between items-center py-2">
-                  <span className="text-sm text-gray-600 dark:text-gray-400">Terlambat 60+ hari:</span>
-                  <span className="font-semibold text-red-600">{formatRupiah(stats.overdue60PlusAmount)}</span>
+                  <span className="text-sm text-gray-600 dark:text-gray-400">
+                    Terlambat 60+ hari:
+                  </span>
+                  <span className="font-semibold text-red-600">
+                    {formatRupiah(stats.overdue60PlusAmount)}
+                  </span>
                 </div>
               </div>
             </div>
@@ -556,11 +603,17 @@ export default function PiutangPage() {
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <div className="w-3 h-3 bg-green-500 rounded-full"></div>
-                        <span className="text-sm text-gray-600 dark:text-gray-400">Lancar</span>
+                        <span className="text-sm text-gray-600 dark:text-gray-400">
+                          Lancar
+                        </span>
                       </div>
                       <div className="text-right">
                         <div className="font-semibold text-gray-900 dark:text-white">
-                          {((stats.currentAmount / stats.totalAmount) * 100).toFixed(1)}%
+                          {(
+                            (stats.currentAmount / stats.totalAmount) *
+                            100
+                          ).toFixed(1)}
+                          %
                         </div>
                         <div className="text-xs text-gray-500">
                           {formatRupiah(stats.currentAmount)}
@@ -571,11 +624,17 @@ export default function PiutangPage() {
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <div className="w-3 h-3 bg-yellow-500 rounded-full"></div>
-                        <span className="text-sm text-gray-600 dark:text-gray-400">Terlambat 1-30</span>
+                        <span className="text-sm text-gray-600 dark:text-gray-400">
+                          Terlambat 1-30
+                        </span>
                       </div>
                       <div className="text-right">
                         <div className="font-semibold text-gray-900 dark:text-white">
-                          {((stats.overdue1To30Amount / stats.totalAmount) * 100).toFixed(1)}%
+                          {(
+                            (stats.overdue1To30Amount / stats.totalAmount) *
+                            100
+                          ).toFixed(1)}
+                          %
                         </div>
                         <div className="text-xs text-gray-500">
                           {formatRupiah(stats.overdue1To30Amount)}
@@ -586,11 +645,17 @@ export default function PiutangPage() {
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <div className="w-3 h-3 bg-orange-500 rounded-full"></div>
-                        <span className="text-sm text-gray-600 dark:text-gray-400">Terlambat 31-60</span>
+                        <span className="text-sm text-gray-600 dark:text-gray-400">
+                          Terlambat 31-60
+                        </span>
                       </div>
                       <div className="text-right">
                         <div className="font-semibold text-gray-900 dark:text-white">
-                          {((stats.overdue31To60Amount / stats.totalAmount) * 100).toFixed(1)}%
+                          {(
+                            (stats.overdue31To60Amount / stats.totalAmount) *
+                            100
+                          ).toFixed(1)}
+                          %
                         </div>
                         <div className="text-xs text-gray-500">
                           {formatRupiah(stats.overdue31To60Amount)}
@@ -601,11 +666,17 @@ export default function PiutangPage() {
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <div className="w-3 h-3 bg-red-500 rounded-full"></div>
-                        <span className="text-sm text-gray-600 dark:text-gray-400">Terlambat 60+</span>
+                        <span className="text-sm text-gray-600 dark:text-gray-400">
+                          Terlambat 60+
+                        </span>
                       </div>
                       <div className="text-right">
                         <div className="font-semibold text-gray-900 dark:text-white">
-                          {((stats.overdue60PlusAmount / stats.totalAmount) * 100).toFixed(1)}%
+                          {(
+                            (stats.overdue60PlusAmount / stats.totalAmount) *
+                            100
+                          ).toFixed(1)}
+                          %
                         </div>
                         <div className="text-xs text-gray-500">
                           {formatRupiah(stats.overdue60PlusAmount)}
@@ -621,26 +692,37 @@ export default function PiutangPage() {
                     </h4>
                     <div className="text-sm text-gray-600 dark:text-gray-400">
                       {(() => {
-                        const overduePercentage = ((stats.overdue31To60Amount + stats.overdue60PlusAmount) / stats.totalAmount) * 100;
+                        const overduePercentage =
+                          ((stats.overdue31To60Amount +
+                            stats.overdue60PlusAmount) /
+                            stats.totalAmount) *
+                          100;
                         if (overduePercentage < 10) {
                           return (
                             <div className="flex items-center gap-2">
                               <CheckCircle className="h-4 w-4 text-green-500" />
-                              <span>Risiko Rendah - Mayoritas piutang dalam kondisi baik</span>
+                              <span>
+                                Risiko Rendah - Mayoritas piutang dalam kondisi
+                                baik
+                              </span>
                             </div>
                           );
                         } else if (overduePercentage < 25) {
                           return (
                             <div className="flex items-center gap-2">
                               <Clock className="h-4 w-4 text-yellow-500" />
-                              <span>Risiko Sedang - Perlu monitoring lebih ketat</span>
+                              <span>
+                                Risiko Sedang - Perlu monitoring lebih ketat
+                              </span>
                             </div>
                           );
                         } else {
                           return (
                             <div className="flex items-center gap-2">
                               <AlertTriangle className="h-4 w-4 text-red-500" />
-                              <span>Risiko Tinggi - Tindakan segera diperlukan</span>
+                              <span>
+                                Risiko Tinggi - Tindakan segera diperlukan
+                              </span>
                             </div>
                           );
                         }
@@ -662,16 +744,20 @@ export default function PiutangPage() {
               Keterangan Piutang
             </h4>
             <p className="text-sm text-gray-600 dark:text-gray-400">
-              Data piutang menampilkan semua invoice yang belum dibayar penuh. 
-              Kategori ditentukan berdasarkan selisih tanggal jatuh tempo dengan tanggal hari ini.
+              Data piutang menampilkan semua invoice yang belum dibayar penuh.
+              Kategori ditentukan berdasarkan selisih tanggal jatuh tempo dengan
+              tanggal hari ini.
             </p>
           </div>
           <div className="text-right">
             <p className="text-xs text-gray-500">
-              Terakhir diperbarui: {new Date().toLocaleString('id-ID')}
+              Terakhir diperbarui: {new Date().toLocaleString("id-ID")}
             </p>
             <p className="text-xs text-gray-500">
-              Periode: {selectedMonth ? `${selectedMonth}/${selectedYear}` : selectedYear || 'Semua Data'}
+              Periode:{" "}
+              {selectedMonth
+                ? `${selectedMonth}/${selectedYear}`
+                : selectedYear || "Semua Data"}
             </p>
           </div>
         </div>

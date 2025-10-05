@@ -679,7 +679,7 @@ export default function EditPurchaseOrderPage() {
       <ManagementHeader
         allowedRoles={["ADMIN", "OWNER", "WAREHOUSE"]}
         mainPageName="/purchasing/daftar-po"
-        headerTittle="Edit Purchase Order"
+        headerTittle="Edit Permintaan Pembelian"
       />
 
       <ManagementForm

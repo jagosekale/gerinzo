@@ -69,7 +69,7 @@ export default function DaftarPOPage() {
   return (
     <div className="bg-white dark:bg-gray-950 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700">
       <ManagementHeader
-        headerTittle={`Daftar PO`}
+        headerTittle={`Daftar Permintaan Pembelian`}
         mainPageName={`/${data.module}/${data.subModule}`}
         allowedRoles={data.allowedRole}
       />

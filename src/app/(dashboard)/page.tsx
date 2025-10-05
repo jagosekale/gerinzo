@@ -64,8 +64,6 @@ export default function DashboardPage() {
         return <Badge colorScheme="green">Lunas</Badge>;
       case "COMPLETED":
         return <Badge colorScheme="green">Selesai</Badge>;
-      case "PARTIALLY_PAID":
-        return <Badge colorScheme="yellow">Sebagian</Badge>;
       case "UNPAID":
         return <Badge colorScheme="red">Belum Bayar</Badge>;
       case "OVERDUE":
@@ -368,8 +366,6 @@ export default function DashboardPage() {
             ? "Lunas"
             : transaction.status === "COMPLETED"
             ? "Selesai"
-            : transaction.status === "PARTIALLY_PAID"
-            ? "Sebagian"
             : transaction.status === "UNPAID"
             ? "Belum Bayar"
             : transaction.status === "OVERDUE"

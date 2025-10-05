@@ -55,7 +55,7 @@ const columns = [
           {value === "DRAFT"
             ? "Draft"
             : value === "SENT"
-            ? "Terkirim"
+            ? "Tercetak"
             : value === "DELIVERED"
             ? "Dikirim"
             : value === "PAID"
@@ -86,7 +86,7 @@ const excludedAccessors = [
 // Status filter options for Invoice
 const invoiceStatusOptions = [
   { value: "DRAFT", label: "Draft" },
-  { value: "SENT", label: "Terkirim" },
+  { value: "SENT", label: "Tercetak" },
   { value: "DELIVERED", label: "Dikirim" },
   { value: "PAID", label: "Dibayar" },
   { value: "COMPLETED", label: "Selesai" },

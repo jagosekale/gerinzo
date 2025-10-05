@@ -16,7 +16,6 @@ import {
   getPaymentById,
   getAvailableInvoices,
   deletePayment,
-  getPaymentMethods,
 } from "@/lib/actions/payments";
 import { useRouter, useParams } from "next/navigation";
 import { useSharedData } from "@/contexts/StaticData";
@@ -25,12 +24,13 @@ import { ConfirmationModal } from "@/components/ui/common/ConfirmationModal";
 import { formatRupiah } from "@/utils/formatRupiah";
 import { formatInputRupiah, parseInputRupiah } from "@/utils/formatInput";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
+import { PaymentMethod } from "@prisma/client";
 
 interface PaymentFormData {
   paymentCode: string;
   paymentDate: string;
   amount: number;
-  method: string;
+  method: PaymentMethod | "";
   notes: string;
   proofUrl: string;
   invoiceId: string;
@@ -107,7 +107,6 @@ export default function EditPaymentPage() {
   const [availableInvoices, setAvailableInvoices] = useState<InvoiceOption[]>(
     []
   );
-  const [paymentMethods, setPaymentMethods] = useState<string[]>([]);
   const [selectedInvoice, setSelectedInvoice] = useState<InvoiceOption | null>(
     null
   );
@@ -144,10 +143,9 @@ export default function EditPaymentPage() {
   useEffect(() => {
     const loadData = async () => {
       try {
-        const [payment, invoices, methods] = await Promise.all([
+        const [payment, invoices] = await Promise.all([
           getPaymentById(paymentId),
           getAvailableInvoices(),
-          getPaymentMethods(),
         ]);
 
         if (!payment) {
@@ -173,7 +171,6 @@ export default function EditPaymentPage() {
           : [currentInvoice, ...invoices];
 
         setAvailableInvoices(allInvoices);
-        setPaymentMethods(methods);
         setSelectedInvoice(currentInvoice);
 
         setFormData({
@@ -293,7 +290,7 @@ export default function EditPaymentPage() {
     }
 
     // Validate Cek fields
-    if (formData.method === "CEK") {
+    if (formData.method === "CHECK") {
       if (!formData.nomorCek.trim()) {
         errors.nomorCek = "Nomor cek wajib diisi";
       }
@@ -366,7 +363,7 @@ export default function EditPaymentPage() {
         paymentCode: formData.paymentCode,
         paymentDate: new Date(formData.paymentDate),
         amount: Number(formData.amount),
-        method: formData.method,
+        method: formData.method as PaymentMethod,
         notes: formData.notes || undefined,
         proofUrl: formData.proofUrl || undefined,
         invoiceId: formData.invoiceId,
@@ -392,15 +389,15 @@ export default function EditPaymentPage() {
             : undefined,
 
         // Cek fields
-        nomorCek: formData.method === "CEK" ? formData.nomorCek : undefined,
+        nomorCek: formData.method === "CHECK" ? formData.nomorCek : undefined,
         namaBankPenerbit:
-          formData.method === "CEK" ? formData.namaBankPenerbit : undefined,
+          formData.method === "CHECK" ? formData.namaBankPenerbit : undefined,
         tanggalCek:
-          formData.method === "CEK" && formData.tanggalCek
+          formData.method === "CHECK" && formData.tanggalCek
             ? new Date(formData.tanggalCek)
             : undefined,
         tanggalJatuhTempo:
-          formData.method === "CEK" && formData.tanggalJatuhTempo
+          formData.method === "CHECK" && formData.tanggalJatuhTempo
             ? new Date(formData.tanggalJatuhTempo)
             : undefined,
       });
@@ -634,17 +631,9 @@ export default function EditPaymentPage() {
               }`}
             >
               <option value="">Pilih Metode</option>
-              {paymentMethods.map(method => (
-                <option key={method} value={method}>
-                  {method === "Tunai"
-                    ? "Tunai"
-                    : method === "Transfer Bank"
-                    ? "Transfer Bank"
-                    : method === "Cek"
-                    ? "Cek"
-                    : method}
-                </option>
-              ))}
+              <option value="CASH">Tunai</option>
+              <option value="TRANSFER_BANK">Transfer Bank</option>
+              <option value="CHECK">Cek</option>
             </select>
           </FormField>
         </div>
@@ -719,7 +708,7 @@ export default function EditPaymentPage() {
         )}
 
         {/* Conditional Fields for Cek */}
-        {formData.method === "CEK" && (
+        {formData.method === "CHECK" && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <FormField
               label="Nomor Cek"

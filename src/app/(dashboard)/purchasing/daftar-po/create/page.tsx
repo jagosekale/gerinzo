@@ -389,7 +389,6 @@ export default function CreatePurchaseOrderPage() {
         };
       });
 
-
       setFormData(prev => ({
         ...prev,
         orderId,
@@ -580,7 +579,7 @@ export default function CreatePurchaseOrderPage() {
       <ManagementHeader
         allowedRoles={["ADMIN", "OWNER", "WAREHOUSE"]}
         mainPageName="/purchasing/daftar-po"
-        headerTittle="Purchase Order"
+        headerTittle="Buat Permintaan Pembelian"
       />
       <ManagementForm
         subModuleName="daftar-po"
@@ -798,6 +797,7 @@ export default function CreatePurchaseOrderPage() {
                           <td className="border border-gray-200 dark:border-gray-600 px-2 py-2">
                             <Input
                               type="number"
+                              min="1"
                               name={`quantity_${index}`}
                               value={item.quantity.toString()}
                               onChange={e =>

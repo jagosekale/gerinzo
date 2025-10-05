@@ -66,10 +66,6 @@ export default function TransactionHistoryContent({
       PAID: { className: "bg-green-100 text-green-800", label: "Dibayar" },
       OVERDUE: { className: "bg-red-100 text-red-800", label: "Terlambat" },
       UNPAID: { className: "bg-red-100 text-red-800", label: "Belum Dibayar" },
-      PARTIALLY_PAID: {
-        className: "bg-yellow-100 text-yellow-800",
-        label: "Dibayar Sebagian",
-      },
       OVERPAID: {
         className: "bg-blue-100 text-blue-800",
         label: "Kelebihan Bayar",
@@ -106,10 +102,8 @@ export default function TransactionHistoryContent({
       {
         name: "Delivery",
         completed:
-          !!transaction.deliveries?.length ||
-          !!transaction.deliveryNotes?.length,
+          !!transaction.deliveries?.length ,
         status:
-          transaction.deliveryNotes?.[0]?.status ||
           transaction.deliveries?.[0]?.status ||
           "N/A",
       },

@@ -180,7 +180,7 @@ export default function SideBar({
         label: "Penjualan",
         icon: "🛒",
         href: "#",
-        roles: ["SALES", "ADMIN", "OWNER"], // Added roles
+        roles: ["SALES", "ADMIN", "OWNER", "HELPER"], // Added roles
         children: [
           {
             id: "sales-dashboard",

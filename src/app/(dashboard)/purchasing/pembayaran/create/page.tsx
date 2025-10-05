@@ -11,11 +11,7 @@ import {
   Select,
   InputFileUpload,
 } from "@/components/ui";
-import {
-  createPayment,
-  getAvailableInvoices,
-  getPaymentMethods,
-} from "@/lib/actions/payments";
+import { createPayment, getAvailableInvoices } from "@/lib/actions/payments";
 import { useRouter } from "next/navigation";
 import { useSharedData } from "@/contexts/StaticData";
 import { toast } from "sonner";
@@ -23,12 +19,13 @@ import { formatRupiah } from "@/utils/formatRupiah";
 import { formatInputRupiah, parseInputRupiah } from "@/utils/formatInput";
 import { generateCodeByTable } from "@/utils/getCode";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
+import { PaymentMethod } from "@prisma/client";
 
 interface PaymentFormData {
   paymentCode: string;
   paymentDate: string;
   amount: number;
-  method: string;
+  method: PaymentMethod | "";
   notes: string;
   proofUrl: string;
   invoiceId: string;
@@ -98,7 +95,6 @@ export default function CreatePaymentPage() {
   const [availableInvoices, setAvailableInvoices] = useState<InvoiceOption[]>(
     []
   );
-  const [paymentMethods, setPaymentMethods] = useState<string[]>([]);
   const [selectedInvoice, setSelectedInvoice] = useState<InvoiceOption | null>(
     null
   );
@@ -113,7 +109,7 @@ export default function CreatePaymentPage() {
     proofUrl: "",
     invoiceId: "",
     userId: user?.id || "",
-    status: "PENDING", // Default status
+    status: "CLEARED", // Default to CLEARED for immediate payment processing
 
     // Transfer Bank fields
     rekeningPenerima: "",
@@ -131,18 +127,13 @@ export default function CreatePaymentPage() {
   const [formErrors, setFormErrors] = useState<PaymentFormErrors>({});
   const [isUploading, setIsUploading] = useState(false);
 
-
   // Load initial data
   useEffect(() => {
     const loadData = async () => {
       try {
-        const [invoices, methods] = await Promise.all([
-          getAvailableInvoices(),
-          getPaymentMethods(),
-        ]);
+        const invoices = await getAvailableInvoices();
 
         setAvailableInvoices(invoices);
-        setPaymentMethods(methods);
 
         // Generate payment code
         const code = await generateCodeByTable("Payments");
@@ -243,7 +234,7 @@ export default function CreatePaymentPage() {
     }
 
     // Validate Cek fields
-    if (formData.method === "CEK") {
+    if (formData.method === "CHECK") {
       if (!formData.nomorCek.trim()) {
         errors.nomorCek = "Nomor cek wajib diisi";
       }
@@ -316,7 +307,7 @@ export default function CreatePaymentPage() {
         paymentCode: formData.paymentCode,
         paymentDate: new Date(formData.paymentDate),
         amount: Number(formData.amount),
-        method: formData.method,
+        method: formData.method as PaymentMethod,
         notes: formData.notes || undefined,
         proofUrl: formData.proofUrl || undefined,
         invoiceId: formData.invoiceId,
@@ -342,15 +333,15 @@ export default function CreatePaymentPage() {
             : undefined,
 
         // Cek fields
-        nomorCek: formData.method === "CEK" ? formData.nomorCek : undefined,
+        nomorCek: formData.method === "CHECK" ? formData.nomorCek : undefined,
         namaBankPenerbit:
-          formData.method === "CEK" ? formData.namaBankPenerbit : undefined,
+          formData.method === "CHECK" ? formData.namaBankPenerbit : undefined,
         tanggalCek:
-          formData.method === "CEK" && formData.tanggalCek
+          formData.method === "CHECK" && formData.tanggalCek
             ? new Date(formData.tanggalCek)
             : undefined,
         tanggalJatuhTempo:
-          formData.method === "CEK" && formData.tanggalJatuhTempo
+          formData.method === "CHECK" && formData.tanggalJatuhTempo
             ? new Date(formData.tanggalJatuhTempo)
             : undefined,
       });
@@ -534,17 +525,9 @@ export default function CreatePaymentPage() {
               }`}
             >
               <option value="">Pilih Metode</option>
-              {paymentMethods.map(method => (
-                <option key={method} value={method}>
-                  {method === "Tunai"
-                    ? "Tunai"
-                    : method === "Transfer Bank"
-                    ? "Transfer Bank"
-                    : method === "Cek"
-                    ? "Cek"
-                    : method}
-                </option>
-              ))}
+              <option value="CASH">Tunai</option>
+              <option value="TRANSFER_BANK">Transfer Bank</option>
+              <option value="CHECK">Cek</option>
             </select>
           </FormField>
 
@@ -571,10 +554,9 @@ export default function CreatePaymentPage() {
               }`}
             >
               <option value="">Pilih Status</option>
-              <option value="PENDING">Menunggu</option>
-              <option value="CLEARED">Berhasil</option>
+              <option value="PENDING">Menunggu Konfirmasi</option>
+              <option value="CLEARED">Lunas (Berhasil)</option>
               <option value="CANCELED">Dibatalkan</option>
-              <option value="PARTIALLY_PAID">Dibayar Sebagian</option>
             </select>
           </FormField>
         </div>
@@ -649,7 +631,7 @@ export default function CreatePaymentPage() {
         )}
 
         {/* Conditional Fields for Cek */}
-        {formData.method === "CEK" && (
+        {formData.method === "CHECK" && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <FormField
               label="Nomor Cek"

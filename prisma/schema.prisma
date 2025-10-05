@@ -361,18 +361,18 @@ model InvoiceItems {
 }
 
 model Payments {
-  paymentDate       DateTime   @default(now())
+  paymentDate       DateTime      @default(now())
   amount            Float
   notes             String?
-  createdAt         DateTime   @default(now())
-  updatedAt         DateTime   @updatedAt
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
   invoiceId         String
-  id                String     @id @default(cuid())
-  method            String
+  id                String        @id @default(cuid())
+  method            PaymentMethod
   reference         String?
-  paymentCode       String     @unique
+  paymentCode       String        @unique
   proofUrl          String?
-  status            PaidStatus @default(PENDING)
+  status            PaidStatus    @default(PENDING)
   userId            String
   namaBankPenerbit  String?
   namaPenerima      String?
@@ -382,8 +382,8 @@ model Payments {
   rekeningPengirim  String?
   tanggalCek        DateTime?
   tanggalJatuhTempo DateTime?
-  invoice           Invoices   @relation(fields: [invoiceId], references: [id])
-  user              Users      @relation(fields: [userId], references: [id])
+  invoice           Invoices      @relation(fields: [invoiceId], references: [id])
+  user              Users         @relation(fields: [userId], references: [id])
 
   @@map("payments")
 }
@@ -842,16 +842,13 @@ enum InvoiceType {
 
 enum PaymentStatus {
   UNPAID
-  PARTIALLY_PAID
   PAID
-  OVERPAID
 }
 
 enum PaidStatus {
   PENDING
   CLEARED
   CANCELED
-  PARTIALLY_PAID
 }
 
 enum OrderStatus {
@@ -995,4 +992,10 @@ enum SwapStatus {
   PENDING
   COMPLETED
   CANCELED
+}
+
+enum PaymentMethod {
+  CASH
+  TRANSFER_BANK
+  CHECK
 }

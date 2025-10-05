@@ -406,22 +406,6 @@ export default function CreateExpensePage() {
               />
             </FormField>
 
-            <FormField label="Status" required errorMessage={formErrors.status}>
-              <Select
-                options={[
-                  { value: "DRAFT", label: "Draft" },
-                  { value: "SENT", label: "Terkirim" },
-                  { value: "PAID", label: "Dibayar" },
-                  { value: "OVERDUE", label: "Jatuh Tempo" },
-                  { value: "CANCELLED", label: "Dibatalkan" },
-                ]}
-                value={formData.status}
-                onChange={value => setFormData({ ...formData, status: value })}
-                placeholder="Pilih Status"
-                errorMessage={formErrors.status}
-                className="w-full"
-              />
-            </FormField>
             {/* 
             <FormField
               label="Pembuat"
@@ -682,7 +666,7 @@ export default function CreateExpensePage() {
                         </tr>
                       ))}
 
-                      <tr className="border-t border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-800">
+                      <tr className="border-t border-gray-200 dark:text-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-800">
                         <td
                           className="border border-gray-200 dark:border-gray-600 px-2 py-2 font-bold text-xl"
                           colSpan={4}

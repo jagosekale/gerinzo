@@ -10,6 +10,7 @@ import {
   InvoiceStatus,
   OrderStatus,
   PurchaseOrderStatus,
+  PaymentMethod,
 } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 
@@ -17,7 +18,7 @@ export type PaymentFormData = {
   paymentCode: string;
   paymentDate: Date;
   amount: number;
-  method: string;
+  method: PaymentMethod;
   notes?: string;
   proofUrl?: string;
   invoiceId: string;
@@ -162,7 +163,7 @@ export async function getAvailableInvoices(): Promise<InvoiceOption[]> {
           equals: "PRODUCT",
         },
         paymentStatus: {
-          in: ["UNPAID", "PARTIALLY_PAID"],
+          in: ["UNPAID"],
         },
         status: {
           not: "CANCELLED",
@@ -279,22 +280,18 @@ export async function createPayment(data: PaymentFormData) {
         if (newRemainingAmount <= 0) {
           newPaymentStatus = "PAID";
           paymentStatus = "CLEARED" as PaidStatus;
-        } else if (newPaidAmount > 0) {
-          newPaymentStatus = "PARTIALLY_PAID";
-          paymentStatus = "PARTIALLY_PAID" as PaidStatus;
         } else {
           newPaymentStatus = "UNPAID";
-          paymentStatus = "PARTIALLY_PAID" as PaidStatus;
+          paymentStatus = "PENDING" as PaidStatus;
         }
       }
 
       // Set invoice payment status based on payment status
       if (paymentStatus === "CLEARED") {
-        newPaymentStatus = newRemainingAmount <= 0 ? "PAID" : "PARTIALLY_PAID";
-      } else if (paymentStatus === "PARTIALLY_PAID") {
-        newPaymentStatus = "PARTIALLY_PAID";
+        newPaymentStatus = newRemainingAmount <= 0 ? "PAID" : "UNPAID";
       } else {
-        newPaymentStatus = newPaidAmount > 0 ? "PARTIALLY_PAID" : "UNPAID";
+        newPaymentStatus =
+          newPaidAmount >= invoice.totalAmount ? "PAID" : "UNPAID";
       }
 
       // Create payment with potentially updated status
@@ -333,9 +330,9 @@ export async function createPayment(data: PaymentFormData) {
         },
       });
 
-      // If payment is CLEARED, update invoice status to PAID or COMPLETED
-      if (paymentStatus === "CLEARED") {
-        // Check if invoice was already DELIVERED before payment was cleared
+      // Update invoice status to PAID or COMPLETED when payment makes invoice fully paid
+      if (paymentStatus === "CLEARED" || newPaymentStatus === "PAID") {
+        // Check if invoice was already DELIVERED before payment was completed
         const invoiceStatusToSet =
           invoice.status === InvoiceStatus.DELIVERED
             ? InvoiceStatus.COMPLETED
@@ -348,7 +345,7 @@ export async function createPayment(data: PaymentFormData) {
           },
         });
 
-        // Update Order and PO status to COMPLETED when payment is CLEARED (regardless of delivery status)
+        // Update Order and PO status to COMPLETED when payment makes invoice fully paid
         // If there's a related order, update its status to COMPLETED
         if (invoice.purchaseOrder?.order?.id) {
           await tx.orders.update({
@@ -487,18 +484,15 @@ export async function updatePayment(id: string, data: PaymentFormData) {
         throw new Error("Jumlah pembayaran harus lebih besar dari 0");
       }
 
-      // Calculate available amount for payment
-      let availableAmount = targetInvoice.remainingAmount;
-      if (data.invoiceId === existingPayment.invoiceId) {
-        availableAmount += existingPayment.amount; // Add back the existing payment amount
-      }
-
-      if (data.amount > availableAmount) {
-        throw new Error("Jumlah pembayaran melebihi jumlah yang tersedia");
+      // STRICT VALIDATION: Payment amount must match exactly with invoice total amount
+      if (data.amount !== targetInvoice.totalAmount) {
+        throw new Error(
+          "Jumlah pembayaran harus sama persis dengan total invoice"
+        );
       }
 
       // Calculate the payment status based on invoice totals
-      // Update target invoice calculations first
+      // Since payment amount must match invoice total, set to PAID
       let basePaidAmount = targetInvoice.paidAmount;
       if (data.invoiceId === existingPayment.invoiceId) {
         basePaidAmount -= existingPayment.amount; // Subtract old payment
@@ -507,34 +501,9 @@ export async function updatePayment(id: string, data: PaymentFormData) {
       const newPaidAmount = basePaidAmount + data.amount;
       const newRemainingAmount = targetInvoice.totalAmount - newPaidAmount;
 
-      let newPaymentStatus: PaymentStatus;
-      let paymentStatus: PaidStatus; // Determine status based on payment amount
-
-      // Use status from form data if provided, otherwise calculate automatically
-      if (data.status) {
-        paymentStatus = data.status as PaidStatus;
-      } else {
-        // Auto-calculate status based on payment amount
-        if (newRemainingAmount <= 0) {
-          newPaymentStatus = "PAID";
-          paymentStatus = "CLEARED" as PaidStatus;
-        } else if (newPaidAmount > 0) {
-          newPaymentStatus = "PARTIALLY_PAID";
-          paymentStatus = "PARTIALLY_PAID" as PaidStatus;
-        } else {
-          newPaymentStatus = "UNPAID";
-          paymentStatus = "PARTIALLY_PAID" as PaidStatus;
-        }
-      }
-
-      // Set invoice payment status based on payment status
-      if (paymentStatus === "CLEARED") {
-        newPaymentStatus = newRemainingAmount <= 0 ? "PAID" : "PARTIALLY_PAID";
-      } else if (paymentStatus === "PARTIALLY_PAID") {
-        newPaymentStatus = "PARTIALLY_PAID";
-      } else {
-        newPaymentStatus = newPaidAmount > 0 ? "PARTIALLY_PAID" : "UNPAID";
-      }
+      // Since amount must match total, always set to PAID when processed
+      let newPaymentStatus: PaymentStatus = "PAID";
+      let paymentStatus: PaidStatus = "CLEARED";
 
       // Update payment
       const updatedPayment = await tx.payments.update({
@@ -574,8 +543,6 @@ export async function updatePayment(id: string, data: PaymentFormData) {
         let oldPaymentStatus: PaymentStatus;
         if (oldRemainingAmount <= 0) {
           oldPaymentStatus = "PAID";
-        } else if (oldPaidAmount > 0) {
-          oldPaymentStatus = "PARTIALLY_PAID";
         } else {
           oldPaymentStatus = "UNPAID";
         }
@@ -599,9 +566,9 @@ export async function updatePayment(id: string, data: PaymentFormData) {
         },
       });
 
-      // If payment is CLEARED, update invoice status to PAID or COMPLETED
-      if (paymentStatus === "CLEARED") {
-        // Check if invoice was already DELIVERED before payment was cleared
+      // Update invoice status to PAID or COMPLETED when payment makes invoice fully paid
+      if (paymentStatus === "CLEARED" || newPaymentStatus === "PAID") {
+        // Check if invoice was already DELIVERED before payment was completed
         const invoiceStatusToSet =
           targetInvoice.status === InvoiceStatus.DELIVERED
             ? InvoiceStatus.COMPLETED
@@ -614,7 +581,7 @@ export async function updatePayment(id: string, data: PaymentFormData) {
           },
         });
 
-        // Update Order and PO status to COMPLETED when payment is CLEARED (regardless of delivery status)
+        // Update Order and PO status to COMPLETED when payment makes invoice fully paid
         // If there's a related order, update its status to COMPLETED
         if (targetInvoice.purchaseOrder?.order?.id) {
           await tx.orders.update({
@@ -703,8 +670,6 @@ export async function deletePayment(id: string) {
       let newPaymentStatus: PaymentStatus;
       if (newRemainingAmount <= 0) {
         newPaymentStatus = "PAID";
-      } else if (newPaidAmount > 0) {
-        newPaymentStatus = "PARTIALLY_PAID";
       } else {
         newPaymentStatus = "UNPAID";
       }
@@ -783,7 +748,7 @@ export async function getPaymentMethods(): Promise<string[]> {
 // Create payment from delivery module with auto-generated code and date
 export async function createPaymentFromDelivery(data: {
   amount: number;
-  method: string;
+  method: PaymentMethod;
   notes?: string;
   invoiceId: string;
   userId: string;
@@ -843,7 +808,7 @@ export async function createPaymentFromDelivery(data: {
     }
 
     // Validate method-specific fields
-    if (data.method === "Transfer Bank") {
+    if (data.method === "TRANSFER_BANK") {
       if (
         !data.rekeningPenerima ||
         !data.namaPenerima ||
@@ -857,7 +822,7 @@ export async function createPaymentFromDelivery(data: {
       }
     }
 
-    if (data.method === "Cek") {
+    if (data.method === "CHECK") {
       if (
         !data.nomorCek ||
         !data.namaBankPenerbit ||

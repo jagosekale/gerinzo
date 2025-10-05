@@ -62,10 +62,6 @@ export const PAYMENT_STATUS_MAPPING = {
   "belum bayar": "UNPAID",
   unpaid: "UNPAID",
   "belum lunas": "UNPAID",
-  sebagian: "PARTIALLY_PAID",
-  "partially paid": "PARTIALLY_PAID",
-  partially_paid: "PARTIALLY_PAID",
-  "dibayar sebagian": "PARTIALLY_PAID",
   lunas: "PAID",
   paid: "PAID",
   dibayar: "PAID",
@@ -80,8 +76,6 @@ export const PAYMENT_STATUS_MAPPING = {
   ditolak: "REJECTED",
   rejected: "REJECTED",
   gagal: "REJECTED",
-  partial: "PARTIALLY_PAID",
-  "sebagian bayar": "PARTIALLY_PAID",
 };
 
 export const ORDER_STATUS_MAPPING = {

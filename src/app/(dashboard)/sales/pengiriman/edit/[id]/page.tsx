@@ -28,6 +28,7 @@ import { ConfirmationModal } from "@/components/ui/common/ConfirmationModal";
 import { formatRupiah } from "@/utils/formatRupiah";
 import { formatInputRupiah, parseInputRupiah } from "@/utils/formatInput";
 import { updateDeliveryStatus } from "@/lib/actions/deliveries";
+import { PaymentMethod } from "@prisma/client";
 
 interface DeliveryFormData {
   deliveryDate: string;
@@ -36,7 +37,7 @@ interface DeliveryFormData {
 
 interface PaymentFormData {
   amount: number;
-  method: string;
+  method: PaymentMethod | "";
   notes: string;
   // Transfer Bank fields
   rekeningPenerima: string;
@@ -274,7 +275,7 @@ export default function EditDeliveryPage() {
           return;
         }
 
-        if (paymentFormData.method === "Transfer Bank") {
+        if (paymentFormData.method === "TRANSFER_BANK") {
           if (
             !paymentFormData.rekeningPenerima ||
             !paymentFormData.namaPenerima ||
@@ -286,7 +287,7 @@ export default function EditDeliveryPage() {
           }
         }
 
-        if (paymentFormData.method === "Cek") {
+        if (paymentFormData.method === "CHECK") {
           if (
             !paymentFormData.nomorCek ||
             !paymentFormData.namaBankPenerbit ||
@@ -300,7 +301,7 @@ export default function EditDeliveryPage() {
 
         const paymentResult = await createPaymentFromDelivery({
           amount: paymentFormData.amount,
-          method: paymentFormData.method,
+          method: paymentFormData.method as PaymentMethod,
           notes: paymentFormData.notes,
           invoiceId: delivery.invoice.id,
           userId: user.id,
@@ -1436,15 +1437,15 @@ Alasan: ${returnReason}`,
                       }
                     >
                       <option value="">Pilih Metode Pembayaran</option>
-                      <option value="Tunai">Tunai</option>
-                      <option value="Transfer Bank">Transfer Bank</option>
-                      <option value="Cek">Cek</option>
+                      <option value="CASH">Tunai</option>
+                      <option value="TRANSFER_BANK">Transfer Bank</option>
+                      <option value="CHECK">Cek</option>
                     </select>
                   </FormField>
                 </div>
 
                 {/* Transfer Bank Fields */}
-                {paymentFormData.method === "Transfer Bank" && (
+                {paymentFormData.method === "TRANSFER_BANK" && (
                   <div className="mt-4 p-4 bg-blue-50 dark:bg-blue-900/10 rounded-lg border border-blue-200 dark:border-blue-700">
                     <h5 className="font-medium text-sm mb-3 text-blue-800 dark:text-blue-200">
                       Informasi Transfer Bank:
@@ -1511,7 +1512,7 @@ Alasan: ${returnReason}`,
                 )}
 
                 {/* Cek Fields */}
-                {paymentFormData.method === "Cek" && (
+                {paymentFormData.method === "CHECK" && (
                   <div className="mt-4 p-4 bg-green-50 dark:bg-green-900/10 rounded-lg border border-green-200 dark:border-green-700">
                     <h5 className="font-medium text-sm mb-3 text-green-800 dark:text-green-200">
                       Informasi Cek:

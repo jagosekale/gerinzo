@@ -71,12 +71,6 @@ const ManagementContent = <T extends Record<string, any>>({
 
       // Payment status
       UNPAID: ["unpaid", "belum bayar", "belum dibayar"],
-      PARTIALLY_PAID: [
-        "partially_paid",
-        "partially paid",
-        "bayar sebagian",
-        "sebagian",
-      ],
       OVERPAID: ["overpaid", "lebih bayar", "kelebihan bayar"],
 
       // Order status
@@ -102,11 +96,6 @@ const ManagementContent = <T extends Record<string, any>>({
 
       // Payment method status
       CLEARED: ["cleared", "berhasil", "sukses"],
-      PARTIALLY_PAID_STATUS: [
-        "partially_paid",
-        "partially paid",
-        "sebagian terbayar",
-      ],
 
       // General status
       ACTIVE: ["active", "aktif"],

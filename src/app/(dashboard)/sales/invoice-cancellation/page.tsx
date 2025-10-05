@@ -81,13 +81,11 @@ const columns = [
       const value = info.getValue();
       const statusColors = {
         UNPAID: "text-red-600 bg-red-50 dark:bg-red-900/20",
-        PARTIALLY_PAID: "text-yellow-600 bg-yellow-50 dark:bg-yellow-900/20",
         PAID: "text-green-600 bg-green-50 dark:bg-green-900/20",
       };
 
       const statusLabels = {
         UNPAID: "Belum Bayar",
-        PARTIALLY_PAID: "Bayar Sebagian",
         PAID: "Lunas",
       };
 

@@ -1,26 +1,50 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useCallback } from "react";
 import { useSharedData } from "@/contexts/StaticData";
-import { TransactionHistoryItem } from "@/lib/actions/transaction-history";
-import { ManagementContent } from "@/components/ui";
+import { InvoiceTransactionHistoryItem } from "@/lib/actions/invoice-transaction-history";
+import { ManagementContent, ManagementHeader } from "@/components/ui";
 import { Badge } from "@/components/ui/common";
-import { formatDate } from "@/utils/formatDate";
+import { formatRupiah } from "@/utils/formatRupiah";
+import Link from "next/link";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
 
 export default function TransactionHistoryClient() {
   const sharedData = useSharedData();
-  const transactions: TransactionHistoryItem[] = sharedData?.data || [];
+  const { user } = useCurrentUser();
+  const transactions: InvoiceTransactionHistoryItem[] = sharedData?.data || [];
+
+  // Refresh data manually
+  const handleRefresh = useCallback(() => {
+    if (sharedData?.refetch) {
+      sharedData.refetch();
+    }
+  }, [sharedData]);
 
   // Kolom untuk table sesuai spesifikasi: nama toko, telepon, alamat, sales, status pembayaran
   const columns = [
     {
-      header: "Nama Toko",
-      accessor: "customerName",
-      render: (value: string, row: TransactionHistoryItem) => (
+      header: "Invoice",
+      accessor: "invoiceCode",
+      render: (value: string, row: InvoiceTransactionHistoryItem) => (
         <div>
-          <div className="font-medium">{value}</div>
-          <div className="text-sm text-gray-500">{row.customerCode}</div>
+          <Link
+            href={`/sales/invoice/edit/${row.id}`}
+            className="text-blue-600 hover:text-blue-800 hover:underline font-medium"
+          >
+            {value}
+          </Link>
+          <div className="text-xs text-gray-500 mt-1">
+            {new Date(row.invoiceDate).toLocaleDateString("id-ID")}
+          </div>
         </div>
+      ),
+    },
+    {
+      header: "Nama Customer",
+      accessor: "customerName",
+      render: (value: string) => (
+        <div className="font-medium text-sm">{value}</div>
       ),
     },
     {
@@ -51,19 +75,14 @@ export default function TransactionHistoryClient() {
     {
       header: "Status Pembayaran",
       accessor: "paymentStatus",
-      render: (value: string, row: TransactionHistoryItem) => {
-        // Cek invoice dan payment status
-        if (!row.invoice) {
-          return <Badge colorScheme="gray">Belum Ada Invoice</Badge>;
-        }
-
-        const paymentStatus = row.invoice.paymentStatus;
-        const dueDate = row.invoice.dueDate;
+      render: (value: string, row: InvoiceTransactionHistoryItem) => {
+        const paymentStatus = row.paymentStatus;
+        const dueDate = row.dueDate;
 
         // Hitung NET days jika ada due date
         let termLabel = "Lunas";
         if (paymentStatus !== "PAID" && dueDate) {
-          const invoiceDate = new Date(row.invoice.invoiceDate);
+          const invoiceDate = new Date(row.invoiceDate);
           const dueDateObj = new Date(dueDate);
           const diffDays = Math.ceil(
             (dueDateObj.getTime() - invoiceDate.getTime()) /
@@ -81,8 +100,6 @@ export default function TransactionHistoryClient() {
 
         const statusLabels: Record<string, string> = {
           UNPAID: termLabel === "Lunas" ? "Belum Dibayar" : termLabel,
-          PARTIALLY_PAID:
-            termLabel === "Lunas" ? "Dibayar Sebagian" : termLabel,
           PAID: "Lunas",
           OVERPAID: "Kelebihan Bayar",
         };
@@ -92,56 +109,92 @@ export default function TransactionHistoryClient() {
         ): "gray" | "blue" | "yellow" | "green" | "red" => {
           if (status === "PAID") return "green";
           if (status === "UNPAID") return "red";
-          if (status === "PARTIALLY_PAID") return "yellow";
           if (status === "OVERPAID") return "blue";
           return "gray";
         };
 
         return (
-          <Badge colorScheme={getColorScheme(paymentStatus)}>
-            {statusLabels[paymentStatus] || paymentStatus}
-          </Badge>
+          <div>
+            <Badge colorScheme={getColorScheme(paymentStatus)}>
+              {statusLabels[paymentStatus] || paymentStatus}
+            </Badge>
+            <div className="text-xs text-gray-500 mt-1">
+              {row.paidAmount > 0
+                ? `Dibayar: ${formatRupiah(row.paidAmount)}`
+                : "Belum ada pembayaran"}
+            </div>
+          </div>
         );
       },
     },
   ];
 
   // Kolom yang tidak digunakan untuk filter
-  const excludedAccessors = ["paymentStatus"];
+  const excludedAccessors = ["paymentStatus", "customerCode"];
 
   // Format data untuk kompatibilitas dengan ManagementContent
   const formattedData = useMemo(() => {
-    return transactions.map((transaction: TransactionHistoryItem) => ({
+    return transactions.map((transaction: InvoiceTransactionHistoryItem) => ({
       ...transaction,
       customerPhone: transaction.customerPhone || null,
       customerAddress: transaction.customerAddress || "",
-      paymentStatus: transaction.invoice?.paymentStatus || null,
+      paymentStatus: transaction.paymentStatus || null,
     }));
   }, [transactions]);
 
-  return (
-    <div className="bg-white dark:bg-gray-950 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700">
-      <div className="p-6 border-b border-gray-200 dark:border-gray-700">
-        <h2 className="text-3xl font-semibold text-gray-900 dark:text-gray-100">
-          Riwayat Transaksi
-        </h2>
-        {/* <p className="text-gray-500 dark:text-gray-400 mt-1">
-          Daftar nama toko, telepon, alamat, sales, dan status pembayaran (NET
-          7/14 hari atau Lunas)
-        </p>
-        <div className="mt-2 text-sm text-blue-600">
-          Total transaksi ditemukan: {formattedData.length}
-        </div> */}
-      </div>
+  // Check if user has permission
+  const hasPermission =
+    user && user.role && sharedData?.allowedRole?.includes(user.role);
 
-      <ManagementContent
-        sampleData={formattedData}
-        columns={columns}
-        excludedAccessors={excludedAccessors}
-        dateAccessor="orderDate"
-        emptyMessage="Belum ada data transaksi"
-        linkPath="/purchasing/transaction-history"
+  if (!hasPermission) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <p className="text-red-500">
+          Anda tidak memiliki akses ke halaman ini.
+        </p>
+      </div>
+    );
+  }
+
+  // Show loading state
+  if (sharedData?.loading) {
+    return (
+      <div>
+        <ManagementHeader
+          allowedRoles={["OWNER", "ADMIN"]}
+          mainPageName="/purchasing/transaction-history"
+          headerTittle="Riwayat Transaksi"
+          isAddHidden={true}
+          onRefresh={handleRefresh}
+        />
+        <div className="flex items-center justify-center h-64">
+          <p className="text-gray-500">Memuat data transaksi...</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <ManagementHeader
+        allowedRoles={["OWNER", "ADMIN"]}
+        mainPageName="/purchasing/transaction-history"
+        headerTittle="Riwayat Transaksi"
+        isAddHidden={true}
+        onRefresh={handleRefresh}
       />
+
+      <div className="bg-white dark:bg-gray-950 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700">
+        <ManagementContent
+          sampleData={formattedData}
+          columns={columns}
+          excludedAccessors={excludedAccessors}
+          dateAccessor="invoiceDate"
+          emptyMessage="Belum ada data transaksi"
+          linkPath="/sales/invoice/edit"
+          disableRowLinks={true}
+        />
+      </div>
     </div>
   );
 }

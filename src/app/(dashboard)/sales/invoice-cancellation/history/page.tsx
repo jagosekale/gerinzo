@@ -66,7 +66,6 @@ export default function CancellationHistoryPage() {
           }
         : {
             UNPAID: "text-red-600 bg-red-50",
-            PARTIALLY_PAID: "text-yellow-600 bg-yellow-50",
             PAID: "text-green-600 bg-green-50",
           };
 
@@ -82,7 +81,6 @@ export default function CancellationHistoryPage() {
           }
         : {
             UNPAID: "Belum Bayar",
-            PARTIALLY_PAID: "Bayar Sebagian",
             PAID: "Lunas",
           };
 

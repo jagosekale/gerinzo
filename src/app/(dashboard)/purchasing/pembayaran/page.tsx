@@ -42,14 +42,12 @@ const columns = [
         PENDING: "text-yellow-600 bg-yellow-50 dark:bg-yellow-900/20",
         CLEARED: "text-green-600 bg-green-50 dark:bg-green-900/20",
         CANCELED: "text-red-600 bg-red-50 dark:bg-red-900/20",
-        PARTIALLY_PAID: "text-blue-600 bg-blue-50 dark:bg-blue-900/20",
       };
 
       const statusLabels = {
         PENDING: "Menunggu",
         CLEARED: "Berhasil",
         CANCELED: "Dibatalkan",
-        PARTIALLY_PAID: "Dibayar Sebagian",
       };
 
       return (
@@ -101,7 +99,6 @@ const paymentStatusOptions = [
   { value: "PENDING", label: "Menunggu" },
   { value: "CLEARED", label: "Berhasil" },
   { value: "CANCELED", label: "Dibatalkan" },
-  { value: "PARTIALLY_PAID", label: "Dibayar Sebagian" },
 ];
 
 export default function PembayaranPage() {

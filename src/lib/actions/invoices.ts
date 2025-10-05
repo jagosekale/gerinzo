@@ -1416,7 +1416,7 @@ export async function getCancelableInvoices() {
         },
       },
       orderBy: {
-        invoiceDate: "desc",
+        invoiceDate: "asc",
       },
     });
 
@@ -1614,7 +1614,7 @@ export async function cancelInvoice(
           where: {
             invoiceId: invoiceId,
             status: {
-              in: ["PENDING", "CLEARED", "PARTIALLY_PAID"],
+              in: ["PENDING", "CLEARED"],
             },
           },
           data: {

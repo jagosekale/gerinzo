@@ -1111,7 +1111,7 @@ export default function EditInvoicePage() {
               placeholder="Pilih Status"
               options={[
                 { value: "DRAFT", label: "Draft" },
-                { value: "SENT", label: "Dikirim" },
+                { value: "SENT", label: "Tercetak" },
                 { value: "PAID", label: "Dibayar" },
                 { value: "DELIVERED", label: "Terkirim" },
                 { value: "OVERDUE", label: "Jatuh Tempo" },

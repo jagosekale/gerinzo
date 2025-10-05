@@ -917,7 +917,7 @@ export default function CreateInvoicePage() {
               placeholder="Pilih Status"
               options={[
                 { value: "DRAFT", label: "Draft" },
-                { value: "SENT", label: "Terkirim" },
+                { value: "SENT", label: "Tercetak" },
               ]}
             />
           </FormField>
@@ -1165,6 +1165,7 @@ export default function CreateInvoicePage() {
                           <td className="border border-gray-200 dark:border-gray-600 px-2 py-2">
                             <Input
                               type="number"
+                              min="1"
                               name={`quantity_${index}`}
                               value={item.quantity.toString()}
                               onChange={e => {

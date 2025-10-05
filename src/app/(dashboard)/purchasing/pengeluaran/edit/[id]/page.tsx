@@ -438,10 +438,7 @@ export default function EditExpensePage() {
               />
             </FormField>
 
-            <FormField
-              label="Tanggal Jatuh Tempo"
-              errorMessage={formErrors.dueDate}
-            >
+            <FormField label="Tanggal Bayar" errorMessage={formErrors.dueDate}>
               <InputDate
                 value={formData.dueDate}
                 onChange={date => {
@@ -454,27 +451,12 @@ export default function EditExpensePage() {
                 disabled={isSubmitting}
                 isOptional={true}
                 allowClearToNull={true}
+                showNullAsText="Bayar Langsung"
+                showClearButton={true}
               />
             </FormField>
 
-            <FormField label="Status" required errorMessage={formErrors.status}>
-              <Select
-                options={[
-                  { value: "DRAFT", label: "Draft" },
-                  { value: "SENT", label: "Terkirim" },
-                  { value: "PAID", label: "Dibayar" },
-                  { value: "OVERDUE", label: "Jatuh Tempo" },
-                  { value: "CANCELLED", label: "Dibatalkan" },
-                ]}
-                value={formData.status}
-                onChange={value => setFormData({ ...formData, status: value })}
-                placeholder="Pilih Status"
-                errorMessage={formErrors.status}
-                className="w-full"
-              />
-            </FormField>
-
-            <FormField
+            {/* <FormField
               label="Pembuat"
               required
               errorMessage={formErrors.createdBy}
@@ -489,6 +471,21 @@ export default function EditExpensePage() {
                 }
                 disabled={true}
                 className="bg-gray-100 dark:bg-gray-800"
+              />
+            </FormField> */}
+          </div>
+
+          {/* Notes */}
+          <div className="mt-6">
+            <FormField label="Catatan">
+              <InputTextArea
+                name="notes"
+                value={formData.notes}
+                onChange={e =>
+                  setFormData({ ...formData, notes: e.target.value })
+                }
+                placeholder="Masukkan catatan pengeluaran..."
+                rows={3}
               />
             </FormField>
           </div>
@@ -722,7 +719,7 @@ export default function EditExpensePage() {
                         </tr>
                       ))}
 
-                      <tr className="border-t border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-800">
+                      <tr className="border-t border-gray-200 dark:text-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-800">
                         <td
                           className="border border-gray-200 dark:border-gray-600 px-2 py-2 font-bold text-xl"
                           colSpan={4}
@@ -917,21 +914,6 @@ export default function EditExpensePage() {
                 </div>
               </div>
             </div>
-          </div>
-
-          {/* Notes */}
-          <div className="mt-6">
-            <FormField label="Catatan">
-              <InputTextArea
-                name="notes"
-                value={formData.notes}
-                onChange={e =>
-                  setFormData({ ...formData, notes: e.target.value })
-                }
-                placeholder="Masukkan catatan pengeluaran..."
-                rows={3}
-              />
-            </FormField>
           </div>
 
           {/* Submit Button */}

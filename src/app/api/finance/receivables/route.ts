@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
     // Get invoices with outstanding amounts
     const whereClause: any = {
       paymentStatus: {
-        in: ["UNPAID", "PARTIALLY_PAID"],
+        in: ["UNPAID"],
       },
       status: {
         not: "CANCELLED",
@@ -62,72 +62,77 @@ export async function GET(request: NextRequest) {
     today.setHours(0, 0, 0, 0);
 
     // Process invoices and categorize by due date
-    const receivables = invoices.map((invoice) => {
-      const dueDate = invoice.dueDate;
-      let daysOverdue = 0;
-      let category:
-        | "CURRENT"
-        | "OVERDUE_1_30"
-        | "OVERDUE_31_60"
-        | "OVERDUE_60_PLUS" = "CURRENT";
+    const receivables = invoices
+      .map(invoice => {
+        const dueDate = invoice.dueDate;
+        let daysOverdue = 0;
+        let category:
+          | "CURRENT"
+          | "OVERDUE_1_30"
+          | "OVERDUE_31_60"
+          | "OVERDUE_60_PLUS" = "CURRENT";
 
-      // Calculate the actual remaining amount (for data inconsistency fixes)
-      let actualRemainingAmount = invoice.remainingAmount;
-      if (invoice.paymentStatus === "UNPAID" && invoice.remainingAmount === 0) {
-        actualRemainingAmount = invoice.totalAmount - invoice.paidAmount;
-      } else if (invoice.paymentStatus === "PARTIALLY_PAID" && invoice.remainingAmount === 0) {
-        actualRemainingAmount = invoice.totalAmount - invoice.paidAmount;
-      }
+        // Calculate the actual remaining amount (for data inconsistency fixes)
+        let actualRemainingAmount = invoice.remainingAmount;
+        if (
+          invoice.paymentStatus === "UNPAID" &&
+          invoice.remainingAmount === 0
+        ) {
+          actualRemainingAmount = invoice.totalAmount - invoice.paidAmount;
+        }
 
-      // Skip invoices with no remaining amount (even after calculation)
-      if (actualRemainingAmount <= 0) {
-        return null;
-      }
+        // Skip invoices with no remaining amount (even after calculation)
+        if (actualRemainingAmount <= 0) {
+          return null;
+        }
 
-      if (dueDate) {
-        const dueDateObj = new Date(dueDate);
-        dueDateObj.setHours(0, 0, 0, 0);
+        if (dueDate) {
+          const dueDateObj = new Date(dueDate);
+          dueDateObj.setHours(0, 0, 0, 0);
 
-        if (dueDateObj < today) {
-          daysOverdue = Math.floor(
-            (today.getTime() - dueDateObj.getTime()) / (1000 * 60 * 60 * 24)
-          );
+          if (dueDateObj < today) {
+            daysOverdue = Math.floor(
+              (today.getTime() - dueDateObj.getTime()) / (1000 * 60 * 60 * 24)
+            );
 
-          if (daysOverdue >= 1 && daysOverdue <= 30) {
-            category = "OVERDUE_1_30";
-          } else if (daysOverdue >= 31 && daysOverdue <= 60) {
-            category = "OVERDUE_31_60";
-          } else if (daysOverdue > 60) {
-            category = "OVERDUE_60_PLUS";
+            if (daysOverdue >= 1 && daysOverdue <= 30) {
+              category = "OVERDUE_1_30";
+            } else if (daysOverdue >= 31 && daysOverdue <= 60) {
+              category = "OVERDUE_31_60";
+            } else if (daysOverdue > 60) {
+              category = "OVERDUE_60_PLUS";
+            }
           }
         }
-      }
 
-      return {
-        id: invoice.id,
-        code: invoice.code,
-        customerName: invoice.customer?.name || "No Customer",
-        customerCode: invoice.customer?.code || "",
-        invoiceDate: invoice.invoiceDate.toISOString(),
-        dueDate: invoice.dueDate?.toISOString() || null,
-        totalAmount: invoice.totalAmount,
-        paidAmount: invoice.paidAmount,
-        remainingAmount: actualRemainingAmount, // Use calculated remaining amount
-        paymentStatus: invoice.paymentStatus,
-        daysOverdue,
-        category,
-      };
-    }).filter(Boolean); // Remove null entries
+        return {
+          id: invoice.id,
+          code: invoice.code,
+          customerName: invoice.customer?.name || "No Customer",
+          customerCode: invoice.customer?.code || "",
+          invoiceDate: invoice.invoiceDate.toISOString(),
+          dueDate: invoice.dueDate?.toISOString() || null,
+          totalAmount: invoice.totalAmount,
+          paidAmount: invoice.paidAmount,
+          remainingAmount: actualRemainingAmount, // Use calculated remaining amount
+          paymentStatus: invoice.paymentStatus,
+          daysOverdue,
+          category,
+        };
+      })
+      .filter(Boolean); // Remove null entries
 
     // Filter by category if specified
     const filteredReceivables =
       category && category !== "ALL"
-        ? receivables.filter((r) => r!.category === category)
+        ? receivables.filter(r => r!.category === category)
         : receivables;
 
     // Calculate statistics (filter out any null values just in case)
-    const validReceivables = filteredReceivables.filter(r => r !== null) as NonNullable<typeof filteredReceivables[0]>[];
-    
+    const validReceivables = filteredReceivables.filter(
+      r => r !== null
+    ) as NonNullable<(typeof filteredReceivables)[0]>[];
+
     const stats = {
       totalReceivables: validReceivables.length,
       totalAmount: validReceivables.reduce(
@@ -135,16 +140,16 @@ export async function GET(request: NextRequest) {
         0
       ),
       currentAmount: validReceivables
-        .filter((r) => r.category === "CURRENT")
+        .filter(r => r.category === "CURRENT")
         .reduce((sum, r) => sum + r.remainingAmount, 0),
       overdue1To30Amount: validReceivables
-        .filter((r) => r.category === "OVERDUE_1_30")
+        .filter(r => r.category === "OVERDUE_1_30")
         .reduce((sum, r) => sum + r.remainingAmount, 0),
       overdue31To60Amount: validReceivables
-        .filter((r) => r.category === "OVERDUE_31_60")
+        .filter(r => r.category === "OVERDUE_31_60")
         .reduce((sum, r) => sum + r.remainingAmount, 0),
       overdue60PlusAmount: validReceivables
-        .filter((r) => r.category === "OVERDUE_60_PLUS")
+        .filter(r => r.category === "OVERDUE_60_PLUS")
         .reduce((sum, r) => sum + r.remainingAmount, 0),
       averageDaysOverdue:
         validReceivables.length > 0
@@ -152,7 +157,6 @@ export async function GET(request: NextRequest) {
             validReceivables.length
           : 0,
     };
-
 
     return NextResponse.json({
       success: true,

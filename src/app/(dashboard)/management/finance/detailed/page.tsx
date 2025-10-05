@@ -64,8 +64,6 @@ export default function DetailedTransactionsPage() {
         return <Badge colorScheme="green">Lunas</Badge>;
       case "COMPLETED":
         return <Badge colorScheme="green">Selesai</Badge>;
-      case "PARTIALLY_PAID":
-        return <Badge colorScheme="yellow">Sebagian</Badge>;
       case "UNPAID":
         return <Badge colorScheme="red">Belum Bayar</Badge>;
       case "OVERDUE":
