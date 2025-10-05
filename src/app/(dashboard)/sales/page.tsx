@@ -290,7 +290,10 @@ const SalesDashboard = () => {
     console.log("Completed orders:", completedOrders);
     console.log("Pending orders:", pendingOrders);
     console.log("Cancelled orders:", cancelledOrders);
-    console.log("Total should be:", completedOrders + pendingOrders + cancelledOrders);
+    console.log(
+      "Total should be:",
+      completedOrders + pendingOrders + cancelledOrders
+    );
 
     // Use target from database if available, otherwise use default
     const monthlyTarget = userTarget ? userTarget.targetAmount : 0; // Target dalam krat
@@ -338,8 +341,10 @@ const SalesDashboard = () => {
       case "PENDING":
         // Show specific pending status based on original status
         if (order.status === "NEW") return "Baru";
-        if (order.status === "PENDING_CONFIRMATION") return "Menunggu Konfirmasi";
-        if (order.status === "IN_PROCESS" || order.status === "PROCESSING") return "Diproses";
+        if (order.status === "PENDING_CONFIRMATION")
+          return "Menunggu Konfirmasi";
+        if (order.status === "IN_PROCESS" || order.status === "PROCESSING")
+          return "Diproses";
         return "Pending";
       case "COMPLETED":
         return "Selesai";

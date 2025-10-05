@@ -12,14 +12,14 @@ export default function TestOrderTrackingPage() {
       requiresConfirmation: false,
     },
     {
-      id: "2", 
+      id: "2",
       status: "PENDING_CONFIRMATION",
       orderDate: new Date("2024-10-05T21:09:00"),
       requiresConfirmation: true,
     },
     {
       id: "3",
-      status: "PROCESSING", 
+      status: "PROCESSING",
       orderDate: new Date("2024-10-05T21:09:00"),
       confirmedAt: new Date("2024-10-05T21:15:00"),
       requiresConfirmation: true,
@@ -27,7 +27,7 @@ export default function TestOrderTrackingPage() {
     {
       id: "4",
       status: "COMPLETED",
-      orderDate: new Date("2024-10-05T21:09:00"), 
+      orderDate: new Date("2024-10-05T21:09:00"),
       confirmedAt: new Date("2024-10-05T21:15:00"),
       completedAt: new Date("2024-10-05T22:30:00"),
       requiresConfirmation: true,
@@ -47,7 +47,7 @@ export default function TestOrderTrackingPage() {
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-8">
           Order Tracking Status Examples
         </h1>
-        
+
         <div className="grid gap-6">
           {exampleOrders.map((order, index) => (
             <div key={order.id} className="space-y-2">

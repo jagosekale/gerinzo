@@ -547,10 +547,24 @@ export default function OrderHistoryPage() {
                           <OrderTracking
                             status={order.status}
                             orderDate={new Date(order.orderDate)}
-                            confirmedAt={order.confirmedAt ? new Date(order.confirmedAt) : null}
-                            completedAt={order.completedAt ? new Date(order.completedAt) : null}
-                            canceledAt={order.canceledAt ? new Date(order.canceledAt) : null}
-                            requiresConfirmation={order.requiresConfirmation || false}
+                            confirmedAt={
+                              order.confirmedAt
+                                ? new Date(order.confirmedAt)
+                                : null
+                            }
+                            completedAt={
+                              order.completedAt
+                                ? new Date(order.completedAt)
+                                : null
+                            }
+                            canceledAt={
+                              order.canceledAt
+                                ? new Date(order.canceledAt)
+                                : null
+                            }
+                            requiresConfirmation={
+                              order.requiresConfirmation || false
+                            }
                           />
                         </div>
                         {/* Order Items */}

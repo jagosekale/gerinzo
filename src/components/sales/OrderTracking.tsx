@@ -48,7 +48,16 @@ const OrderTracking: FC<OrderTrackingProps> = ({
           ? "Order menunggu konfirmasi dari admin"
           : "Order dikonfirmasi otomatis",
         date: requiresConfirmation ? confirmedAt : orderDate,
-        isCompleted: !requiresConfirmation || confirmedAt !== null || ["PROCESSING", "IN_PROCESS", "COMPLETED", "CANCELLED", "CANCELED"].includes(status),
+        isCompleted:
+          !requiresConfirmation ||
+          confirmedAt !== null ||
+          [
+            "PROCESSING",
+            "IN_PROCESS",
+            "COMPLETED",
+            "CANCELLED",
+            "CANCELED",
+          ].includes(status),
       },
       {
         id: "PROCESSING",
@@ -56,10 +65,22 @@ const OrderTracking: FC<OrderTrackingProps> = ({
         name: "Dalam Proses",
         icon: ShoppingCart,
         description: "Order sedang diproses dan disiapkan",
-        date: ["PROCESSING", "IN_PROCESS", "COMPLETED", "CANCELLED", "CANCELED"].includes(status) 
-          ? (confirmedAt || new Date()) // Show confirmed date or current date for processing
+        date: [
+          "PROCESSING",
+          "IN_PROCESS",
+          "COMPLETED",
+          "CANCELLED",
+          "CANCELED",
+        ].includes(status)
+          ? confirmedAt || new Date() // Show confirmed date or current date for processing
           : null,
-        isCompleted: ["PROCESSING", "IN_PROCESS", "COMPLETED", "CANCELLED", "CANCELED"].includes(status),
+        isCompleted: [
+          "PROCESSING",
+          "IN_PROCESS",
+          "COMPLETED",
+          "CANCELLED",
+          "CANCELED",
+        ].includes(status),
       },
       {
         id: "COMPLETED",
@@ -77,10 +98,12 @@ const OrderTracking: FC<OrderTrackingProps> = ({
 
   const steps = getSteps();
   const isCanceled = ["CANCELED", "CANCELLED"].includes(status);
-  
+
   // Map IN_PROCESS to PROCESSING for step finding
   const normalizedStatus = status === "IN_PROCESS" ? "PROCESSING" : status;
-  const currentStepIndex = steps.findIndex((step) => step.id === normalizedStatus);
+  const currentStepIndex = steps.findIndex(
+    (step) => step.id === normalizedStatus
+  );
 
   const getStepStatus = (step: any, index: number) => {
     if (isCanceled) {
@@ -88,10 +111,9 @@ const OrderTracking: FC<OrderTrackingProps> = ({
     }
 
     // Check if this is the current active step
-    const isCurrentStep = (
-      (step.id === normalizedStatus) ||
-      (step.id === "PROCESSING" && status === "IN_PROCESS")
-    );
+    const isCurrentStep =
+      step.id === normalizedStatus ||
+      (step.id === "PROCESSING" && status === "IN_PROCESS");
 
     if (isCurrentStep) {
       return "current";
@@ -100,7 +122,7 @@ const OrderTracking: FC<OrderTrackingProps> = ({
     if (step.isCompleted) {
       return "completed";
     }
-    
+
     return "upcoming";
   };
 
@@ -147,11 +169,11 @@ const OrderTracking: FC<OrderTrackingProps> = ({
     if (isCanceled) {
       return "Dibatalkan";
     }
-    
-    const completedSteps = steps.filter(step => step.isCompleted).length;
+
+    const completedSteps = steps.filter((step) => step.isCompleted).length;
     const totalSteps = steps.length;
     const percentage = Math.round((completedSteps / totalSteps) * 100);
-    
+
     return `${percentage}% selesai`;
   };
 
@@ -201,10 +223,14 @@ const OrderTracking: FC<OrderTrackingProps> = ({
         </div>
         {!isCanceled && (
           <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
-            <div 
+            <div
               className="bg-blue-600 h-2 rounded-full transition-all duration-500 ease-out"
-              style={{ 
-                width: `${Math.round((steps.filter(step => step.isCompleted).length / steps.length) * 100)}%` 
+              style={{
+                width: `${Math.round(
+                  (steps.filter((step) => step.isCompleted).length /
+                    steps.length) *
+                    100
+                )}%`,
               }}
             />
           </div>
@@ -247,14 +273,20 @@ const OrderTracking: FC<OrderTrackingProps> = ({
                     <div className={`w-0.5 h-16 mt-2 ${styles.line}`} />
                   )}
                 </div>
-                <div className={`ml-4 min-h-10 ${styles.container} ${
-                  stepStatus === "current" 
-                    ? "bg-blue-50/50 dark:bg-blue-900/20 rounded-lg p-3 -ml-2" 
-                    : ""
-                }`}>
-                  <h4 className={`text-sm font-semibold ${
-                    stepStatus === "current" ? "text-blue-700 dark:text-blue-300" : ""
-                  }`}>
+                <div
+                  className={`ml-4 min-h-10 ${styles.container} ${
+                    stepStatus === "current"
+                      ? "bg-blue-50/50 dark:bg-blue-900/20 rounded-lg p-3 -ml-2"
+                      : ""
+                  }`}
+                >
+                  <h4
+                    className={`text-sm font-semibold ${
+                      stepStatus === "current"
+                        ? "text-blue-700 dark:text-blue-300"
+                        : ""
+                    }`}
+                  >
                     {step.name}
                     {stepStatus === "current" && (
                       <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200">
