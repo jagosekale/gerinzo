@@ -352,16 +352,37 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
             deadline: swapData.invoice.dueDate
               ? new Date(swapData.invoice.dueDate).toISOString().split("T")[0]
               : "",
-            oldItems: swapData.swapDetails.map((detail: any) => ({
-              oldItemId: detail.oldItemId,
-              quantity: detail.oldItemQuantity,
-              costPerItem: detail.oldItemCogs,
-            })),
-            replacementItems: swapData.swapDetails.map((detail: any) => ({
-              replacementItemId: detail.replacementItemId,
-              quantity: detail.replacementItemQuantity,
-              pricePerItem: detail.replacementItemCogs,
-            })),
+            oldItems: swapData.swapDetails.reduce((acc: any[], detail: any) => {
+              // Only add if this oldItemId doesn't already exist
+              const existingOldItem = acc.find(
+                (item) => item.oldItemId === detail.oldItemId
+              );
+              if (!existingOldItem) {
+                acc.push({
+                  oldItemId: detail.oldItemId,
+                  quantity: detail.oldItemQuantity,
+                  costPerItem: detail.oldItemCogs,
+                });
+              }
+              return acc;
+            }, []),
+            replacementItems: swapData.swapDetails.reduce(
+              (acc: any[], detail: any) => {
+                // Only add if this replacementItemId doesn't already exist
+                const existingReplacementItem = acc.find(
+                  (item) => item.replacementItemId === detail.replacementItemId
+                );
+                if (!existingReplacementItem) {
+                  acc.push({
+                    replacementItemId: detail.replacementItemId,
+                    quantity: detail.replacementItemQuantity,
+                    pricePerItem: detail.replacementItemCogs,
+                  });
+                }
+                return acc;
+              },
+              []
+            ),
           });
         }
       } catch (error) {
@@ -637,39 +658,26 @@ export default function EditSwapPage({ params }: EditSwapPageProps) {
       // Convert to SwapGroupData format yang dibutuhkan updateSwap
       const swapGroups: SwapGroupData[] = [];
 
-      // Create groups from old items and replacement items
-      // Assuming one-to-one mapping for simplicity
-      const maxLength = Math.max(
-        formData.oldItems.length,
-        formData.replacementItems.length
-      );
-
-      for (let i = 0; i < maxLength; i++) {
-        const oldItem = formData.oldItems[i];
-        const replacementItem = formData.replacementItems[i];
-
-        if (oldItem || replacementItem) {
-          swapGroups.push({
-            oldItems: oldItem
-              ? [
-                  {
-                    itemId: oldItem.oldItemId,
-                    quantity: oldItem.quantity,
-                    cogs: oldItem.costPerItem,
-                  },
-                ]
-              : [],
-            replacementItems: replacementItem
-              ? [
-                  {
-                    itemId: replacementItem.replacementItemId,
-                    quantity: replacementItem.quantity,
-                    cogs: replacementItem.pricePerItem,
-                  },
-                ]
-              : [],
-          });
-        }
+      // Create a single swap group with all old items and all replacement items
+      // This handles scenarios like: 1 old item + 2 replacement items, 2 old items + 3 replacement items, etc.
+      if (
+        formData.oldItems.length > 0 ||
+        formData.replacementItems.length > 0
+      ) {
+        swapGroups.push({
+          oldItems: formData.oldItems.map((oldItem) => ({
+            itemId: oldItem.oldItemId,
+            quantity: oldItem.quantity,
+            cogs: oldItem.costPerItem,
+          })),
+          replacementItems: formData.replacementItems.map(
+            (replacementItem) => ({
+              itemId: replacementItem.replacementItemId,
+              quantity: replacementItem.quantity,
+              cogs: replacementItem.pricePerItem,
+            })
+          ),
+        });
       }
 
       const updateData: Partial<SwapData> = {
