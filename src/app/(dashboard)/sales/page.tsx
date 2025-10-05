@@ -10,6 +10,13 @@ import { getOrders, getLatestOrdersForDashboard } from "@/lib/actions/orders";
 import { getCurrentMonthTarget } from "@/lib/actions/sales-targets";
 import Link from "next/link";
 import Loading from "@/components/ui/common/Loading";
+import {
+  Package,
+  Clock,
+  CheckCircle,
+  XCircle,
+  ShoppingCart,
+} from "lucide-react";
 
 // Types - Updated to match actual database structure
 interface Order {
@@ -135,8 +142,7 @@ const SalesDashboard = () => {
         limit: 5,
       });
       if (ordersResult.success) {
-        ordersResult.data?.forEach((order: any, index: number) => {
-        });
+        ordersResult.data?.forEach((order: any, index: number) => {});
         setOrders(ordersResult.data as Order[]);
       }
 
@@ -178,54 +184,17 @@ const SalesDashboard = () => {
 
   // Helper function to get actual order status considering business logic
   const getActualOrderStatus = (order: Order) => {
-    // Debug logging for problematic orders
-    if (
-      order.orderNumber === "ORD-202509-001" ||
-      order.orderNumber?.includes("ORD-202509")
-    )
-
-    // If order is cancelled, it's cancelled
+    // Handle cancelled orders
     if (order.status === "CANCELLED" || order.status === "CANCELED") {
       return "CANCELLED";
     }
 
-    // CONSERVATIVE BUSINESS LOGIC for Order Completion:
-    // An order should NEVER show as "Selesai" unless we are 100% certain it's complete
-    // This means checking multiple criteria to avoid false positives
-
+    // Handle completed orders - trust the database status
     if (order.status === "COMPLETED") {
-      // STRICT REQUIREMENT 1: Must have completedAt timestamp
-      if (!order.completedAt) {
-        return "PENDING";
-      }
-
-      // STRICT REQUIREMENT 2: completedAt must be a valid date
-      const completedDate = new Date(order.completedAt);
-      if (!(completedDate instanceof Date) || isNaN(completedDate.getTime())) {
-        return "PENDING";
-      }
-
-      // STRICT REQUIREMENT 3: For September 2025 orders, apply extra validation
-      // Since these are recent orders and causing issues, be extra conservative
-      if (order.orderNumber?.includes("ORD-202509")) {
-        // For September orders, require additional business validation
-        // If there are any doubts about completion, mark as PENDING
-        const now = new Date();
-        const completedAge = now.getTime() - completedDate.getTime();
-        const hoursAgo = completedAge / (1000 * 60 * 60);
-
-        // If order was "completed" very recently (within 24 hours),
-        // be extra cautious and require manual verification
-        if (hoursAgo < 24) {
-          return "PENDING";
-        }
-      }
-
-      // If all strict requirements are met, then it's truly completed
       return "COMPLETED";
     }
 
-    // All non-COMPLETED statuses are PENDING:
+    // All other statuses are considered PENDING:
     // - NEW: Order just created
     // - PENDING_CONFIRMATION: Waiting for admin confirmation
     // - IN_PROCESS/PROCESSING: Being processed
@@ -242,7 +211,6 @@ const SalesDashboard = () => {
     const currentMonth = now.getMonth();
     const currentYear = now.getFullYear();
 
-
     // Filter orders for current month
     const currentMonthOrders = orderData.filter((order) => {
       const orderDate = new Date(order.orderDate);
@@ -252,7 +220,6 @@ const SalesDashboard = () => {
 
       return isCurrentMonth;
     });
-
 
     // Filter visits for current month
     const currentMonthVisits = visitData.filter((visit) => {
@@ -291,6 +258,23 @@ const SalesDashboard = () => {
         return sum + orderQuantity;
       }, 0);
 
+    // Calculate statistics from ALL current month orders (including completed/cancelled)
+    // But for revenue/quantity calculations, we still exclude cancelled orders
+
+    // Debug logging
+    console.log("📊 Dashboard Stats Debug:");
+    console.log("Total current month orders:", currentMonthOrders.length);
+    console.log(
+      "Order statuses breakdown:",
+      currentMonthOrders.map((o) => ({
+        orderNumber: o.orderNumber,
+        originalStatus: o.status,
+        actualStatus: getActualOrderStatus(o),
+        completedAt: o.completedAt,
+      }))
+    );
+
+    // Count orders by actual status from ALL current month orders
     const completedOrders = currentMonthOrders.filter(
       (order) => getActualOrderStatus(order) === "COMPLETED"
     ).length;
@@ -298,6 +282,15 @@ const SalesDashboard = () => {
     const pendingOrders = currentMonthOrders.filter(
       (order) => getActualOrderStatus(order) === "PENDING"
     ).length;
+
+    const cancelledOrders = currentMonthOrders.filter(
+      (order) => getActualOrderStatus(order) === "CANCELLED"
+    ).length;
+
+    console.log("Completed orders:", completedOrders);
+    console.log("Pending orders:", pendingOrders);
+    console.log("Cancelled orders:", cancelledOrders);
+    console.log("Total should be:", completedOrders + pendingOrders + cancelledOrders);
 
     // Use target from database if available, otherwise use default
     const monthlyTarget = userTarget ? userTarget.targetAmount : 0; // Target dalam krat
@@ -311,9 +304,7 @@ const SalesDashboard = () => {
         : Math.round(achievementPercentage);
 
     setDashboardStats({
-      totalOrders: currentMonthOrders.filter(
-        (order) => order.status !== "CANCELLED" && order.status !== "CANCELED"
-      ).length,
+      totalOrders: currentMonthOrders.length, // Semua order bulan ini (termasuk selesai & dibatalkan)
       totalRevenue,
       completedOrders,
       pendingOrders,
@@ -345,26 +336,17 @@ const SalesDashboard = () => {
     const actualStatus = getActualOrderStatus(order);
     switch (actualStatus) {
       case "PENDING":
-        // More specific pending status based on original status
+        // Show specific pending status based on original status
         if (order.status === "NEW") return "Baru";
-        if (order.status === "PENDING_CONFIRMATION")
-          return "Menunggu Konfirmasi";
-        if (order.status === "IN_PROCESS" || order.status === "PROCESSING")
-          return "Diproses";
-        if (order.status === "COMPLETED") {
-          // Order is marked as completed but our business logic says it's not truly complete
-          if (!order.completedAt) return "Belum Selesai";
-          if (order.orderNumber?.includes("ORD-202509"))
-            return "Sedang Diverifikasi";
-          return "Menunggu Finalisasi";
-        }
+        if (order.status === "PENDING_CONFIRMATION") return "Menunggu Konfirmasi";
+        if (order.status === "IN_PROCESS" || order.status === "PROCESSING") return "Diproses";
         return "Pending";
       case "COMPLETED":
-        return "Selesai"; // Only truly completed orders
+        return "Selesai";
       case "CANCELLED":
         return "Batal";
       default:
-        return getStatusText(order.status); // Fallback to original status text
+        return getStatusText(order.status);
     }
   };
 
@@ -406,6 +388,62 @@ const SalesDashboard = () => {
       default:
         return status;
     }
+  };
+
+  const getStatusBadge = (status: string) => {
+    const statusConfig = {
+      NEW: {
+        color: "bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-300",
+        label: "Baru",
+        icon: <Package className="w-3 h-3" />,
+      },
+      PENDING_CONFIRMATION: {
+        color:
+          "bg-yellow-100 dark:bg-yellow-900 text-yellow-800 dark:text-yellow-300",
+        label: "Menunggu Konfirmasi",
+        icon: <Clock className="w-3 h-3" />,
+      },
+      IN_PROCESS: {
+        color:
+          "bg-orange-100 dark:bg-orange-900 text-orange-800 dark:text-orange-300",
+        label: "Dalam Proses",
+        icon: <ShoppingCart className="w-3 h-3" />,
+      },
+      PROCESSING: {
+        color:
+          "bg-orange-100 dark:bg-orange-900 text-orange-800 dark:text-orange-300",
+        label: "Dalam Proses",
+        icon: <ShoppingCart className="w-3 h-3" />,
+      },
+      COMPLETED: {
+        color:
+          "bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-300",
+        label: "Selesai",
+        icon: <CheckCircle className="w-3 h-3" />,
+      },
+      CANCELED: {
+        color: "bg-red-100 dark:bg-red-900 text-red-800 dark:text-red-300",
+        label: "Dibatal",
+        icon: <XCircle className="w-3 h-3" />,
+      },
+      CANCELLED: {
+        color: "bg-red-100 dark:bg-red-900 text-red-800 dark:text-red-300",
+        label: "Dibatal",
+        icon: <XCircle className="w-3 h-3" />,
+      },
+    };
+
+    const config =
+      statusConfig[status as keyof typeof statusConfig] || statusConfig.NEW;
+
+    return (
+      <span
+        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium gap-1 ${config.color}`}
+      >
+        {config.icon}
+        {config.label}
+      </span>
+    );
   };
 
   const formatCurrency = (amount: number) => {
@@ -672,12 +710,7 @@ const SalesDashboard = () => {
                               <span className="text-sm font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30 px-2 py-1 rounded-lg">
                                 {order.orderNumber}
                               </span>
-                              <Badge
-                                colorScheme={getStatusColor(order)}
-                                className="shadow-sm"
-                              >
-                                {getDisplayStatus(order)}
-                              </Badge>
+                              {getStatusBadge(order.status)}
                             </div>
                             <h4 className="font-bold text-lg text-gray-900 dark:text-white break-words">
                               {order.customer.name}
@@ -689,9 +722,9 @@ const SalesDashboard = () => {
                           <div className="flex justify-between items-center">
                             <span className="text-sm font-medium text-gray-600 dark:text-gray-400 flex items-center">
                               <span className="mr-2">📦</span>
-                              Kuantitas:
+                              Total Krat:
                             </span>
-                            <span className="text-sm font-bold text-blue-600 dark:text-blue-400">
+                            <span className="text-sm font-bold text-green-600 dark:text-green-400">
                               {order.orderItems?.reduce(
                                 (sum, item) => sum + item.quantity,
                                 0
@@ -701,15 +734,11 @@ const SalesDashboard = () => {
                           </div>
                           <div className="flex justify-between items-center">
                             <span className="text-sm font-medium text-gray-600 dark:text-gray-400 flex items-center">
-                              <span className="mr-2">�</span>
-                              Total Krat:
+                              <span className="mr-2">💰</span>
+                              Total Harga:
                             </span>
-                            <span className="text-sm font-bold text-green-600 dark:text-green-400">
-                              {order.orderItems?.reduce(
-                                (sum, item) => sum + item.quantity,
-                                0
-                              ) || 0}{" "}
-                              Krat
+                            <span className="text-sm font-bold text-blue-600 dark:text-blue-400">
+                              {formatCurrency(order.totalAmount)}
                             </span>
                           </div>
                           <div className="flex justify-between items-center">
@@ -757,14 +786,14 @@ const SalesDashboard = () => {
                               </th>
                               <th className="px-4 py-3 text-left text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider w-[100px]">
                                 <span className="flex items-center">
-                                  <span className="mr-1">�</span>
-                                  Kuantitas
+                                  <span className="mr-1">📦</span>
+                                  Total Krat
                                 </span>
                               </th>
-                              <th className="px-4 py-3 text-left text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider w-[100px]">
+                              <th className="px-4 py-3 text-left text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider w-[120px]">
                                 <span className="flex items-center">
-                                  <span className="mr-1">�💰</span>
-                                  Total Krat
+                                  <span className="mr-1">💰</span>
+                                  Total Harga
                                 </span>
                               </th>
                               <th className="px-4 py-3 text-left text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider w-[100px]">
@@ -817,15 +846,6 @@ const SalesDashboard = () => {
                                   </div>
                                 </td>
                                 <td className="px-4 py-4">
-                                  <span className="text-xs font-bold text-blue-600 dark:text-blue-400 bg-blue-100 dark:bg-blue-900/30 px-2 py-1 rounded-full block text-center">
-                                    {order.orderItems?.reduce(
-                                      (sum, item) => sum + item.quantity,
-                                      0
-                                    ) || 0}{" "}
-                                    Krat
-                                  </span>
-                                </td>
-                                <td className="px-4 py-4">
                                   <span className="text-xs font-bold text-green-600 dark:text-green-400 bg-green-100 dark:bg-green-900/30 px-2 py-1 rounded-full block text-center">
                                     {order.orderItems?.reduce(
                                       (sum, item) => sum + item.quantity,
@@ -835,12 +855,12 @@ const SalesDashboard = () => {
                                   </span>
                                 </td>
                                 <td className="px-4 py-4">
-                                  <Badge
-                                    colorScheme={getStatusColor(order)}
-                                    className="shadow-sm text-xs"
-                                  >
-                                    {getDisplayStatus(order)}
-                                  </Badge>
+                                  <span className="text-xs font-bold text-blue-600 dark:text-blue-400 bg-blue-100 dark:bg-blue-900/30 px-2 py-1 rounded-full block text-center">
+                                    {formatCurrency(order.totalAmount)}
+                                  </span>
+                                </td>
+                                <td className="px-4 py-4">
+                                  {getStatusBadge(order.status)}
                                 </td>
                                 <td className="px-4 py-4">
                                   <span className="text-xs text-gray-600 dark:text-gray-400 font-medium block ">

@@ -59,6 +59,10 @@ interface Order {
   customer: Customer;
   orderItems?: OrderItem[];
   order_items?: OrderItem[]; // Support both formats
+  confirmedAt?: string | null;
+  completedAt?: string | null;
+  canceledAt?: string | null;
+  requiresConfirmation?: boolean;
 }
 
 export default function OrderHistoryPage() {
@@ -543,6 +547,10 @@ export default function OrderHistoryPage() {
                           <OrderTracking
                             status={order.status}
                             orderDate={new Date(order.orderDate)}
+                            confirmedAt={order.confirmedAt ? new Date(order.confirmedAt) : null}
+                            completedAt={order.completedAt ? new Date(order.completedAt) : null}
+                            canceledAt={order.canceledAt ? new Date(order.canceledAt) : null}
+                            requiresConfirmation={order.requiresConfirmation || false}
                           />
                         </div>
                         {/* Order Items */}
