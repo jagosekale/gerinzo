@@ -91,7 +91,7 @@ export async function createCategory(data: CategoryFormData) {
       },
     });
 
-    revalidatePath("/category");
+    revalidatePath("/management/kategori");
     return { success: true, data: category };
   } catch (error) {
     console.error("Error creating category:", error);
@@ -111,8 +111,8 @@ export async function updateCategory(id: string, data: CategoryFormData) {
       },
     });
 
-    revalidatePath("/category");
-    revalidatePath(`/category/edit/${id}`);
+    revalidatePath("/management/kategori");
+    revalidatePath(`/management/kategori/edit/${id}`);
     return { success: true, data: category };
   } catch (error) {
     console.error("Error updating category:", error);
@@ -150,7 +150,7 @@ export async function deleteCategory(id: string) {
       where: { id },
     });
 
-    revalidatePath("/category");
+    revalidatePath("/management/kategori");
     return { success: true };
   } catch (error) {
     console.error("Error deleting category:", error);
@@ -176,7 +176,7 @@ export async function toggleCategoryStatus(id: string) {
       },
     });
 
-    revalidatePath("/category");
+    revalidatePath("/management/kategori");
     return { success: true, data: updatedCategory };
   } catch (error) {
     console.error("Error toggling category status:", error);
