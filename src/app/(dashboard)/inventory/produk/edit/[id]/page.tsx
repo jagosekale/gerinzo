@@ -27,6 +27,7 @@ import { Products } from "@prisma/client";
 import StockMovementsTable from "@/components/ui/StockMovementsTable";
 import { getStockMovements } from "@/lib/actions/stockMovements";
 import { useSharedData } from "@/contexts/StaticData";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { ConfirmationModal } from "@/components/ui/common/ConfirmationModal";
 import { toast } from "sonner";
 
@@ -84,6 +85,7 @@ export default function EditProductPage({ params }: EditProductPageProps) {
   const { id: productId } = React.use(params);
   const router = useRouter();
   const data = useSharedData();
+  const { user } = useCurrentUser();
 
   const [isLoadingData, setIsLoadingData] = useState(true);
   const [errorLoadingData, setErrorLoadingData] = useState<string | null>(null);
@@ -188,8 +190,14 @@ export default function EditProductPage({ params }: EditProductPageProps) {
 
   const validateForm = (): boolean => {
     const { errors, isValid } = validateProductData(formData);
+
+    // If user is not OWNER, remove cost validation error if it exists
+    if (user?.role !== "OWNER" && errors.cost) {
+      delete errors.cost;
+    }
+
     setFormErrors(errors);
-    return isValid;
+    return Object.keys(errors).length === 0;
   };
 
   const handleInputChange = (
@@ -221,7 +229,7 @@ export default function EditProductPage({ params }: EditProductPageProps) {
         description: formData.description.trim() || undefined,
         unit: formData.unit.trim(),
         price: formData.price,
-        cost: formData.cost,
+        cost: user?.role === "OWNER" ? formData.cost : 0, // Set cost to 0 if not OWNER
         sellingPrice: formData.sellingPrice,
         minStock: formData.minStock,
         currentStock: formData.currentStock,
@@ -475,24 +483,26 @@ export default function EditProductPage({ params }: EditProductPageProps) {
             </p>
           </FormField>
 
-          <FormField
-            label="HPP (Harga Pokok Penjualan)"
-            htmlFor="cost"
-            required
-            errorMessage={formErrors.cost}
-          >
-            <Input
-              format="rupiah"
-              type="number"
-              name="cost"
-              value={formData.cost.toString()}
-              onChange={e =>
-                handleInputChange("cost", parseFloat(e.target.value) || 0)
-              }
-              min="0"
-              step="0.01"
-            />
-          </FormField>
+          {/* HPP field - only visible for OWNER role */}
+          {user?.role === "OWNER" && (
+            <FormField
+              label="HPP (Harga Pokok Penjualan)"
+              htmlFor="cost"
+              errorMessage={formErrors.cost}
+            >
+              <Input
+                format="rupiah"
+                type="number"
+                name="cost"
+                value={formData.cost.toString()}
+                onChange={e =>
+                  handleInputChange("cost", parseFloat(e.target.value) || 0)
+                }
+                min="0"
+                step="0.01"
+              />
+            </FormField>
+          )}
         </div>
 
         <FormField

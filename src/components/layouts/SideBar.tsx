@@ -244,7 +244,7 @@ export default function SideBar({
             icon: "🚚",
             href: "/sales/pengiriman",
             children: [],
-            roles: ["OWNER", "HELPER", "ADMIN"],
+            roles: ["OWNER", "HELPER"],
           },
           {
             id: "surat-jalan",
@@ -301,7 +301,7 @@ export default function SideBar({
             icon: "📦",
             href: "/inventory/produk",
             children: [],
-            roles: ["OWNER"],
+            roles: ["WAREHOUSE", "OWNER"],
           },
         ],
       },
@@ -351,7 +351,7 @@ export default function SideBar({
         label: "Keuangan",
         icon: "💰",
         href: "#",
-        roles: ["ADMIN", "OWNER"], // Added roles
+        roles: ["OWNER", "KEUANGAN"], // Added roles
         children: [
           {
             id: "revenue",
@@ -359,7 +359,7 @@ export default function SideBar({
             icon: "📈",
             href: "/management/finance/revenue-analytics",
             children: [],
-            roles: ["ADMIN", "OWNER"],
+            roles: ["OWNER", "KEUANGAN"],
           },
           {
             id: "expenses",
@@ -367,7 +367,7 @@ export default function SideBar({
             icon: "💸",
             href: "/management/finance/expenses",
             children: [],
-            roles: ["ADMIN", "OWNER"],
+            roles: ["OWNER", "KEUANGAN"],
           },
           {
             id: "piutang",
@@ -375,7 +375,7 @@ export default function SideBar({
             icon: "💰",
             href: "/management/finance/piutang",
             children: [],
-            roles: ["ADMIN", "OWNER"],
+            roles: ["OWNER", "KEUANGAN"],
           },
           {
             id: "detailed-transactions",
@@ -383,7 +383,7 @@ export default function SideBar({
             icon: "📜",
             href: "/management/finance/detailed",
             children: [],
-            roles: ["ADMIN", "OWNER"],
+            roles: ["OWNER", "KEUANGAN"],
           },
         ],
       },
@@ -443,21 +443,13 @@ export default function SideBar({
             children: [],
             roles: ["OWNER"],
           },
-          // {
-          //   id: "me",
-          //   label: "Me (Demo)",
-          //   icon: "👤",
-          //   href: "/management/me",
-          //   children: [],
-          //   roles: ["ADMIN"],
-          // },
           {
             id: "users",
             label: "Users",
             icon: "👥",
             href: "/management/users",
             children: [],
-            roles: ["ADMIN", "OWNER"],
+            roles: ["OWNER"],
           },
           {
             id: "sales-target",
@@ -465,7 +457,7 @@ export default function SideBar({
             icon: "🎯",
             href: "/management/sales-target",
             children: [],
-            roles: ["ADMIN", "OWNER"],
+            roles: ["OWNER"],
           },
           {
             id: "field-visits",
@@ -473,7 +465,7 @@ export default function SideBar({
             icon: "📍",
             href: "/management/field-visits",
             children: [],
-            roles: ["ADMIN", "OWNER"],
+            roles: ["OWNER"],
           },
         ],
       },

@@ -178,11 +178,11 @@ export function generateInvoicePdf(data: InvoiceData) {
   const tableWidth = pageWidth - left - left;
   const col1X = tableX;
   const col2X = tableX + 25;
-  const col3X = tableX + 130;
-  const col4X = tableX + 170;
-  const col5X = tableX + 210;
-  const col6X = tableX + 270;
-  const col7X = tableX + 330;
+  const col3X = tableX + 160; // Ukuran kolom deskripsi yang lebih optimal
+  const col4X = tableX + 200;
+  const col5X = tableX + 240;
+  const col6X = tableX + 320;
+  const col7X = tableX + 390;
   const tableEndX = pageWidth - left;
 
   // Header background (optional light gray)
@@ -218,13 +218,40 @@ export function generateInvoicePdf(data: InvoiceData) {
   doc.setFont("helvetica", "normal");
 
   // Tabel Body
-  const rowHeight = 15;
+  const baseRowHeight = 15;
   data.items.forEach((item, i) => {
     const currentRowY = y;
 
     // Row content
     doc.text((i + 1).toString(), col1X + 5, y);
-    doc.text(item.description, col2X + 5, y);
+
+    // Deskripsi dengan text wrapping (maksimal 25 karakter per baris)
+    const description = item.description;
+    let rowHeight = baseRowHeight; // Default row height
+
+    if (description.length > 25) {
+      // Split text menjadi beberapa baris
+      const words = description.split(" ");
+      let line1 = "";
+      let line2 = "";
+
+      for (let j = 0; j < words.length; j++) {
+        if (line1.length + words[j].length + 1 <= 25) {
+          line1 += (line1 ? " " : "") + words[j];
+        } else {
+          line2 += (line2 ? " " : "") + words[j];
+        }
+      }
+
+      doc.text(line1, col2X + 5, y);
+      if (line2) {
+        doc.text(line2, col2X + 5, y + 12);
+        rowHeight = baseRowHeight + 12; // Tinggi baris bertambah jika ada baris kedua
+      }
+    } else {
+      doc.text(description, col2X + 5, y);
+    }
+
     doc.text(item.totalBottles.toString(), col3X + 5, y); // Jumlah = totalBottles (total botol)
     doc.text(item.crates.toString(), col4X + 5, y); // Krat = crates (jumlah krat)
     doc.text(formatRupiah(item.pricePerCrate), col5X + 5, y, {
@@ -242,19 +269,20 @@ export function generateInvoicePdf(data: InvoiceData) {
 
     doc.text(formatRupiah(item.total), col7X + 5, y, { align: "left" });
 
-    // Row borders
+    // Row borders dengan tinggi yang menyesuaikan
+    const rowBottomY = currentRowY + rowHeight - baseRowHeight + 7;
     doc.setLineWidth(0.3);
-    doc.line(col1X, currentRowY - 8, col1X, currentRowY + 7); // Left border
-    doc.line(col2X, currentRowY - 8, col2X, currentRowY + 7); // After No
-    doc.line(col3X, currentRowY - 8, col3X, currentRowY + 7); // After Deskripsi
-    doc.line(col4X, currentRowY - 8, col4X, currentRowY + 7); // After Jumlah
-    doc.line(col5X, currentRowY - 8, col5X, currentRowY + 7); // After Krat
-    doc.line(col6X, currentRowY - 8, col6X, currentRowY + 7); // After Harga/krat
-    doc.line(col7X, currentRowY - 8, col7X, currentRowY + 7); // After Potongan
-    doc.line(tableEndX, currentRowY - 8, tableEndX, currentRowY + 7); // Right border
+    doc.line(col1X, currentRowY - 8, col1X, rowBottomY); // Left border
+    doc.line(col2X, currentRowY - 8, col2X, rowBottomY); // After No
+    doc.line(col3X, currentRowY - 8, col3X, rowBottomY); // After Deskripsi
+    doc.line(col4X, currentRowY - 8, col4X, rowBottomY); // After Jumlah
+    doc.line(col5X, currentRowY - 8, col5X, rowBottomY); // After Krat
+    doc.line(col6X, currentRowY - 8, col6X, rowBottomY); // After Harga/krat
+    doc.line(col7X, currentRowY - 8, col7X, rowBottomY); // After Potongan
+    doc.line(tableEndX, currentRowY - 8, tableEndX, rowBottomY); // Right border
 
     // Bottom border for each row
-    doc.line(tableX, currentRowY + 7, tableEndX, currentRowY + 7);
+    doc.line(tableX, rowBottomY, tableEndX, rowBottomY);
 
     y += rowHeight;
   });

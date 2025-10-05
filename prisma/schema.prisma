@@ -886,6 +886,7 @@ enum UserRole {
   SALES
   WAREHOUSE
   HELPER
+  KEUANGAN
 }
 
 enum ReturnStatus {

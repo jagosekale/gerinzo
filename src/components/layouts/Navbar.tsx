@@ -65,14 +65,14 @@ export default function Navbar({ onSidebarToggle }: NavbarProps) {
         {/* Right Section */}
         <div className="flex items-center space-x-2 md:space-x-4">
           {/* Notifications */}
-          <button className="cursor-pointer relative p-1 md:p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">
+          {/* <button className="cursor-pointer relative p-1 md:p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">
             <span className="text-lg md:text-xl">🔔</span>
             {notificationCount > 0 && (
               <span className="absolute -top-0.5 -right-0.5 md:-top-1 md:-right-1 bg-red-500 text-white text-xs rounded-full w-4 h-4 md:w-5 md:h-5 flex items-center justify-center">
                 {notificationCount}
               </span>
             )}
-          </button>
+          </button> */}
 
           {/* Theme Toggle Component */}
           <ThemeToggle />
