@@ -71,7 +71,7 @@ export default function OrderHistoryPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
   const [dateRange, setDateRange] = useState<string>("30");
-  
+
   // Cancel order dialog state
   const [cancelDialog, setCancelDialog] = useState<{
     isOpen: boolean;
@@ -183,6 +183,12 @@ export default function OrderHistoryPage() {
         label: "Dalam Proses",
         icon: <ShoppingCart className="w-3 h-3" />,
       },
+      PROCESSING: {
+        color:
+          "bg-orange-100 dark:bg-orange-900 text-orange-800 dark:text-orange-300",
+        label: "Dalam Proses",
+        icon: <ShoppingCart className="w-3 h-3" />,
+      },
       COMPLETED: {
         color:
           "bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-300",
@@ -190,6 +196,11 @@ export default function OrderHistoryPage() {
         icon: <CheckCircle className="w-3 h-3" />,
       },
       CANCELED: {
+        color: "bg-red-100 dark:bg-red-900 text-red-800 dark:text-red-300",
+        label: "Dibatal",
+        icon: <XCircle className="w-3 h-3" />,
+      },
+      CANCELLED: {
         color: "bg-red-100 dark:bg-red-900 text-red-800 dark:text-red-300",
         label: "Dibatal",
         icon: <XCircle className="w-3 h-3" />,
@@ -244,18 +255,31 @@ export default function OrderHistoryPage() {
   };
 
   const getOrderProgress = (status: string) => {
-    if (status === "CANCELED") return { percent: 0, color: "bg-red-500" };
-    if (status === "COMPLETED") return { percent: 100, color: "bg-green-500" };
+    // Progress based on database OrderStatus enum:
+    // NEW or PENDING_CONFIRMATION = 25%
+    // IN_PROCESS or PROCESSING = 50%
+    // COMPLETED = 100% (green)
+    // CANCELED or CANCELLED = 100% (red)
 
-    const steps = ["NEW", "PENDING_CONFIRMATION", "IN_PROCESS"];
-    const currentStep = steps.indexOf(status);
+    if (status === "NEW" || status === "PENDING_CONFIRMATION") {
+      return { percent: 25, color: "bg-blue-500" };
+    }
 
-    if (currentStep === -1) return { percent: 0, color: "bg-gray-500" };
+    if (status === "IN_PROCESS" || status === "PROCESSING") {
+      return { percent: 50, color: "bg-orange-500" };
+    }
 
-    const percent = ((currentStep + 1) / steps.length) * 75;
-    const color = "bg-blue-500";
+    if (status === "COMPLETED") {
+      return { percent: 100, color: "bg-green-500" };
+    }
 
-    return { percent, color };
+    if (status === "CANCELED" || status === "CANCELLED") {
+      return { percent: 100, color: "bg-red-500" };
+    }
+
+    // Default for unknown status
+    console.log("Unknown order status:", status, "- falling back to 0%");
+    return { percent: 0, color: "bg-gray-500" };
   };
 
   const stats = {
@@ -270,10 +294,12 @@ export default function OrderHistoryPage() {
     completed: filteredOrders.filter((order) => order.status === "COMPLETED")
       .length,
     new: filteredOrders.filter((order) => order.status === "NEW").length,
-    inProcess: filteredOrders.filter((order) => order.status === "IN_PROCESS")
-      .length,
-    canceled: filteredOrders.filter((order) => order.status === "CANCELED")
-      .length,
+    inProcess: filteredOrders.filter(
+      (order) => order.status === "IN_PROCESS" || order.status === "PROCESSING"
+    ).length,
+    canceled: filteredOrders.filter(
+      (order) => order.status === "CANCELED" || order.status === "CANCELLED"
+    ).length,
   };
 
   if (userLoading || loading) {
@@ -355,9 +381,9 @@ export default function OrderHistoryPage() {
                     <option value="PENDING_CONFIRMATION">
                       Menunggu Konfirmasi
                     </option>
-                    <option value="IN_PROCESS">Dalam Proses</option>
+                    <option value="PROCESSING">Dalam Proses</option>
                     <option value="COMPLETED">Selesai</option>
-                    <option value="CANCELED">Dibatal</option>
+                    <option value="CANCELLED">Dibatal</option>
                   </select>
                 </div>
 
@@ -435,7 +461,9 @@ export default function OrderHistoryPage() {
                             <Eye className="w-5 h-5" />
                           </button>
                           {/* Edit button - only show for editable statuses */}
-                          {["NEW", "PENDING_CONFIRMATION"].includes(order.status) && (
+                          {["NEW", "PENDING_CONFIRMATION"].includes(
+                            order.status
+                          ) && (
                             <Link
                               href={`/sales/orders/edit/${order.id}`}
                               className="p-3 text-gray-500 dark:text-gray-400 hover:text-purple-600 dark:hover:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-900/20 rounded-xl transition-all duration-300 group-hover:scale-110"
@@ -445,9 +473,16 @@ export default function OrderHistoryPage() {
                             </Link>
                           )}
                           {/* Cancel button - only show for cancellable statuses */}
-                          {["NEW", "PENDING_CONFIRMATION", "IN_PROCESS"].includes(order.status) && (
+                          {[
+                            "NEW",
+                            "PENDING_CONFIRMATION",
+                            "IN_PROCESS",
+                            "PROCESSING",
+                          ].includes(order.status) && (
                             <button
-                              onClick={() => openCancelDialog(order.id, order.orderNumber)}
+                              onClick={() =>
+                                openCancelDialog(order.id, order.orderNumber)
+                              }
                               className="p-3 text-gray-500 dark:text-gray-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-all duration-300 group-hover:scale-110"
                               aria-label="Cancel order"
                             >
