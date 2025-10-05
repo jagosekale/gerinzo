@@ -91,7 +91,7 @@ export default function OrdersPage() {
 
   // Helper function to get bottles per crate from product data
   const getBottlesPerCrate = (productName: string): number => {
-    const product = products.find(p => p.name === productName);
+    const product = products.find((p) => p.name === productName);
     return product?.bottlesPerCrate || 24; // default to 24 if product not found
   };
 
@@ -133,7 +133,7 @@ export default function OrdersPage() {
 
   // Handle customer selection
   const handleCustomerSelection = (customerId: string) => {
-    const customer = customers.find(c => c.id === customerId);
+    const customer = customers.find((c) => c.id === customerId);
     if (customer) {
       setSelectedCustomerId(customerId);
       setCustomerName(customer.name);
@@ -161,7 +161,7 @@ export default function OrdersPage() {
 
   // Filter customers based on search term
   const filteredCustomers = customers.filter(
-    customer =>
+    (customer) =>
       customer.name.toLowerCase().includes(customerSearchTerm.toLowerCase()) ||
       customer.code.toLowerCase().includes(customerSearchTerm.toLowerCase()) ||
       (customer.phone && customer.phone.includes(customerSearchTerm))
@@ -311,7 +311,7 @@ export default function OrdersPage() {
 
     if (
       items.some(
-        item => !item.productName || item.quantity <= 0 || item.price <= 0
+        (item) => !item.productName || item.quantity <= 0 || item.price <= 0
       )
     ) {
       toast.error("Lengkapi semua item produk dengan benar.");
@@ -323,7 +323,6 @@ export default function OrdersPage() {
 
       startTransition(async () => {
         try {
-
           const result = await createOrder({
             salesId: user.id, // Use current user ID
             customerId:
@@ -526,7 +525,9 @@ export default function OrdersPage() {
                         <input
                           type="text"
                           value={customerSearchTerm}
-                          onChange={e => setCustomerSearchTerm(e.target.value)}
+                          onChange={(e) =>
+                            setCustomerSearchTerm(e.target.value)
+                          }
                           placeholder="Cari berdasarkan nama, kode, atau telepon"
                           className="block w-full pl-10 pr-4 py-3 text-base border-0 bg-white/80 dark:bg-gray-600/80 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent rounded-lg shadow-sm transition-all duration-200 hover:shadow-md"
                         />
@@ -535,7 +536,7 @@ export default function OrdersPage() {
                       {/* Customer Dropdown */}
                       {customerSearchTerm && filteredCustomers.length > 0 && (
                         <div className="mt-2 max-h-60 overflow-y-auto bg-white dark:bg-gray-700 rounded-lg shadow-lg border border-gray-200 dark:border-gray-600">
-                          {filteredCustomers.map(customer => (
+                          {filteredCustomers.map((customer) => (
                             <div
                               key={customer.id}
                               onClick={() =>
@@ -567,7 +568,7 @@ export default function OrdersPage() {
                       <input
                         type="text"
                         value={customerName}
-                        onChange={e => setCustomerName(e.target.value)}
+                        onChange={(e) => setCustomerName(e.target.value)}
                         placeholder="Masukkan nama customer"
                         disabled={
                           customerSelectionType === "existing" &&
@@ -589,7 +590,7 @@ export default function OrdersPage() {
                       </label>
                       <textarea
                         value={customerAddress}
-                        onChange={e => setCustomerAddress(e.target.value)}
+                        onChange={(e) => setCustomerAddress(e.target.value)}
                         placeholder="Masukkan alamat customer"
                         rows={3}
                         disabled={
@@ -613,7 +614,7 @@ export default function OrdersPage() {
                       <input
                         type="text"
                         value={customerCity}
-                        onChange={e => setCustomerCity(e.target.value)}
+                        onChange={(e) => setCustomerCity(e.target.value)}
                         placeholder="Masukkan kota customer"
                         disabled={
                           customerSelectionType === "existing" &&
@@ -650,7 +651,7 @@ export default function OrdersPage() {
                         <input
                           type="email"
                           value={customerEmail}
-                          onChange={e => setCustomerEmail(e.target.value)}
+                          onChange={(e) => setCustomerEmail(e.target.value)}
                           placeholder="email@customer.com"
                           disabled={
                             customerSelectionType === "existing" &&
@@ -671,7 +672,7 @@ export default function OrdersPage() {
                         <input
                           type="tel"
                           value={customerPhone}
-                          onChange={e => setCustomerPhone(e.target.value)}
+                          onChange={(e) => setCustomerPhone(e.target.value)}
                           placeholder="Contoh: 081234567890"
                           disabled={
                             customerSelectionType === "existing" &&
@@ -725,7 +726,7 @@ export default function OrdersPage() {
                             value={
                               shippingCost > 0 ? formatRupiah(shippingCost) : ""
                             }
-                            onChange={e => {
+                            onChange={(e) => {
                               const value = e.target.value.replace(
                                 /[^0-9]/g,
                                 ""
@@ -789,7 +790,9 @@ export default function OrdersPage() {
                             <input
                               type="date"
                               value={paymentDeadline}
-                              onChange={e => setPaymentDeadline(e.target.value)}
+                              onChange={(e) =>
+                                setPaymentDeadline(e.target.value)
+                              }
                               min={new Date().toISOString().split("T")[0]}
                               className="block w-full px-4 py-4 text-sm sm:text-base border-0 bg-white/80 dark:bg-gray-700/80 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent rounded-xl shadow-lg transition-all duration-200 hover:shadow-xl"
                             />
@@ -817,7 +820,7 @@ export default function OrdersPage() {
                                 ? formatRupiah(orderDiscount)
                                 : ""
                             }
-                            onChange={e => {
+                            onChange={(e) => {
                               if (orderDiscountUnit === "PERCENTAGE") {
                                 setOrderDiscount(Number(e.target.value));
                               } else {
@@ -858,7 +861,7 @@ export default function OrdersPage() {
                         </div>
                         <select
                           value={orderDiscountUnit}
-                          onChange={e =>
+                          onChange={(e) =>
                             setOrderDiscountUnit(e.target.value as any)
                           }
                           className="w-32 py-4 px-3 bg-white/80 dark:bg-gray-700/80 backdrop-blur-sm text-gray-900 dark:text-white border-0 rounded-xl shadow-lg focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all duration-200 hover:shadow-xl"
@@ -908,9 +911,9 @@ export default function OrdersPage() {
                             <div className="relative">
                               <select
                                 value={item.productName}
-                                onChange={e => {
+                                onChange={(e) => {
                                   const selectedProduct = products.find(
-                                    p => p.name === e.target.value
+                                    (p) => p.name === e.target.value
                                   );
                                   updateItem(
                                     index,
@@ -933,7 +936,7 @@ export default function OrdersPage() {
                                 <option value="">Pilih Produk</option>
                                 {products
                                   .filter(
-                                    product =>
+                                    (product) =>
                                       product.isActive &&
                                       product.currentStock > 0 &&
                                       // Exclude products already selected in other items
@@ -943,7 +946,7 @@ export default function OrdersPage() {
                                           otherItem.productName === product.name
                                       )
                                   )
-                                  .map(product => (
+                                  .map((product) => (
                                     <option
                                       key={product.id}
                                       value={product.name}
@@ -985,11 +988,13 @@ export default function OrdersPage() {
                               </label>
                               <input
                                 type="number"
-                                value={item.crates || 0}
-                                onChange={e =>
+                                value={
+                                  item.crates === 0 ? "" : item.crates || ""
+                                }
+                                onChange={(e) =>
                                   updateCrateAndQuantity(
                                     index,
-                                    Number(e.target.value)
+                                    Number(e.target.value) || 0
                                   )
                                 }
                                 placeholder="0"
@@ -1010,7 +1015,7 @@ export default function OrdersPage() {
                               <input
                                 type="number"
                                 value={item.quantity}
-                                onChange={e =>
+                                onChange={(e) =>
                                   updateItem(index, "quantity", e.target.value)
                                 }
                                 placeholder="1"
@@ -1029,7 +1034,7 @@ export default function OrdersPage() {
                                 <input
                                   type="number"
                                   value={item.price}
-                                  onChange={e =>
+                                  onChange={(e) =>
                                     updateItem(index, "price", e.target.value)
                                   }
                                   placeholder="0"
@@ -1066,7 +1071,7 @@ export default function OrdersPage() {
                                         ? formatRupiah(item.discount)
                                         : ""
                                     }
-                                    onChange={e => {
+                                    onChange={(e) => {
                                       if (item.discountType === "PERCENTAGE") {
                                         updateItem(
                                           index,
@@ -1110,7 +1115,7 @@ export default function OrdersPage() {
                                 </div>
                                 <select
                                   value={item.discountType || "AMOUNT"}
-                                  onChange={e =>
+                                  onChange={(e) =>
                                     updateItem(
                                       index,
                                       "discountType",
@@ -1269,7 +1274,7 @@ export default function OrdersPage() {
                   </label>
                   <textarea
                     value={notes}
-                    onChange={e => setNotes(e.target.value)}
+                    onChange={(e) => setNotes(e.target.value)}
                     rows={3}
                     className="block w-full border-0 bg-white/80 dark:bg-gray-700/80 backdrop-blur-sm text-gray-900 dark:text-white rounded-xl px-4 py-4 text-sm placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-slate-500 focus:border-transparent shadow-lg transition-all duration-200 hover:shadow-xl resize-none"
                     placeholder="Catatan tambahan untuk order ini (opsional)..."
