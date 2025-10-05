@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Card from "@/components/ui/common/Card";
 import { ManagementContent, ManagementHeader } from "@/components/ui";
@@ -44,6 +45,7 @@ interface MonthlyStats {
 
 export default function DashboardPage() {
   const { user, loading: userLoading } = useCurrentUser();
+  const router = useRouter();
   const [selectedMonth, setSelectedMonth] = useState(() => {
     const now = new Date();
     return `${now.getFullYear()}-${(now.getMonth() + 1)
@@ -156,6 +158,11 @@ export default function DashboardPage() {
   const excludedAccessors = ["id", "category"];
 
   const fetchTransactionDetails = useCallback(async () => {
+    // Don't fetch if user doesn't have access
+    if (!user || (user.role !== "OWNER" && user.role !== "KEUANGAN")) {
+      return;
+    }
+
     setLoading(true);
     try {
       const response = await fetch(
@@ -180,10 +187,15 @@ export default function DashboardPage() {
     } finally {
       setLoading(false);
     }
-  }, [selectedMonth, filterType]);
+  }, [selectedMonth, filterType, user]);
 
   // Fetch all transactions for PDF export (without pagination)
   const fetchAllTransactions = useCallback(async () => {
+    // Don't fetch if user doesn't have access
+    if (!user || (user.role !== "OWNER" && user.role !== "KEUANGAN")) {
+      return [];
+    }
+
     try {
       const response = await fetch(
         `/api/finance/detailed-transactions?month=${selectedMonth}&type=${filterType}&limit=999999`
@@ -200,13 +212,46 @@ export default function DashboardPage() {
       console.error("Error loading all transactions:", error);
       return [];
     }
-  }, [selectedMonth, filterType]);
+  }, [selectedMonth, filterType, user]);
 
   useEffect(() => {
-    if (selectedMonth) {
+    // Only fetch data if user has access to financial dashboard
+    if (
+      selectedMonth &&
+      user &&
+      (user.role === "OWNER" || user.role === "KEUANGAN")
+    ) {
       fetchTransactionDetails();
     }
-  }, [fetchTransactionDetails, selectedMonth]);
+  }, [fetchTransactionDetails, selectedMonth, user]);
+
+  // Auto-redirect effect for users without access to financial dashboard
+  useEffect(() => {
+    if (user && user.role !== "OWNER" && user.role !== "KEUANGAN") {
+      // Determine redirect URL based on user role and available menu items
+      let redirectUrl = "/sales"; // Default fallback
+
+      switch (user.role) {
+        case "SALES":
+          redirectUrl = "/sales"; // Sales Dashboard - available for SALES role
+          break;
+        case "ADMIN":
+          redirectUrl = "/management/kustomer"; // Customer Management - available for ADMIN role
+          break;
+        case "WAREHOUSE":
+          redirectUrl = "/inventory/produksi"; // Inventory/Produksi - available for WAREHOUSE role
+          break;
+        case "HELPER":
+          redirectUrl = "/sales/pengiriman"; // Pengiriman - available for HELPER role
+          break;
+        default:
+          redirectUrl = "/sales";
+      }
+
+      // Redirect using Next.js router
+      router.push(redirectUrl);
+    }
+  }, [user, router]);
 
   const handleMonthChange = (direction: "prev" | "next") => {
     const [year, month] = selectedMonth.split("-").map(Number);
@@ -501,8 +546,45 @@ export default function DashboardPage() {
     );
   }
 
+  // Access control: Only OWNER and KEUANGAN can access financial dashboard
+  if (user && user.role !== "OWNER" && user.role !== "KEUANGAN") {
+    // Show loading state while redirecting
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-gray-600 dark:text-gray-400">
+            Mengalihkan ke dashboard yang sesuai...
+          </p>
+          <p className="text-sm text-gray-500 dark:text-gray-500 mt-2">
+            Role: {user.role}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
+      {/* Security Warning Banner */}
+      <div className="bg-gradient-to-r from-red-50 to-orange-50 dark:from-red-900/20 dark:to-orange-900/20 border border-red-200 dark:border-red-700 rounded-lg p-4">
+        <div className="flex items-center justify-center space-x-2">
+          <span className="text-xl">🔒</span>
+          <div className="text-center">
+            <p className="text-sm font-semibold text-red-800 dark:text-red-300">
+              INFORMASI RAHASIA PERUSAHAAN
+            </p>
+            <p className="text-xs text-red-600 dark:text-red-400">
+              Dashboard ini berisi data keuangan sensitif. Akses terbatas untuk
+              Owner & Keuangan.
+            </p>
+          </div>
+          <div className="text-xs text-red-500 dark:text-red-400 bg-red-100 dark:bg-red-900/30 px-2 py-1 rounded-full">
+            {user.role}
+          </div>
+        </div>
+      </div>
+
       <div className="bg-white dark:bg-gray-950 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-6">
         <div className="text-center mb-6">
           <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">

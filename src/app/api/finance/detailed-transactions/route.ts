@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { auth } from "@/lib/auth";
 import db from "@/lib/db";
 
 interface TransactionDetail {
@@ -16,6 +17,46 @@ interface TransactionDetail {
 
 export async function GET(request: NextRequest) {
   try {
+    // Authentication check
+    const session = await auth();
+    if (!session?.user?.id) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Unauthorized - Please login",
+        },
+        { status: 401 }
+      );
+    }
+
+    // Get user from database to check role
+    const user = await db.users.findUnique({
+      where: { id: session.user.id },
+      select: { role: true, name: true, email: true },
+    });
+
+    if (!user) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "User not found",
+        },
+        { status: 404 }
+      );
+    }
+
+    // Authorization check - Only OWNER and KEUANGAN can access financial data
+    if (!["OWNER", "KEUANGAN"].includes(user.role)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            "Access denied - Financial data can only be accessed by Owner and Keuangan",
+          userRole: user.role,
+        },
+        { status: 403 }
+      );
+    }
     const { searchParams } = new URL(request.url);
     const month = searchParams.get("month"); // Format: YYYY-MM
     const search = searchParams.get("search") || "";
