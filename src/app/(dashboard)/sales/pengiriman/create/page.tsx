@@ -452,7 +452,7 @@ export default function CreateDeliveryPage() {
             <h3 className="font-medium mb-2 text-gray-700 dark:text-gray-300">
               Informasi Invoice
             </h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
               <div>
                 <p>
                   <strong>Kode:</strong> {selectedInvoice.code}
@@ -469,7 +469,7 @@ export default function CreateDeliveryPage() {
                   <strong>Customer:</strong>{" "}
                   {selectedInvoice.customer?.name || "N/A"}
                 </p>
-                <p>
+                <p className="break-words">
                   <strong>Alamat:</strong>{" "}
                   {selectedInvoice.customer?.address || "N/A"}
                 </p>
@@ -508,22 +508,22 @@ export default function CreateDeliveryPage() {
                   </div>
                 )}
                 <div className="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
-                  <table className="w-full min-w-[700px] table-auto bg-white dark:bg-gray-900">
+                  <table className="w-full table-auto bg-white dark:bg-gray-900">
                     <thead>
                       <tr className="bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
                         <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700 dark:text-gray-300">
                           Produk
                         </th>
-                        <th className="px-4 py-3 text-center text-sm font-semibold text-gray-700 dark:text-gray-300 w-20">
+                        <th className="px-4 py-3 text-center text-sm font-semibold text-gray-700 dark:text-gray-300 w-20 hidden md:table-cell">
                           Qty Invoice
                         </th>
                         <th className="px-4 py-3 text-center text-sm font-semibold text-gray-700 dark:text-gray-300 w-32">
                           Qty Kirim
                         </th>
-                        <th className="px-4 py-3 text-right text-sm font-semibold text-gray-700 dark:text-gray-300 w-28">
+                        <th className="px-4 py-3 text-right text-sm font-semibold text-gray-700 dark:text-gray-300 w-28 hidden md:table-cell">
                           Harga
                         </th>
-                        <th className="px-4 py-3 text-right text-sm font-semibold text-gray-700 dark:text-gray-300 w-32">
+                        <th className="px-4 py-3 text-right text-sm font-semibold text-gray-700 dark:text-gray-300 w-32 hidden md:table-cell">
                           Total
                         </th>
                       </tr>
@@ -540,14 +540,11 @@ export default function CreateDeliveryPage() {
                               <span className="text-sm font-medium text-gray-900 dark:text-gray-100">
                                 {item.productName}
                               </span>
-                              <span className="text-xs text-gray-500 dark:text-gray-400">
-                                ID: {item.productId}
-                              </span>
                             </div>
                           </td>
 
-                          {/* Invoice Quantity */}
-                          <td className="px-4 py-3 text-center">
+                          {/* Invoice Quantity - Hidden on mobile */}
+                          <td className="px-4 py-3 text-center hidden md:table-cell">
                             <div className="text-sm text-gray-700 dark:text-gray-300">
                               <span className="font-medium">
                                 {item.invoiceQuantity}
@@ -570,15 +567,15 @@ export default function CreateDeliveryPage() {
                             </div>
                           </td>
 
-                          {/* Price */}
-                          <td className="px-4 py-3 text-right">
+                          {/* Price - Hidden on mobile */}
+                          <td className="px-4 py-3 text-right hidden md:table-cell">
                             <span className="text-sm font-medium text-gray-900 dark:text-gray-100">
                               {formatRupiah(item.price)}
                             </span>
                           </td>
 
-                          {/* Total Price */}
-                          <td className="px-4 py-3 text-right">
+                          {/* Total Price - Hidden on mobile */}
+                          <td className="px-4 py-3 text-right hidden md:table-cell">
                             <span className="text-sm font-semibold text-blue-600 dark:text-blue-400">
                               {formatRupiah(item.totalPrice)}
                             </span>
@@ -602,7 +599,7 @@ export default function CreateDeliveryPage() {
                     </svg>
                     Ringkasan Pengiriman
                   </h4>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     <div className="text-center p-3 bg-white dark:bg-gray-800 rounded-lg">
                       <div className="text-2xl font-bold text-green-600 dark:text-green-400">
                         {formData.deliveryItems.reduce(
@@ -611,7 +608,7 @@ export default function CreateDeliveryPage() {
                         )}
                       </div>
                       <div className="text-sm text-gray-600 dark:text-gray-400">
-                        Total Qty Kirim
+                        Total Krat Barang
                       </div>
                     </div>
                     <div className="text-center p-3 bg-white dark:bg-gray-800 rounded-lg">
@@ -623,17 +620,15 @@ export default function CreateDeliveryPage() {
                         }
                       </div>
                       <div className="text-sm text-gray-600 dark:text-gray-400">
-                        Item Dikirim
+                        Jenis Barang Dikirim
                       </div>
                     </div>
-                    <div className="text-center p-3 bg-white dark:bg-gray-800 rounded-lg">
-                      <div className="text-2xl font-bold text-purple-600 dark:text-purple-400">
-                        {formatRupiah(
-                          selectedInvoice.totalAmount
-                        )}
+                    <div className="text-center p-3 bg-white dark:bg-gray-800 rounded-lg sm:col-span-2 lg:col-span-1">
+                      <div className="text-xl lg:text-2xl font-bold text-purple-600 dark:text-purple-400">
+                        {formatRupiah(selectedInvoice.totalAmount)}
                       </div>
                       <div className="text-sm text-gray-600 dark:text-gray-400">
-                        Total Nilai Kirim
+                        Total Invoice
                       </div>
                     </div>
                   </div>

@@ -334,7 +334,7 @@ export default function SideBar({
             icon: "📜",
             href: "/purchasing/transaction-history",
             children: [],
-            roles: ["OWNER", "ADMIN"],
+            roles: [],
           },
           {
             id: "pembayaran",
@@ -342,7 +342,7 @@ export default function SideBar({
             icon: "💳",
             href: "/purchasing/pembayaran",
             children: [],
-            roles: ["OWNER", "ADMIN"],
+            roles: [],
           },
         ],
       },

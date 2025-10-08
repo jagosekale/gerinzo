@@ -376,15 +376,21 @@ export function generateInvoicePdf(data: InvoiceData) {
   doc.text("TOTAL", col4X + 5, y);
   doc.text(formatRupiah(data.totalAmount), col7X + 5, y, { align: "left" });
 
-  // Final total row borders (thicker)
+  // Add PPN notice in the same row as TOTAL
+  y += 12;
+  doc.setFont("helvetica", "normal").setFontSize(8);
+  doc.text("*Sudah termasuk pajak PPN", col4X + 5, y);
+
+  // Final total row borders (thicker) - extend to include the PPN notice
+  const totalRowHeight = 19; // Increased height to accommodate PPN text
   doc.setLineWidth(0.5);
-  doc.line(col4X, y - 8, col4X, y + 7);
-  doc.line(col7X, y - 8, col7X, y + 7);
-  doc.line(tableEndX, y - 8, tableEndX, y + 7);
-  doc.line(col4X, y - 8, tableEndX, y - 8);
+  doc.line(col4X, y - 20, col4X, y + 7);
+  doc.line(col7X, y - 20, col7X, y + 7);
+  doc.line(tableEndX, y - 20, tableEndX, y + 7);
+  doc.line(col4X, y - 20, tableEndX, y - 20);
   doc.line(col4X, y + 7, tableEndX, y + 7);
 
-  y += 25;
+  y += 15;
   doc.setFont("helvetica", "normal").setFontSize(10);
   doc.text("Transfer ke:", left, y);
   y += 13;

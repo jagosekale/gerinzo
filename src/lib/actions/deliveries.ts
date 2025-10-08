@@ -251,7 +251,7 @@ export async function getAvailableInvoicesForDelivery() {
         },
       },
       orderBy: {
-        invoiceDate: "desc",
+        invoiceDate: "asc",
       },
     });
 
@@ -564,7 +564,6 @@ export async function updateDeliveryStatus(
             },
           });
         }
-
       }
 
       return { delivery, stockMovements };
@@ -753,7 +752,6 @@ export async function deleteDelivery(id: string) {
         throw new Error("Delivery not found");
       }
 
-
       // Check if there are other deliveries for the same invoice
       const otherDeliveries = await tx.deliveries.findMany({
         where: {
@@ -761,7 +759,6 @@ export async function deleteDelivery(id: string) {
           id: { not: id }, // Exclude the delivery being deleted
         },
       });
-
 
       // Initialize stockMovementsToDelete variable
       let stockMovementsToDelete: any[] = [];
@@ -778,7 +775,6 @@ export async function deleteDelivery(id: string) {
             type: StockMovementType.RETURN_IN,
           },
         });
-
 
         if (stockMovementsToDelete.length > 0) {
           // Delete stock movements

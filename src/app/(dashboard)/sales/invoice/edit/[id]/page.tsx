@@ -1246,14 +1246,14 @@ export default function EditInvoicePage() {
                     .map((payment: any, index: number) => (
                       <div
                         key={payment.id}
-                        className="flex items-center justify-between py-2 px-3 bg-white dark:bg-gray-800 rounded border"
+                        className="flex flex-col sm:flex-row sm:items-center sm:justify-between py-2 px-3 bg-white dark:bg-gray-800 rounded border gap-2"
                       >
-                        <div className="flex items-center space-x-3">
-                          <span className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                        <div className="flex items-center space-x-3 min-w-0 flex-1">
+                          <span className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">
                             {payment.paymentCode}
                           </span>
                           <span
-                            className={`px-2 py-1 text-xs rounded-full ${
+                            className={`px-2 py-1 text-xs rounded-full whitespace-nowrap ${
                               payment.status === "CONFIRMED"
                                 ? "bg-green-100 text-green-800 dark:bg-green-900/20 dark:text-green-300"
                                 : payment.status === "PENDING"
@@ -1264,7 +1264,7 @@ export default function EditInvoicePage() {
                             {getPaymentStatusIndonesian(payment.status)}
                           </span>
                         </div>
-                        <div className="flex items-center space-x-3">
+                        <div className="flex items-center justify-between sm:justify-end space-x-3 flex-shrink-0">
                           <div className="text-right">
                             <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
                               {formatRupiah(payment.amount)}
@@ -1277,9 +1277,9 @@ export default function EditInvoicePage() {
                           </div>
                           <Link
                             href={`/purchasing/pembayaran/edit/${payment.id}`}
-                            className="inline-flex items-center px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-md transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+                            className="inline-flex items-center px-2 py-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium rounded transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 whitespace-nowrap"
                           >
-                            <Eye className="h-4 w-4 mr-1.5" />
+                            <Eye className="h-3 w-3 mr-1" />
                             Detail
                           </Link>
                         </div>
@@ -1313,14 +1313,14 @@ export default function EditInvoicePage() {
                 {invoiceData.deliveries?.map((delivery: any, index: number) => (
                   <div
                     key={delivery.id}
-                    className="flex items-center justify-between py-2 px-3 bg-white dark:bg-gray-800 rounded border"
+                    className="flex flex-col sm:flex-row sm:items-center sm:justify-between py-2 px-3 bg-white dark:bg-gray-800 rounded border gap-2"
                   >
-                    <div className="flex items-center space-x-3">
-                      <span className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                    <div className="flex items-center space-x-3 min-w-0 flex-1">
+                      <span className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">
                         {delivery.code}
                       </span>
                       <span
-                        className={`px-2 py-1 text-xs rounded-full ${
+                        className={`px-2 py-1 text-xs rounded-full whitespace-nowrap ${
                           delivery.status === "CANCELLED"
                             ? "bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-300"
                             : delivery.status === "RETURNED"
@@ -1333,22 +1333,22 @@ export default function EditInvoicePage() {
                         {getDeliveryStatusIndonesian(delivery.status)}
                       </span>
                     </div>
-                    <div className="flex items-center space-x-3">
+                    <div className="flex items-center justify-between sm:justify-end space-x-3 flex-shrink-0">
                       <div className="text-right">
                         <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
                           Helper: {delivery.helper?.name || "N/A"}
                         </p>
                         {delivery.returnReason && (
-                          <p className="text-xs text-red-600 dark:text-red-400">
+                          <p className="text-xs text-red-600 dark:text-red-400 truncate">
                             Alasan: {delivery.returnReason}
                           </p>
                         )}
                       </div>
                       <Link
                         href={`/sales/pengiriman/edit/${delivery.id}`}
-                        className="inline-flex items-center px-3 py-1.5 bg-orange-600 hover:bg-orange-700 text-white text-sm font-medium rounded-md transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2"
+                        className="inline-flex items-center px-2 py-1 bg-orange-600 hover:bg-orange-700 text-white text-xs font-medium rounded transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2 whitespace-nowrap"
                       >
-                        <Eye className="h-4 w-4 mr-1.5" />
+                        <Eye className="h-3 w-3 mr-1" />
                         Detail
                       </Link>
                     </div>
