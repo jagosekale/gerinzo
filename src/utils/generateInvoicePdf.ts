@@ -137,27 +137,27 @@ export function generateInvoicePdf(data: InvoiceData) {
   }
 
   // Header right (Invoice Info)
-  const rightX = pageWidth - 220; // Moved more to the left (was 200, now 300)
+  const rightX = pageWidth - 250; // Moved more to the left
   let yR = 80; // Adjusted to start below the INVOICE title
   doc.setFont("helvetica", "bold").setFontSize(10);
-  doc.text("No.   ", rightX, yR);
+  doc.text("No. Invoice   ", rightX, yR);
   doc.setFont("helvetica", "normal");
-  doc.text(data.invoiceNo, rightX + 50, yR);
+  doc.text(data.invoiceNo, rightX + 80, yR);
   yR += 13;
   doc.setFont("helvetica", "bold");
-  doc.text("Tanggal.   ", rightX, yR);
+  doc.text("Tanggal Order   ", rightX, yR);
   doc.setFont("helvetica", "normal");
-  doc.text(data.invoiceDate, rightX + 50, yR);
+  doc.text(data.invoiceDate, rightX + 80, yR);
   yR += 13;
   doc.setFont("helvetica", "bold");
-  doc.text("PO. No   ", rightX, yR);
+  doc.text("Jatuh Tempo   ", rightX, yR);
   doc.setFont("helvetica", "normal");
-  doc.text(data.poNo || "-", rightX + 50, yR);
+  doc.text(paymentTerms, rightX + 80, yR);
   yR += 13;
   doc.setFont("helvetica", "bold");
   doc.text("Quo. No   ", rightX, yR);
   doc.setFont("helvetica", "normal");
-  doc.text(data.quotationNo || "-", rightX + 50, yR);
+  doc.text(data.quotationNo || "-", rightX + 80, yR);
 
   y += 20;
   // Customer Info
@@ -396,8 +396,6 @@ export function generateInvoicePdf(data: InvoiceData) {
     doc.text(data.bankInfo2, left + 20, y);
     y += 13;
   }
-
-  doc.text(paymentTerms, left, y);
 
   // TTD & Penutup
   y += 45;
