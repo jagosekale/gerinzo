@@ -1,363 +1,179 @@
-// app/purchasing/pengeluaran/edit/[id]/page.tsx
 "use client";
-import {
-  ManagementHeader,
-  FormField,
-  InputDate,
-  Select,
-  TaxSelect,
-  InputTextArea,
-} from "@/components/ui";
-import React, { useState, useEffect } from "react";
-import { Input } from "@/components/ui";
-import {
-  updateExpense,
-  getExpenseById,
-  getAvailableUsers,
-  ExpenseWithDetails,
-} from "@/lib/actions/expenses";
-import { useRouter, useParams } from "next/navigation";
-import { useSharedData } from "@/contexts/StaticData";
-import { toast } from "sonner";
-import { Trash2, Plus } from "lucide-react";
-import { formatRupiah } from "@/utils/formatRupiah";
-import { useCurrentUser } from "@/hooks/useCurrentUser";
-import { InvoiceStatus } from "@prisma/client";
 
-interface ExpenseItemFormData {
+import React, { useState, useEffect } from "react";
+import { useRouter, useParams } from "next/navigation";
+import { ManagementHeader } from "@/components/ui";
+import { Button, Input, Card } from "@/components/ui/common";
+import { Label } from "@/components/ui/forms";
+import { toast } from "sonner";
+import { ArrowLeft, Plus, Minus, Trash2 } from "lucide-react";
+import {
+  getTransactionById,
+  updateTransaction,
+  deleteTransaction,
+  type CreateTransactionData,
+} from "@/lib/actions/transactions";
+
+const EXPENSE_CATEGORIES = [
+  "Operasional",
+  "Marketing",
+  "Gaji & Tunjangan",
+  "Transport",
+  "Utilitas",
+  "Pemeliharaan",
+  "Bahan Baku",
+  "Administrasi",
+  "Pajak",
+  "Lain-lain",
+];
+
+interface ExpenseTransaction {
+  id: string;
+  transactionDate: Date;
+  amount: number;
   description: string;
-  quantity: number;
-  price: number;
-  discount: number;
-  discountType: "AMOUNT" | "PERCENTAGE";
-  totalPrice: number;
+  category: string;
+  reference?: string | null;
+  user?: {
+    id: string;
+    name: string;
+  } | null;
+  transactionItems: {
+    id: string;
+    description: string;
+    quantity: number;
+    price: number;
+    totalPrice: number;
+  }[];
 }
 
 interface ExpenseFormData {
-  code: string;
-  expenseDate: string;
-  dueDate: Date | null;
-  status: string;
-  subtotal: number;
-  tax: number;
-  taxPercentage: number;
-  discount: number;
-  discountType: "AMOUNT" | "PERCENTAGE";
-  shippingCost: number;
-  totalAmount: number;
-  notes: string;
-  createdBy: string;
-  items: ExpenseItemFormData[];
+  transactionDate: string;
+  amount: string;
+  description: string;
+  category: string;
+  reference: string;
+  transactionItems: {
+    description: string;
+    quantity: string;
+    price: string;
+    totalPrice: number;
+  }[];
 }
 
-interface ExpenseFormErrors {
-  code?: string;
-  expenseDate?: string;
-  dueDate?: string;
-  status?: string;
-  createdBy?: string;
-  taxPercentage?: string;
-  items?:
-    | string
-    | Array<{
-        description?: string;
-        quantity?: string;
-        price?: string;
-        discount?: string;
-      }>;
-}
-
-interface User {
-  id: string;
-  name: string;
-  role: string;
-}
-
-export default function EditExpensePage() {
-  const data = useSharedData();
+const EditExpensePage: React.FC = () => {
   const router = useRouter();
   const params = useParams();
-  const { user } = useCurrentUser();
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [availableUsers, setAvailableUsers] = useState<User[]>([]);
+  const expenseId = params.id as string;
+
+  const [isLoading, setIsLoading] = useState(false);
   const [isLoadingData, setIsLoadingData] = useState(true);
-  const [errorLoadingData, setErrorLoadingData] = useState<string | null>(null);
-  const [expense, setExpense] = useState<ExpenseWithDetails | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [expense, setExpense] = useState<ExpenseTransaction | null>(null);
 
   const [formData, setFormData] = useState<ExpenseFormData>({
-    code: "",
-    expenseDate: new Date().toISOString().split("T")[0],
-    dueDate: null,
-    status: "DRAFT",
-    subtotal: 0,
-    tax: 0,
-    taxPercentage: 0,
-    discount: 0,
-    discountType: "AMOUNT",
-    shippingCost: 0,
-    totalAmount: 0,
-    notes: "",
-    createdBy: "",
-    items: [
+    transactionDate: new Date().toISOString().split("T")[0],
+    amount: "",
+    description: "",
+    category: "",
+    reference: "",
+    transactionItems: [
       {
         description: "",
-        quantity: 1,
-        price: 0,
-        discount: 0,
-        discountType: "AMOUNT",
+        quantity: "1",
+        price: "",
         totalPrice: 0,
       },
     ],
   });
 
-  const [formErrors, setFormErrors] = useState<ExpenseFormErrors>({});
-
-  // Load initial data
+  // Load expense data
   useEffect(() => {
-    async function loadData() {
-      if (!params.id) {
-        setErrorLoadingData("ID pengeluaran tidak ditemukan");
-        return;
-      }
-
+    const loadExpense = async () => {
       try {
         setIsLoadingData(true);
-        setErrorLoadingData(null);
+        const result = await getTransactionById(expenseId);
 
-        const [usersData, expenseData] = await Promise.all([
-          getAvailableUsers(),
-          getExpenseById(params.id as string),
-        ]);
+        if (result.success && result.data) {
+          const expenseData = result.data as ExpenseTransaction;
+          setExpense(expenseData);
 
-        if (!expenseData) {
-          setErrorLoadingData("Data pengeluaran tidak ditemukan");
-          return;
+          // Populate form with existing data
+          setFormData({
+            transactionDate: expenseData.transactionDate
+              .toISOString()
+              .split("T")[0],
+            amount: expenseData.amount.toString(),
+            description: expenseData.description,
+            category: expenseData.category,
+            reference: expenseData.reference || "",
+            transactionItems:
+              expenseData.transactionItems.length > 0
+                ? expenseData.transactionItems.map(item => ({
+                    description: item.description,
+                    quantity: item.quantity.toString(),
+                    price: item.price.toString(),
+                    totalPrice: item.totalPrice,
+                  }))
+                : [
+                    {
+                      description: "",
+                      quantity: "1",
+                      price: "",
+                      totalPrice: 0,
+                    },
+                  ],
+          });
+        } else {
+          toast.error("Data pengeluaran tidak ditemukan");
+          router.push("/purchasing/pengeluaran");
         }
-
-        setAvailableUsers(usersData);
-        setExpense(expenseData);
-
-        // Populate form with existing data
-        setFormData({
-          code: expenseData.code,
-          expenseDate: expenseData.expenseDate.toISOString().split("T")[0],
-          dueDate: expenseData.dueDate,
-          status: expenseData.status,
-          subtotal: expenseData.subtotal,
-          tax: expenseData.tax,
-          taxPercentage: expenseData.taxPercentage,
-          discount: expenseData.discount,
-          discountType: expenseData.discountType,
-          shippingCost: expenseData.shippingCost,
-          totalAmount: expenseData.totalAmount,
-          notes: expenseData.notes || "",
-          createdBy: expenseData.createdBy || user?.id || "",
-          items: expenseData.expenseItems.map(item => ({
-            description: item.description,
-            quantity: item.quantity,
-            price: item.price,
-            discount: item.discount,
-            discountType: item.discountType,
-            totalPrice: item.totalPrice,
-          })),
-        });
       } catch (error) {
-        console.error("Error loading data:", error);
-        setErrorLoadingData("Gagal memuat data");
+        console.error("Error loading expense:", error);
+        toast.error("Terjadi kesalahan saat memuat data");
+        router.push("/purchasing/pengeluaran");
       } finally {
         setIsLoadingData(false);
       }
+    };
+
+    if (expenseId) {
+      loadExpense();
     }
+  }, [expenseId, router]);
 
-    loadData();
-  }, [params.id, user]);
-
-  // Calculate item discount
-  const calculateItemDiscount = (
-    price: number,
-    discount: number,
-    discountType: "AMOUNT" | "PERCENTAGE"
-  ): number => {
-    if (discountType === "PERCENTAGE") {
-      return (price * discount) / 100;
-    }
-    return discount;
-  };
-
-  // Handle item changes
-  const handleItemChange = (
-    index: number,
-    field: keyof ExpenseItemFormData,
-    value: string | number
-  ) => {
-    const newItems = [...formData.items];
-    newItems[index] = { ...newItems[index], [field]: value };
-
-    // Recalculate totalPrice when quantity, price, discount, or discountType changes
-    if (["quantity", "price", "discount", "discountType"].includes(field)) {
-      const item = newItems[index];
-      const discountAmount = calculateItemDiscount(
-        item.price,
-        item.discount,
-        item.discountType
-      );
-      item.totalPrice = (item.price - discountAmount) * item.quantity;
-    }
-
-    setFormData({ ...formData, items: newItems });
-  };
-
-  // Add new item
-  const addItem = () => {
-    setFormData({
-      ...formData,
-      items: [
-        ...formData.items,
-        {
-          description: "",
-          quantity: 1,
-          price: 0,
-          discount: 0,
-          discountType: "AMOUNT",
-          totalPrice: 0,
-        },
-      ],
-    });
-  };
-
-  // Remove item
-  const removeItem = (index: number) => {
-    if (formData.items.length > 1) {
-      const newItems = formData.items.filter((_, i) => i !== index);
-      setFormData({ ...formData, items: newItems });
-    }
-  };
-
-  // Calculate totals
-  useEffect(() => {
-    const subtotal = formData.items.reduce(
-      (sum, item) => sum + item.totalPrice,
-      0
-    );
-
-    const taxAmount = (subtotal * formData.taxPercentage) / 100;
-
-    const orderDiscountAmount =
-      formData.discountType === "PERCENTAGE"
-        ? (subtotal * formData.discount) / 100
-        : formData.discount;
-
-    const totalAmount =
-      subtotal + taxAmount + formData.shippingCost - orderDiscountAmount;
-
-    setFormData(prev => ({
-      ...prev,
-      subtotal,
-      tax: taxAmount,
-      totalAmount: Math.max(0, totalAmount),
-    }));
-  }, [
-    formData.items,
-    formData.taxPercentage,
-    formData.discount,
-    formData.discountType,
-    formData.shippingCost,
-  ]);
-
-  // Validate form
-  const validateForm = (): boolean => {
-    const errors: ExpenseFormErrors = {};
-
-    if (!formData.code.trim()) {
-      errors.code = "Kode pengeluaran wajib diisi";
-    }
-
-    if (!formData.expenseDate) {
-      errors.expenseDate = "Tanggal pengeluaran wajib diisi";
-    }
-
-    if (!formData.createdBy) {
-      errors.createdBy = "Pembuat wajib dipilih";
-    }
-
-    if (formData.taxPercentage < 0 || formData.taxPercentage > 100) {
-      errors.taxPercentage = "Persentase pajak harus antara 0-100%";
-    }
-
-    // Validate items
-    const itemErrors: Array<{
-      description?: string;
-      quantity?: string;
-      price?: string;
-      discount?: string;
-    }> = [];
-
-    let hasItemErrors = false;
-
-    formData.items.forEach((item, index) => {
-      const itemError: any = {};
-
-      if (!item.description?.trim()) {
-        itemError.description = "Deskripsi wajib diisi";
-        hasItemErrors = true;
-      }
-
-      if (item.quantity <= 0) {
-        itemError.quantity = "Kuantitas harus lebih besar dari 0";
-        hasItemErrors = true;
-      }
-
-      if (item.price <= 0) {
-        itemError.price = "Harga harus lebih besar dari 0";
-        hasItemErrors = true;
-      }
-
-      if (item.discount < 0) {
-        itemError.discount = "Potongan tidak boleh negatif";
-        hasItemErrors = true;
-      }
-
-      if (item.discountType === "PERCENTAGE" && item.discount > 100) {
-        itemError.discount = "Potongan persentase tidak boleh lebih dari 100%";
-        hasItemErrors = true;
-      }
-
-      itemErrors[index] = itemError;
-    });
-
-    if (hasItemErrors) {
-      errors.items = itemErrors;
-    }
-
-    if (formData.items.length === 0) {
-      errors.items = "Minimal harus ada satu item pengeluaran";
-    }
-
-    setFormErrors(errors);
-    return Object.keys(errors).length === 0;
-  };
-
-  // Handle form submission
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!validateForm()) {
-      toast.error("Mohon periksa kembali data yang diisi");
+    if (!formData.amount || !formData.description || !formData.category) {
+      toast.error("Harap lengkapi semua field yang wajib diisi");
       return;
     }
-
-    if (!params.id) {
-      toast.error("ID pengeluaran tidak ditemukan");
-      return;
-    }
-
-    setIsSubmitting(true);
 
     try {
-      const result = await updateExpense(params.id as string, {
-        ...formData,
-        expenseDate: new Date(formData.expenseDate),
-        status: formData.status as InvoiceStatus,
+      setIsLoading(true);
+
+      const transactionData: CreateTransactionData = {
+        transactionDate: new Date(formData.transactionDate),
+        type: "EXPENSE",
+        amount: parseFloat(formData.amount),
+        description: formData.description,
+        category: formData.category,
+        reference: formData.reference || undefined,
+        transactionItems: formData.transactionItems
+          .filter(item => item.description && item.price)
+          .map(item => ({
+            description: item.description,
+            quantity: parseFloat(item.quantity) || 1,
+            price: parseFloat(item.price),
+            totalPrice:
+              parseFloat(item.price) * (parseFloat(item.quantity) || 1),
+          })),
+      };
+
+      const result = await updateTransaction({
+        id: expenseId,
+        ...transactionData,
       });
 
       if (result.success) {
@@ -368,574 +184,358 @@ export default function EditExpensePage() {
       }
     } catch (error) {
       console.error("Error updating expense:", error);
-      toast.error("Terjadi kesalahan sistem");
+      toast.error("Terjadi kesalahan saat menyimpan data");
     } finally {
-      setIsSubmitting(false);
+      setIsLoading(false);
+    }
+  };
+
+  const addTransactionItem = () => {
+    setFormData({
+      ...formData,
+      transactionItems: [
+        ...formData.transactionItems,
+        {
+          description: "",
+          quantity: "1",
+          price: "",
+          totalPrice: 0,
+        },
+      ],
+    });
+  };
+
+  const removeTransactionItem = (index: number) => {
+    if (formData.transactionItems.length > 1) {
+      const newItems = formData.transactionItems.filter((_, i) => i !== index);
+      setFormData({ ...formData, transactionItems: newItems });
+
+      // Recalculate total amount
+      const totalAmount = newItems.reduce(
+        (sum, item) => sum + item.totalPrice,
+        0
+      );
+      setFormData(prev => ({
+        ...prev,
+        amount: totalAmount.toString(),
+        transactionItems: newItems,
+      }));
+    }
+  };
+
+  const updateTransactionItem = (
+    index: number,
+    field: keyof (typeof formData.transactionItems)[0],
+    value: string
+  ) => {
+    const newItems = [...formData.transactionItems];
+    newItems[index] = { ...newItems[index], [field]: value };
+
+    // Calculate total price for the item
+    if (field === "quantity" || field === "price") {
+      const quantity =
+        parseFloat(field === "quantity" ? value : newItems[index].quantity) ||
+        0;
+      const price =
+        parseFloat(field === "price" ? value : newItems[index].price) || 0;
+      newItems[index].totalPrice = quantity * price;
+    }
+
+    setFormData({ ...formData, transactionItems: newItems });
+
+    // Update total amount
+    const totalAmount = newItems.reduce(
+      (sum, item) => sum + item.totalPrice,
+      0
+    );
+    setFormData(prev => ({
+      ...prev,
+      amount: totalAmount.toString(),
+      transactionItems: newItems,
+    }));
+  };
+
+  const handleDelete = async () => {
+    if (!confirm("Apakah Anda yakin ingin menghapus pengeluaran ini? Tindakan ini tidak dapat dibatalkan.")) {
+      return;
+    }
+
+    try {
+      setIsDeleting(true);
+
+      const result = await deleteTransaction(expenseId);
+
+      if (result.success) {
+        toast.success("Pengeluaran berhasil dihapus");
+        router.push("/purchasing/pengeluaran");
+      } else {
+        toast.error(result.error || "Gagal menghapus pengeluaran");
+      }
+    } catch (error) {
+      console.error("Error deleting expense:", error);
+      toast.error("Terjadi kesalahan saat menghapus data");
+    } finally {
+      setIsDeleting(false);
     }
   };
 
   if (isLoadingData) {
     return (
-      <div className="bg-white dark:bg-gray-950 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-        <div className="text-center text-gray-500">Memuat data...</div>
-      </div>
-    );
-  }
-
-  if (errorLoadingData) {
-    return (
-      <div className="bg-white dark:bg-gray-950 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-        <div className="text-center text-red-500">{errorLoadingData}</div>
+      <div className="space-y-6">
+        <ManagementHeader
+          allowedRoles={["OWNER", "ADMIN"]}
+          mainPageName="finance/expenses"
+          headerTittle="Edit Pengeluaran"
+        />
+        <Card className="p-6">
+          <div className="flex justify-center items-center py-12">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+            <span className="ml-2">Memuat data...</span>
+          </div>
+        </Card>
       </div>
     );
   }
 
   return (
-    <div className="bg-white dark:bg-gray-950 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700">
+    <div className="space-y-6">
       <ManagementHeader
-        headerTittle={`Edit Pengeluaran - ${expense?.code}`}
-        mainPageName={`/${data?.module}/${data?.subModule}`}
-        allowedRoles={data?.allowedRole || []}
+        allowedRoles={["OWNER", "ADMIN"]}
+        mainPageName="purchasing/pengeluaran"
+        headerTittle="Edit Pengeluaran"
       />
 
-      <div className="p-3 md:px-28 md:py-6">
-        <form onSubmit={handleSubmit} className="space-y-4">
+      <Card className="p-6">
+        <form onSubmit={handleSubmit} className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Basic Information */}
-            <FormField
-              label="Kode Pengeluaran"
-              required
-              errorMessage={formErrors.code}
-            >
+            <div>
+              <Label htmlFor="transactionDate">Tanggal Transaksi *</Label>
               <Input
-                type="text"
-                name="code"
-                value={formData.code}
+                id="transactionDate"
+                name="transactionDate"
+                type="date"
+                value={formData.transactionDate}
                 onChange={e =>
-                  setFormData({ ...formData, code: e.target.value })
+                  setFormData({ ...formData, transactionDate: e.target.value })
                 }
-                placeholder="Masukkan kode pengeluaran..."
-                disabled={isSubmitting}
+                required
               />
-            </FormField>
+            </div>
 
-            <FormField
-              label="Tanggal Pengeluaran"
-              required
-              errorMessage={formErrors.expenseDate}
-            >
-              <InputDate
-                value={
-                  formData.expenseDate ? new Date(formData.expenseDate) : null
-                }
-                onChange={date => {
-                  const dateString = date
-                    ? date.toISOString().split("T")[0]
-                    : "";
-                  setFormData({ ...formData, expenseDate: dateString });
-                }}
-                errorMessage={formErrors.expenseDate}
-              />
-            </FormField>
-
-            <FormField label="Tanggal Bayar" errorMessage={formErrors.dueDate}>
-              <InputDate
-                value={formData.dueDate}
-                onChange={date => {
-                  setFormData({
-                    ...formData,
-                    dueDate: date,
-                  });
-                }}
-                placeholder="Kosongkan untuk bayar langsung"
-                disabled={isSubmitting}
-                isOptional={true}
-                allowClearToNull={true}
-                showNullAsText="Bayar Langsung"
-                showClearButton={true}
-              />
-            </FormField>
-
-            {/* <FormField
-              label="Pembuat"
-              required
-              errorMessage={formErrors.createdBy}
-            >
-              <Input
-                type="text"
-                name="createdBy"
-                value={
-                  availableUsers.find(u => u.id === user?.id)?.name ||
-                  user?.name ||
-                  "User not found"
-                }
-                disabled={true}
-                className="bg-gray-100 dark:bg-gray-800"
-              />
-            </FormField> */}
-          </div>
-
-          {/* Notes */}
-          <div className="mt-6">
-            <FormField label="Catatan">
-              <InputTextArea
-                name="notes"
-                value={formData.notes}
+            <div>
+              <Label htmlFor="category">Kategori *</Label>
+              <select
+                id="category"
+                value={formData.category}
                 onChange={e =>
-                  setFormData({ ...formData, notes: e.target.value })
+                  setFormData({ ...formData, category: e.target.value })
                 }
-                placeholder="Masukkan catatan pengeluaran..."
-                rows={3}
-              />
-            </FormField>
-          </div>
-
-          {/* Items Section */}
-          <div className="mt-8">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="text-lg font-medium text-gray-900 dark:text-gray-100">
-                Item Pengeluaran
-              </h3>
-              <button
-                type="button"
-                onClick={addItem}
-                className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-                disabled={isSubmitting}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                required
               >
-                <Plus className="w-4 h-4" />
+                <option value="">Pilih kategori</option>
+                {EXPENSE_CATEGORIES.map(category => (
+                  <option key={category} value={category}>
+                    {category}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <Label htmlFor="description">Deskripsi *</Label>
+            <textarea
+              id="description"
+              value={formData.description}
+              onChange={e =>
+                setFormData({ ...formData, description: e.target.value })
+              }
+              placeholder="Deskripsi pengeluaran..."
+              required
+              rows={3}
+              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+              <Label htmlFor="amount">Total Jumlah *</Label>
+              <Input
+                id="amount"
+                name="amount"
+                type="number"
+                value={formData.amount}
+                onChange={e =>
+                  setFormData({ ...formData, amount: e.target.value })
+                }
+                placeholder="0"
+                required
+                step="0.01"
+                min="0"
+              />
+              <p className="text-sm text-gray-500 mt-1">
+                Total akan otomatis dihitung jika ada detail item
+              </p>
+            </div>
+
+            <div>
+              <Label htmlFor="reference">Referensi/No. Nota</Label>
+              <Input
+                id="reference"
+                name="reference"
+                type="text"
+                value={formData.reference}
+                onChange={e =>
+                  setFormData({ ...formData, reference: e.target.value })
+                }
+                placeholder="No. nota, invoice, dll"
+              />
+            </div>
+          </div>
+
+          {/* Transaction Items Section */}
+          <div className="border-t pt-6">
+            <div className="flex justify-between items-center mb-4">
+              <div>
+                <h3 className="text-lg font-medium">Detail Item (Opsional)</h3>
+                <p className="text-sm text-gray-500">
+                  Tambahkan detail item untuk pencatatan yang lebih detail
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={addTransactionItem}
+              >
+                <Plus className="h-4 w-4 mr-2" />
                 Tambah Item
-              </button>
+              </Button>
             </div>
 
-            {formErrors.items && typeof formErrors.items === "string" && (
-              <div className="text-red-500 dark:text-red-400 text-sm mb-4">
-                {formErrors.items}
-              </div>
-            )}
+            <div className="space-y-4">
+              {formData.transactionItems.map((item, index) => (
+                <div key={index} className="p-4 border rounded-lg bg-gray-50">
+                  <div className="flex justify-between items-center mb-3">
+                    <h4 className="font-medium">Item {index + 1}</h4>
+                    {formData.transactionItems.length > 1 && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="small"
+                        onClick={() => removeTransactionItem(index)}
+                        className="text-red-600 hover:text-red-700"
+                      >
+                        <Minus className="h-4 w-4" />
+                      </Button>
+                    )}
+                  </div>
 
-            {formData.items.length === 0 ? (
-              <div className="text-center py-8 text-gray-500">
-                Belum ada item. Klik 'Tambah Item' untuk menambah item.
-              </div>
-            ) : (
-              <div className="overflow-x-auto shadow-sm">
-                <div className="min-w-[1000px]">
-                  <table className="w-full table-fixed border-collapse bg-white dark:bg-gray-900">
-                    <thead>
-                      <tr className="bg-gray-50 dark:bg-gray-800">
-                        <th className="border border-gray-200 dark:border-gray-600 px-2 py-2 text-left text-m font-medium text-gray-700 dark:text-gray-300 w-[200px]">
-                          Deskripsi
-                        </th>
-                        <th className="border border-gray-200 dark:border-gray-600 px-2 py-2 text-left text-m font-medium text-gray-700 dark:text-gray-300 w-[80px]">
-                          Qty
-                        </th>
-                        <th className="border border-gray-200 dark:border-gray-600 px-2 py-2 text-left text-m font-medium text-gray-700 dark:text-gray-300 w-[140px]">
-                          Harga
-                        </th>
-                        <th className="border border-gray-200 dark:border-gray-600 px-2 py-2 text-left text-m font-medium text-gray-700 dark:text-gray-300 w-[160px]">
-                          Potongan
-                        </th>
-                        <th className="border border-gray-200 dark:border-gray-600 px-2 py-2 text-left text-m font-medium text-gray-700 dark:text-gray-300 w-[140px]">
-                          Total
-                        </th>
-                        <th className="border border-gray-200 dark:border-gray-600 px-2 py-2 text-left text-m font-medium text-gray-700 dark:text-gray-300 w-[30px]">
-                          Aksi
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {formData.items.map((item, index) => (
-                        <tr
-                          key={index}
-                          className="border-t border-gray-200 dark:border-gray-600"
-                        >
-                          {/* Description */}
-                          <td className="border border-gray-200 dark:border-gray-600 px-2 py-2">
-                            <div>
-                              <Input
-                                type="text"
-                                name={`description_${index}`}
-                                value={item.description || ""}
-                                onChange={e =>
-                                  handleItemChange(
-                                    index,
-                                    "description",
-                                    e.target.value
-                                  )
-                                }
-                                placeholder="Masukkan deskripsi item..."
-                                className="w-full px-2 py-1 text-m"
-                                disabled={isSubmitting}
-                              />
-                              {formErrors.items?.[index] &&
-                                typeof formErrors.items[index] === "object" &&
-                                "description" in formErrors.items[index] && (
-                                  <div className="text-xs text-red-500 mt-1">
-                                    {
-                                      (formErrors.items[index] as any)
-                                        .description
-                                    }
-                                  </div>
-                                )}
-                            </div>
-                          </td>
-
-                          {/* Quantity */}
-                          <td className="border border-gray-200 dark:border-gray-600 px-2 py-2">
-                            <Input
-                              type="number"
-                              name={`quantity_${index}`}
-                              value={item.quantity.toString()}
-                              onChange={e =>
-                                handleItemChange(
-                                  index,
-                                  "quantity",
-                                  parseFloat(e.target.value) || 0
-                                )
-                              }
-                              placeholder="0"
-                              className="w-full text-m px-2 py-1"
-                              disabled={isSubmitting}
-                            />
-                          </td>
-
-                          {/* Price */}
-                          <td className="border border-gray-200 dark:border-gray-600 px-2 py-2">
-                            <div className="relative">
-                              <span className="absolute left-2 top-1/2 transform -translate-y-1/2 text-gray-500 text-m">
-                                Rp
-                              </span>
-                              <Input
-                                type="text"
-                                name={`price_${index}`}
-                                value={item.price.toLocaleString("id-ID")}
-                                onChange={e => {
-                                  const value =
-                                    parseFloat(
-                                      e.target.value.replace(/\D/g, "")
-                                    ) || 0;
-                                  handleItemChange(index, "price", value);
-                                }}
-                                className="pl-6 pr-1 w-full text-right text-m py-1"
-                                placeholder="0"
-                                title={`Rp ${item.price.toLocaleString(
-                                  "id-ID"
-                                )}`}
-                                disabled={isSubmitting}
-                              />
-                            </div>
-                            {formErrors.items?.[index] &&
-                              typeof formErrors.items[index] === "object" &&
-                              "price" in formErrors.items[index] && (
-                                <div className="text-xs text-red-500 mt-1">
-                                  {(formErrors.items[index] as any).price}
-                                </div>
-                              )}
-                          </td>
-
-                          {/* Discount */}
-                          <td className="border border-gray-200 dark:border-gray-600 px-2 py-2">
-                            <div className="flex gap-1">
-                              <div className="relative flex-1 min-w-0">
-                                <span className="absolute left-1 top-1/2 transform -translate-y-1/2 text-gray-500 text-xs">
-                                  {item.discountType === "PERCENTAGE"
-                                    ? "%"
-                                    : "Rp"}
-                                </span>
-                                <Input
-                                  type="text"
-                                  name={`discount_${index}`}
-                                  value={item.discount.toLocaleString("id-ID")}
-                                  onChange={e => {
-                                    const value =
-                                      parseFloat(
-                                        e.target.value.replace(/\D/g, "")
-                                      ) || 0;
-                                    handleItemChange(index, "discount", value);
-                                  }}
-                                  className="pl-5 pr-1 w-full text-right text-s py-1"
-                                  placeholder="0"
-                                  title={`${
-                                    item.discountType === "PERCENTAGE"
-                                      ? ""
-                                      : "Rp "
-                                  }${item.discount.toLocaleString("id-ID")}${
-                                    item.discountType === "PERCENTAGE"
-                                      ? "%"
-                                      : ""
-                                  }`}
-                                  disabled={isSubmitting}
-                                />
-                              </div>
-                              <select
-                                value={item.discountType}
-                                onChange={e =>
-                                  handleItemChange(
-                                    index,
-                                    "discountType",
-                                    e.target.value as "AMOUNT" | "PERCENTAGE"
-                                  )
-                                }
-                                className="w-11 px-1 py-1 border border-gray-300 dark:border-gray-600 rounded dark:bg-gray-900 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-500 text-xs"
-                                disabled={isSubmitting}
-                              >
-                                <option value="AMOUNT">Rp</option>
-                                <option value="PERCENTAGE">%</option>
-                              </select>
-                            </div>
-                            {formErrors.items?.[index] &&
-                              typeof formErrors.items[index] === "object" &&
-                              "discount" in formErrors.items[index] && (
-                                <div className="text-xs text-red-500 mt-1">
-                                  {(formErrors.items[index] as any).discount}
-                                </div>
-                              )}
-                          </td>
-
-                          {/* Total Price */}
-                          <td className="border border-gray-200 dark:border-gray-600 px-2 py-2">
-                            <div
-                              className="font-medium text-gray-900 dark:text-gray-100 text-right text-m truncate"
-                              title={formatRupiah(item.totalPrice)}
-                            >
-                              {formatRupiah(item.totalPrice)}
-                            </div>
-                          </td>
-
-                          {/* Actions */}
-                          <td className="border border-gray-200 dark:border-gray-600 px-2 py-2">
-                            {formData.items.length > 1 && (
-                              <button
-                                type="button"
-                                onClick={() => removeItem(index)}
-                                className=" cursor-pointer flex items-center justify-center w-6 h-6 text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20 rounded transition-colors focus:outline-none focus:ring-1 focus:ring-red-500"
-                                title="Hapus item"
-                                disabled={isSubmitting}
-                              >
-                                <Trash2 className="w-5 h-5" />
-                              </button>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-
-                      <tr className="border-t border-gray-200 dark:text-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-800">
-                        <td
-                          className="border border-gray-200 dark:border-gray-600 px-2 py-2 font-bold text-xl"
-                          colSpan={4}
-                        >
-                          Subtotal:
-                        </td>
-                        <td className="border border-gray-200 dark:border-gray-600 px-2 py-2 font-bold text-xl text-right">
-                          {formatRupiah(formData.subtotal)}
-                        </td>
-                        <td className="border border-gray-200 dark:border-gray-600"></td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Summary Section */}
-          <div className="mt-6 border-t pt-4 border-gray-200 dark:border-gray-600">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="space-y-4">
-                <FormField label="Potongan Keseluruhan">
-                  <div className="flex gap-2">
-                    <div className="relative flex-1">
-                      <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500">
-                        {formData.discountType === "PERCENTAGE" ? "%" : "Rp"}
-                      </span>
+                  <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <div className="md:col-span-2">
+                      <Label htmlFor={`item-description-${index}`}>
+                        Deskripsi Item
+                      </Label>
                       <Input
+                        id={`item-description-${index}`}
+                        name={`item-description-${index}`}
                         type="text"
-                        name="discount"
-                        value={formData.discount.toLocaleString("id-ID")}
-                        onChange={e => {
-                          const value =
-                            parseFloat(e.target.value.replace(/\D/g, "")) || 0;
-                          setFormData({ ...formData, discount: value });
-                        }}
-                        className="pl-10"
+                        placeholder="Deskripsi item"
+                        value={item.description}
+                        onChange={e =>
+                          updateTransactionItem(
+                            index,
+                            "description",
+                            e.target.value
+                          )
+                        }
+                      />
+                    </div>
+
+                    <div>
+                      <Label htmlFor={`item-quantity-${index}`}>
+                        Kuantitas
+                      </Label>
+                      <Input
+                        id={`item-quantity-${index}`}
+                        name={`item-quantity-${index}`}
+                        type="number"
+                        placeholder="1"
+                        value={item.quantity}
+                        onChange={e =>
+                          updateTransactionItem(
+                            index,
+                            "quantity",
+                            e.target.value
+                          )
+                        }
+                        step="0.01"
+                        min="0"
+                      />
+                    </div>
+
+                    <div>
+                      <Label htmlFor={`item-price-${index}`}>
+                        Harga Satuan
+                      </Label>
+                      <Input
+                        id={`item-price-${index}`}
+                        name={`item-price-${index}`}
+                        type="number"
                         placeholder="0"
-                        disabled={isSubmitting}
+                        value={item.price}
+                        onChange={e =>
+                          updateTransactionItem(index, "price", e.target.value)
+                        }
+                        step="0.01"
+                        min="0"
                       />
                     </div>
-                    <select
-                      name="discountType"
-                      value={formData.discountType}
-                      onChange={e =>
-                        setFormData({
-                          ...formData,
-                          discountType: e.target.value as
-                            | "AMOUNT"
-                            | "PERCENTAGE",
-                        })
-                      }
-                      className="w-24 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-900 dark:text-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      disabled={isSubmitting}
-                    >
-                      <option value="AMOUNT">Rp</option>
-                      <option value="PERCENTAGE">%</option>
-                    </select>
                   </div>
-                </FormField>
-                <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-lg">
-                  <h4 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
-                    Detail Potongan
-                  </h4>
-                  <div className="space-y-2">
-                    <div className="flex justify-between text-sm">
-                      <span className="text-gray-600 dark:text-gray-400">
-                        Total Potongan Item:
-                      </span>
-                      <span className="font-medium text-red-600 dark:text-red-400">
-                        -Rp{" "}
-                        {formData.items
-                          .reduce((sum, item) => {
-                            const discountAmount = calculateItemDiscount(
-                              item.price,
-                              item.discount,
-                              item.discountType
-                            );
-                            return sum + discountAmount * item.quantity;
-                          }, 0)
-                          .toLocaleString("id-ID")}
-                      </span>
-                    </div>
-                    <div className="flex justify-between text-sm">
-                      <span className="text-gray-600 dark:text-gray-400">
-                        Potongan Keseluruhan:
-                      </span>
-                      <span className="font-medium text-red-600 dark:text-red-400">
-                        -
-                        {formatRupiah(
-                          formData.discountType === "PERCENTAGE"
-                            ? (formData.subtotal * formData.discount) / 100
-                            : formData.discount
-                        )}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <div className="space-y-3">
-                <div className="flex justify-between">
-                  <span className="text-gray-700 dark:text-gray-300">
-                    Total Potongan:
-                  </span>
-                  <span className="font-medium text-red-600 dark:text-red-400">
-                    -
-                    {formatRupiah(
-                      formData.items.reduce((sum, item) => {
-                        const discountAmount = calculateItemDiscount(
-                          item.price,
-                          item.discount,
-                          item.discountType
-                        );
-                        return sum + discountAmount * item.quantity;
-                      }, 0) +
-                        (formData.discountType === "PERCENTAGE"
-                          ? (formData.subtotal * formData.discount) / 100
-                          : formData.discount)
-                    )}
-                  </span>
-                </div>
-                {/* Sub setelah potongan */}
-                <div className="flex justify-between">
-                  <span className="text-gray-700 dark:text-gray-300">
-                    Total Setelah potongan:
-                  </span>
-                  <span className="font-medium text-gray-900 dark:text-gray-100">
-                    {formatRupiah(
-                      formData.subtotal -
-                        (formData.items.reduce((sum, item) => {
-                          const discountAmount = calculateItemDiscount(
-                            item.price,
-                            item.discount,
-                            item.discountType
-                          );
-                          return sum + discountAmount * item.quantity;
-                        }, 0) +
-                          (formData.discountType === "PERCENTAGE"
-                            ? (formData.subtotal * formData.discount) / 100
-                            : formData.discount))
-                    )}
-                  </span>
-                </div>
-                {/* Pajak */}
-                <div className="flex justify-between items-center">
-                  <div className="flex flex-col gap-1">
-                    <div className="flex items-center gap-2 text-gray-600 dark:text-gray-400">
-                      <span>Pajak</span>
-                      <TaxSelect
-                        value={formData.taxPercentage?.toString() || ""}
-                        onChange={value => {
-                          const taxPercentage =
-                            value === "" ? 0 : parseFloat(value);
-                          setFormData({
-                            ...formData,
-                            taxPercentage: taxPercentage,
-                          });
-                        }}
-                        name="taxPercentage"
-                        returnValue="percentage"
-                        className="dark:bg-gray-700 dark:text-gray-300 dark:border-gray-600 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500"
-                      />
-                    </div>
-                    {formErrors.taxPercentage && (
-                      <div className="text-xs text-red-500">
-                        {formErrors.taxPercentage}
-                      </div>
-                    )}
-                  </div>
-                  <span className="font-medium text-gray-900 dark:text-gray-100">
-                    {formatRupiah(formData.tax)}
-                  </span>
-                </div>
 
-                <div className="flex justify-between">
-                  <span className="text-gray-700 dark:text-gray-300">
-                    Biaya Pengiriman:
-                  </span>
-                  <span className="font-medium text-gray-900 dark:text-gray-100">
-                    {formatRupiah(formData.shippingCost)}
-                  </span>
+                  <div className="mt-3 text-right">
+                    <span className="text-sm text-gray-600">
+                      Total Item:{" "}
+                      <span className="font-medium">
+                        Rp {item.totalPrice.toLocaleString("id-ID")}
+                      </span>
+                    </span>
+                  </div>
                 </div>
-
-                <div className="flex justify-between border-t pt-2 border-gray-200 dark:border-gray-600">
-                  <span className="text-lg font-semibold text-gray-900 dark:text-gray-100">
-                    Total Pembayaran:
-                  </span>
-                  <span className="text-lg font-semibold text-gray-900 dark:text-gray-100">
-                    {formatRupiah(formData.totalAmount)}
-                  </span>
-                </div>
-              </div>
+              ))}
             </div>
           </div>
 
-          {/* Submit Button */}
-          <div className="mt-8 flex justify-end gap-4">
-            <button
+          <div className="flex justify-between items-center space-x-4 pt-6 border-t">
+            <Button
               type="button"
-              onClick={() => router.back()}
-              className="px-6 py-2 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-              disabled={isSubmitting}
+              variant="outline"
+              onClick={handleDelete}
+              disabled={isLoading || isDeleting}
+              className="text-red-600 hover:text-red-700 hover:border-red-300"
             >
-              Batal
-            </button>
-            <button
-              type="submit"
-              className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              disabled={isSubmitting}
-            >
-              {isSubmitting ? "Menyimpan..." : "Update Pengeluaran"}
-            </button>
+              <Trash2 className="h-4 w-4 mr-2" />
+              {isDeleting ? "Menghapus..." : "Hapus Pengeluaran"}
+            </Button>
+            
+            <div className="flex space-x-4">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => router.back()}
+                disabled={isLoading || isDeleting}
+              >
+                Batal
+              </Button>
+              <Button type="submit" disabled={isLoading || isDeleting}>
+                {isLoading ? "Menyimpan..." : "Update Pengeluaran"}
+              </Button>
+            </div>
           </div>
         </form>
-      </div>
+      </Card>
     </div>
   );
-}
+};
+
+export default EditExpensePage;

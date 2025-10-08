@@ -2,6 +2,7 @@
 
 import db from "@/lib/db";
 import { TransactionType } from "@prisma/client";
+import { revalidatePath } from "next/cache";
 
 export interface Transaction {
   id: string;
@@ -180,6 +181,10 @@ export async function createTransaction(data: CreateTransactionData) {
       },
     });
 
+    // Revalidate related paths
+    revalidatePath("/management/finance/expenses");
+    revalidatePath("/purchasing/pengeluaran");
+
     return {
       success: true,
       data: transaction,
@@ -223,6 +228,10 @@ export async function updateTransaction(data: UpdateTransactionData) {
       },
     });
 
+    // Revalidate related paths
+    revalidatePath("/management/finance/expenses");
+    revalidatePath("/purchasing/pengeluaran");
+
     return {
       success: true,
       data: transaction,
@@ -244,6 +253,10 @@ export async function deleteTransaction(id: string) {
     await db.transactions.delete({
       where: { id },
     });
+
+    // Revalidate related paths
+    revalidatePath("/management/finance/expenses");
+    revalidatePath("/purchasing/pengeluaran");
 
     return {
       success: true,
@@ -276,7 +289,7 @@ export async function getExpenseCategories() {
 
     return {
       success: true,
-      data: categories.map((cat) => cat.category),
+      data: categories.map(cat => cat.category),
     };
   } catch (error) {
     console.error("Error getting expense categories:", error);
@@ -316,10 +329,10 @@ export async function getMonthlyExpenseSummary(year: number) {
       categories: {} as Record<string, number>,
     }));
 
-    expenses.forEach((expense) => {
+    expenses.forEach(expense => {
       const month = expense.transactionDate.getMonth();
       monthlyData[month].total += expense.amount;
-      
+
       if (!monthlyData[month].categories[expense.category]) {
         monthlyData[month].categories[expense.category] = 0;
       }
@@ -346,14 +359,21 @@ export async function getCurrentMonthExpenseStatistics() {
     // Get current month date range
     const now = new Date();
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-    const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59);
+    const endOfMonth = new Date(
+      now.getFullYear(),
+      now.getMonth() + 1,
+      0,
+      23,
+      59,
+      59
+    );
 
-    const whereClause = { 
+    const whereClause = {
       type: TransactionType.EXPENSE,
       transactionDate: {
         gte: startOfMonth,
         lte: endOfMonth,
-      }
+      },
     };
 
     const [total, count, categoryStats] = await Promise.all([
@@ -389,12 +409,15 @@ export async function getCurrentMonthExpenseStatistics() {
         totalAmount: total._sum?.amount || 0,
         totalCount: count,
         averageAmount: count > 0 ? (total._sum?.amount || 0) / count : 0,
-        categoryBreakdown: categoryStats.map((stat) => ({
+        categoryBreakdown: categoryStats.map(stat => ({
           category: stat.category,
           amount: stat._sum?.amount || 0,
           count: stat._count?.id || 0,
         })),
-        monthName: startOfMonth.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }),
+        monthName: startOfMonth.toLocaleDateString("id-ID", {
+          month: "long",
+          year: "numeric",
+        }),
       },
     };
   } catch (error) {
@@ -466,7 +489,7 @@ export async function getExpenseStatistics(filters?: {
         totalAmount: total._sum.amount || 0,
         totalCount: count,
         averageAmount: count > 0 ? (total._sum.amount || 0) / count : 0,
-        categoryBreakdown: categoryStats.map((stat) => ({
+        categoryBreakdown: categoryStats.map(stat => ({
           category: stat.category,
           amount: stat._sum.amount || 0,
           count: stat._count.id,
@@ -490,12 +513,12 @@ export async function getExpenseStatisticsByMonth(year: number, month: number) {
     const startOfMonth = new Date(year, month - 1, 1);
     const endOfMonth = new Date(year, month, 0, 23, 59, 59);
 
-    const whereClause = { 
+    const whereClause = {
       type: TransactionType.EXPENSE,
       transactionDate: {
         gte: startOfMonth,
         lte: endOfMonth,
-      }
+      },
     };
 
     const [total, count, categoryStats] = await Promise.all([
@@ -531,12 +554,15 @@ export async function getExpenseStatisticsByMonth(year: number, month: number) {
         totalAmount: total._sum?.amount || 0,
         totalCount: count,
         averageAmount: count > 0 ? (total._sum?.amount || 0) / count : 0,
-        categoryBreakdown: categoryStats.map((stat) => ({
+        categoryBreakdown: categoryStats.map(stat => ({
           category: stat.category,
           amount: stat._sum?.amount || 0,
           count: stat._count?.id || 0,
         })),
-        monthName: startOfMonth.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }),
+        monthName: startOfMonth.toLocaleDateString("id-ID", {
+          month: "long",
+          year: "numeric",
+        }),
         startOfMonth,
         endOfMonth,
       },
@@ -554,8 +580,8 @@ export async function getExpenseStatisticsByMonth(year: number, month: number) {
 // Get all-time expense statistics
 export async function getAllTimeExpenseStatistics() {
   try {
-    const whereClause = { 
-      type: TransactionType.EXPENSE
+    const whereClause = {
+      type: TransactionType.EXPENSE,
     };
 
     const [total, count, categoryStats] = await Promise.all([
@@ -591,7 +617,7 @@ export async function getAllTimeExpenseStatistics() {
         totalAmount: total._sum?.amount || 0,
         totalCount: count,
         averageAmount: count > 0 ? (total._sum?.amount || 0) / count : 0,
-        categoryBreakdown: categoryStats.map((stat) => ({
+        categoryBreakdown: categoryStats.map(stat => ({
           category: stat.category,
           amount: stat._sum?.amount || 0,
           count: stat._count?.id || 0,

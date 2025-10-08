@@ -47,7 +47,7 @@ const MenuItemComponent: React.FC<MenuItemComponentProps> = ({
   useEffect(() => {
     if (
       hasChildren &&
-      item.children.some((child) => pathname.startsWith(child.href))
+      item.children.some(child => pathname.startsWith(child.href))
     ) {
       setIsSubMenuOpen(true);
     }
@@ -66,7 +66,7 @@ const MenuItemComponent: React.FC<MenuItemComponentProps> = ({
   useEffect(() => {
     if (
       hasChildren &&
-      item.children.some((child) => pathname.startsWith(child.href))
+      item.children.some(child => pathname.startsWith(child.href))
     ) {
       setIsSubMenuOpen(true);
     }
@@ -134,7 +134,7 @@ const MenuItemComponent: React.FC<MenuItemComponentProps> = ({
       {/* Render children if expanded */}
       {hasChildren && isSubMenuOpen && shouldShowExpanded && (
         <ul className="space-y-1">
-          {item.children?.map((child) => {
+          {item.children?.map(child => {
             const isChildActive =
               pathname === child.href || pathname.startsWith(child.href + "/");
             return (
@@ -334,7 +334,7 @@ export default function SideBar({
             icon: "📜",
             href: "/purchasing/transaction-history",
             children: [],
-            roles: [],
+            roles: ["OWNER", "ADMIN"],
           },
           {
             id: "pembayaran",
@@ -342,7 +342,7 @@ export default function SideBar({
             icon: "💳",
             href: "/purchasing/pembayaran",
             children: [],
-            roles: [],
+            roles: ["OWNER", "ADMIN"],
           },
         ],
       },
