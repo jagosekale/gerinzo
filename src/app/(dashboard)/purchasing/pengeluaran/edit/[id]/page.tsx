@@ -256,7 +256,11 @@ const EditExpensePage: React.FC = () => {
   };
 
   const handleDelete = async () => {
-    if (!confirm("Apakah Anda yakin ingin menghapus pengeluaran ini? Tindakan ini tidak dapat dibatalkan.")) {
+    if (
+      !confirm(
+        "Apakah Anda yakin ingin menghapus pengeluaran ini? Tindakan ini tidak dapat dibatalkan."
+      )
+    ) {
       return;
     }
 
@@ -517,7 +521,7 @@ const EditExpensePage: React.FC = () => {
               <Trash2 className="h-4 w-4 mr-2" />
               {isDeleting ? "Menghapus..." : "Hapus Pengeluaran"}
             </Button>
-            
+
             <div className="flex space-x-4">
               <Button
                 type="button"
