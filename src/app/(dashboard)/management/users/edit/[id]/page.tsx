@@ -8,7 +8,7 @@ import {
   FormField,
   InputCheckbox,
 } from "@/components/ui";
-import { updateUser, getUserById } from "@/lib/actions/user";
+import { updateUser, getUserById, deleteUser } from "@/lib/actions/user";
 import { UserRole } from "@prisma/client";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -47,6 +47,8 @@ export default function EditUserPage({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [user, setUser] = useState<User | null>(null);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [formData, setFormData] = useState<FormData>({
     name: "",
     email: "",
@@ -60,8 +62,10 @@ export default function EditUserPage({
   const roleOptions = [
     { value: "OWNER", label: "OWNER" },
     { value: "ADMIN", label: "ADMIN" },
-    { value: "WAREHOUSE", label: "WAREHOUSE" },
     { value: "SALES", label: "SALES" },
+    { value: "WAREHOUSE", label: "WAREHOUSE" },
+    { value: "HELPER", label: "HELPER" },
+    { value: "KEUANGAN", label: "KEUANGAN" },
   ];
 
   // Fetch user data on component mount
@@ -173,6 +177,27 @@ export default function EditUserPage({
       setFormErrors({ name: "An unexpected error occurred" });
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleDeleteUser = async () => {
+    setIsDeleting(true);
+
+    try {
+      const result = await deleteUser(resolvedParams.id);
+
+      if (result.success) {
+        toast.success(`User "${user?.name}" deleted successfully!`);
+        router.push("/management/users");
+      } else {
+        toast.error(result.error || "Failed to delete user");
+      }
+    } catch (error) {
+      console.error("Error deleting user:", error);
+      toast.error("An unexpected error occurred");
+    } finally {
+      setIsDeleting(false);
+      setShowDeleteConfirm(false);
     }
   };
 
@@ -303,14 +328,56 @@ export default function EditUserPage({
                 variant="outline"
                 className="flex-1"
                 onClick={() => router.push("/management/users")}
-                disabled={isSubmitting}
+                disabled={isSubmitting || isDeleting}
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={isSubmitting} className="flex-1">
+              <Button
+                type="button"
+                variant="outline"
+                className="flex-1 border-red-300 text-red-600 hover:bg-red-50 dark:border-red-600 dark:text-red-400 dark:hover:bg-red-900/20"
+                onClick={() => setShowDeleteConfirm(true)}
+                disabled={isSubmitting || isDeleting}
+              >
+                Delete User
+              </Button>
+              <Button type="submit" disabled={isSubmitting || isDeleting} className="flex-1">
                 {isSubmitting ? "Updating..." : "Update User"}
               </Button>
             </div>
+
+            {/* Delete Confirmation Modal */}
+            {showDeleteConfirm && (
+              <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                <div className="bg-white dark:bg-gray-800 rounded-lg p-6 max-w-md w-full mx-4">
+                  <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+                    Delete User Confirmation
+                  </h3>
+                  <p className="text-gray-600 dark:text-gray-300 mb-6">
+                    Are you sure you want to delete user "{user?.name}"? This action cannot be undone.
+                  </p>
+                  <div className="flex gap-4">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="flex-1"
+                      onClick={() => setShowDeleteConfirm(false)}
+                      disabled={isDeleting}
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      type="button"
+                      className="flex-1 bg-red-600 hover:bg-red-700 text-white"
+                      onClick={handleDeleteUser}
+                      disabled={isDeleting}
+                    >
+                      {isDeleting ? "Deleting..." : "Delete"}
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )}
           </form>
         </div>
       </div>

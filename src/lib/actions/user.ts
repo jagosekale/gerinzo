@@ -227,3 +227,36 @@ export async function activateUser(id: string) {
     };
   }
 }
+
+export async function deleteUser(id: string) {
+  try {
+    // Check if user exists
+    const user = await db.users.findUnique({
+      where: { id },
+    });
+
+    if (!user) {
+      return {
+        success: false,
+        error: "User not found",
+      };
+    }
+
+    // Delete the user
+    await db.users.delete({
+      where: { id },
+    });
+
+    revalidatePath("/management/users");
+    return {
+      success: true,
+      message: "User deleted successfully",
+    };
+  } catch (error) {
+    console.error("Failed to delete user:", error);
+    return {
+      success: false,
+      error: "Failed to delete user",
+    };
+  }
+}

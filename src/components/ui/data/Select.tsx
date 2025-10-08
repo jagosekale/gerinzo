@@ -128,11 +128,12 @@ const Select: React.FC<SelectProps> = ({
 
         {isOpen && (
           <div
-            className={`absolute z-10 mt-1 w-full rounded-md shadow-lg ${
+            className={`absolute z-50 mt-1 w-full rounded-md shadow-lg ${
               hasError
                 ? "bg-red-50 dark:bg-red-900 border-red-500"
                 : "bg-white border border-gray-300 dark:bg-gray-800 dark:border-gray-600"
             }`}
+            style={{ zIndex: 9999 }}
           >
             <ul className="max-h-60 overflow-y-auto focus:outline-none p-1">
               {filteredOptions.length > 0 ? (
