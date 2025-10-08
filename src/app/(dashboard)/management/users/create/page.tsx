@@ -1,7 +1,13 @@
 "use client";
 import { ManagementHeader } from "@/components/ui";
 import React, { useState } from "react";
-import { Button, Input, Select, FormField, InputCheckbox } from "@/components/ui";
+import {
+  Button,
+  Input,
+  Select,
+  FormField,
+  InputCheckbox,
+} from "@/components/ui";
 import { createUser } from "@/lib/actions/user";
 import { UserRole } from "@prisma/client";
 
@@ -41,16 +47,21 @@ export default function CreateUserPage() {
   const roleOptions = [
     { value: "OWNER", label: "OWNER" },
     { value: "ADMIN", label: "ADMIN" },
-    { value: "WAREHOUSE", label: "WAREHOUSE" },
     { value: "SALES", label: "SALES" },
+    { value: "WAREHOUSE", label: "WAREHOUSE" },
+    { value: "HELPER", label: "HELPER" },
+    { value: "KEUANGAN", label: "KEUANGAN" },
   ];
 
-  const handleInputChange = (field: keyof FormData, value: string | boolean) => {
+  const handleInputChange = (
+    field: keyof FormData,
+    value: string | boolean
+  ) => {
     setFormData({ ...formData, [field]: value });
     // Clear error when user starts typing
-    if (typeof value === 'string' && value.trim()) {
+    if (typeof value === "string" && value.trim()) {
       setFormErrors({ ...formErrors, [field]: "" });
-    } else if (typeof value === 'boolean') {
+    } else if (typeof value === "boolean") {
       setFormErrors({ ...formErrors, [field]: "" });
     }
   };
@@ -194,7 +205,9 @@ export default function CreateUserPage() {
               <InputCheckbox
                 id="isActive"
                 checked={formData.isActive}
-                onChange={(e) => handleInputChange("isActive", e.target.checked)}
+                onChange={(e) =>
+                  handleInputChange("isActive", e.target.checked)
+                }
                 label="Active Account"
               />
               <p className="text-xs text-gray-500 mt-1">

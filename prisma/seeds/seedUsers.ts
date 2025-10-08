@@ -58,6 +58,17 @@ export async function seedUsers(prisma: PrismaClient) {
       isActive: true,
       updatedAt: new Date(),
     },
+    {
+      id: "keuangan123",
+      email: "keuangan@indana.com",
+      name: "Keuangan User",
+      password: "password123",
+      role: "KEUANGAN" as const,
+      phone: "+62812345683",
+      address: "Jakarta",
+      isActive: true,
+      updatedAt: new Date(),
+    },
   ];
 
   for (const userData of usersToCreate) {
