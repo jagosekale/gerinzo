@@ -315,7 +315,9 @@ export default function EditUserPage({
               <InputCheckbox
                 id="isActive"
                 checked={formData.isActive}
-                onChange={(e) => handleInputChange("isActive", e.target.checked)}
+                onChange={(e) =>
+                  handleInputChange("isActive", e.target.checked)
+                }
                 label="Active Account"
               />
               <p className="text-xs text-gray-500 mt-1">
@@ -341,7 +343,11 @@ export default function EditUserPage({
               >
                 Delete User
               </Button>
-              <Button type="submit" disabled={isSubmitting || isDeleting} className="flex-1">
+              <Button
+                type="submit"
+                disabled={isSubmitting || isDeleting}
+                className="flex-1"
+              >
                 {isSubmitting ? "Updating..." : "Update User"}
               </Button>
             </div>
@@ -354,7 +360,8 @@ export default function EditUserPage({
                     Delete User Confirmation
                   </h3>
                   <p className="text-gray-600 dark:text-gray-300 mb-6">
-                    Are you sure you want to delete user "{user?.name}"? This action cannot be undone.
+                    Are you sure you want to delete user "{user?.name}"? This
+                    action cannot be undone.
                   </p>
                   <div className="flex gap-4">
                     <Button

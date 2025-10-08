@@ -37,13 +37,13 @@ const Select: React.FC<SelectProps> = ({
   const selectRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const filteredOptions = options.filter(option =>
+  const filteredOptions = options.filter((option) =>
     option.label.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   useEffect(() => {
     const newSelectedOption =
-      options.find(option => option.value === value) || null;
+      options.find((option) => option.value === value) || null;
     setSelectedOption(newSelectedOption);
   }, [value, options]);
 
@@ -99,7 +99,7 @@ const Select: React.FC<SelectProps> = ({
           value={
             isOpen && searchable ? searchTerm : selectedOption?.label || ""
           }
-          onChange={e => setSearchTerm(e.target.value)}
+          onChange={(e) => setSearchTerm(e.target.value)}
           onClick={toggleDropdown}
           placeholder={selectedOption?.label || placeholder}
           // 👇 PERUBAHAN 1: Kursor kondisional (hand vs text)
@@ -137,7 +137,7 @@ const Select: React.FC<SelectProps> = ({
           >
             <ul className="max-h-60 overflow-y-auto focus:outline-none p-1">
               {filteredOptions.length > 0 ? (
-                filteredOptions.map(option => (
+                filteredOptions.map((option) => (
                   <li
                     key={option.value}
                     onClick={() => handleOptionClick(option)}
