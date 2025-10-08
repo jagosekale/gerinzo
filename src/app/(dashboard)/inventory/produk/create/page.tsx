@@ -491,18 +491,6 @@ export default function CreateProductPage() {
             </p>
           </FormField>
         </div>
-
-        <FormField
-          label="Status"
-          htmlFor="isActive"
-          errorMessage={formErrors.isActive}
-        >
-          <InputCheckbox
-            checked={formData.isActive}
-            onChange={e => handleInputChange("isActive", e.target.checked)}
-            label="Aktif (produk akan tersedia untuk digunakan)"
-          />
-        </FormField>
       </ManagementForm>
     </div>
   );
