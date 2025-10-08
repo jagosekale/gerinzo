@@ -385,7 +385,7 @@ export default function EditInvoicePage() {
         }));
 
         const customer = customers.find(
-          (c: any) => c.id === invoice.customerId
+          (c: Customer) => c.id === invoice.customerId
         );
         setSelectedCustomer(customer || null);
 
@@ -639,8 +639,19 @@ export default function EditInvoicePage() {
   };
 
   const handlePrintPdf = async () => {
-    if (!selectedCustomer) {
-      toast.error("Data customer tidak ditemukan");
+    // Find customer from selectedCustomer or fallback to availableCustomers
+    let customerData = selectedCustomer;
+    if (!customerData && formData.customerId) {
+      customerData =
+        availableCustomers.find(
+          (c: Customer) => c.id === formData.customerId
+        ) || null;
+    }
+
+    if (!customerData) {
+      toast.error(
+        "Data customer tidak ditemukan. Pastikan customer sudah dipilih."
+      );
       return;
     }
 
@@ -710,8 +721,8 @@ export default function EditInvoicePage() {
         quotationNo: undefined,
 
         // Customer Information
-        customerName: selectedCustomer.name,
-        customerAddress: selectedCustomer.address,
+        customerName: customerData.name,
+        customerAddress: customerData.address,
 
         // Items
         items: items,
@@ -880,6 +891,23 @@ export default function EditInvoicePage() {
       setSelectedCustomer(null);
     }
   }, [formData.purchaseOrderId, isDataLoaded]);
+
+  // Ensure selectedCustomer is always in sync with formData.customerId
+  useEffect(() => {
+    if (formData.customerId && availableCustomers.length > 0) {
+      const customer = availableCustomers.find(
+        (c: Customer) => c.id === formData.customerId
+      );
+      if (
+        customer &&
+        (!selectedCustomer || selectedCustomer.id !== customer.id)
+      ) {
+        setSelectedCustomer(customer);
+      }
+    } else if (!formData.customerId) {
+      setSelectedCustomer(null);
+    }
+  }, [formData.customerId, availableCustomers, selectedCustomer]);
 
   if (isLoadingData) {
     return (
