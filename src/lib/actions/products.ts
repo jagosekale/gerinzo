@@ -150,6 +150,7 @@ export async function updateProduct(id: string, data: ProductFormData) {
   try {
     // Create basic product data first
     const productData: any = {
+      code: data.code,
       name: data.name,
       description: data.description || null,
       unit: data.unit,

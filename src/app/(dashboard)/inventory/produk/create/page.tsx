@@ -135,18 +135,12 @@ export default function CreateProductPage() {
     fetchData();
   }, []);
 
-  // Auto-calculation pajak dihapus sesuai revisi
-  // Harga jual tetap bisa dihitung manual atau otomatis tapi tidak berdasarkan pajak
+  // Auto-sync: price follows sellingPrice
   useEffect(() => {
-    if (formData.price > 0 && activeTax) {
-      const taxPercentage = parseFloat(activeTax.nominal);
-      const calculatedSellingPrice = calculateSellingPrice(
-        formData.price,
-        taxPercentage
-      );
-      setFormData(prev => ({ ...prev, sellingPrice: calculatedSellingPrice }));
+    if (formData.sellingPrice > 0) {
+      setFormData(prev => ({ ...prev, price: formData.sellingPrice }));
     }
-  }, [formData.price, activeTax]);
+  }, [formData.sellingPrice]);
 
   const validateForm = (): boolean => {
     const { errors, isValid } = validateProductData(formData);
@@ -374,53 +368,29 @@ export default function CreateProductPage() {
           />
         </FormField>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {/* HPP field - only visible for OWNER role */}
+        {user?.role === "OWNER" && (
           <FormField
-            label="Harga Jual"
-            htmlFor="price"
-            required
-            errorMessage={formErrors.price}
+            label="HPP (Harga Pokok Penjualan)"
+            htmlFor="cost"
+            errorMessage={formErrors.cost}
           >
             <Input
               format="rupiah"
               type="number"
-              name="price"
-              value={formData.price.toString()}
+              name="cost"
+              value={formData.cost.toString()}
               onChange={e =>
-                handleInputChange("price", parseFloat(e.target.value) || 0)
+                handleInputChange("cost", parseFloat(e.target.value) || 0)
               }
               min="0"
               step="0.01"
             />
-            <p className="text-xs text-gray-500 mt-1">
-              Harga dasar sebelum ditambah pajak
-            </p>
           </FormField>
-
-          {/* HPP field - only visible for OWNER role */}
-          {user?.role === "OWNER" && (
-            <FormField
-              label="HPP (Harga Pokok Penjualan)"
-              htmlFor="cost"
-              errorMessage={formErrors.cost}
-            >
-              <Input
-                format="rupiah"
-                type="number"
-                name="cost"
-                value={formData.cost.toString()}
-                onChange={e =>
-                  handleInputChange("cost", parseFloat(e.target.value) || 0)
-                }
-                min="0"
-                step="0.01"
-              />
-            </FormField>
-          )}
-        </div>
+        )}
 
         <FormField
-          label="Harga Jual (Termasuk Pajak)"
+          label="Harga Jual"
           htmlFor="sellingPrice"
           required
           errorMessage={formErrors.sellingPrice}
@@ -436,18 +406,9 @@ export default function CreateProductPage() {
             min="0"
             step="1000"
           />
-          <div className="text-xs text-gray-500 mt-1">
-            {activeTax ? (
-              <span>
-                Pajak aktif saat ini: {activeTax.nominal}% (kalkulasi pajak
-                sudah terakumulasi pada barang)
-              </span>
-            ) : (
-              <span className="text-amber-600">
-                Tidak ada pajak aktif saat ini
-              </span>
-            )}
-          </div>
+          <p className="text-xs text-gray-500 mt-1">
+            Harga jual produk kepada pelanggan
+          </p>
         </FormField>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
