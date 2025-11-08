@@ -352,8 +352,9 @@ export default function EditProductPage({ params }: EditProductPageProps) {
         moduleName={data.module}
         isSubmitting={isSubmitting}
         handleFormSubmit={handleFormSubmit}
-        hideDeleteButton={false}
+        hideDeleteButton={user?.role !== "ADMIN"}
         handleDelete={() => setIsDeleteModalOpen(true)}
+        disableSubmit={user?.role !== "ADMIN"}
       >
         {/* ...existing code for form fields... */}
         <FormField

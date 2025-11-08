@@ -78,13 +78,15 @@ export default function ManagementForm({
                 </Button>
               )}
               {/* Tombol "Simpan" di kanan */}
-              <Button
-                type="submit"
-                className="w-full max-w-[100px] flex items-center justify-center gap-2"
-                disabled={isSubmitting || disableSubmit}
-              >
-                <FaSave /> Simpan
-              </Button>
+              {!disableSubmit && (
+                <Button
+                  type="submit"
+                  className="w-full max-w-[100px] flex items-center justify-center gap-2"
+                  disabled={isSubmitting}
+                >
+                  <FaSave /> Simpan
+                </Button>
+              )}
             </div>
           </div>
         </form>
