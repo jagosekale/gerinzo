@@ -239,42 +239,66 @@ const ManagementContent = <T extends Record<string, any>>({
         statusMatch = itemStatus === statusFilter;
       }
 
+      // Helper function to get nested property value
+      const getNestedValue = (obj: any, path: string): any => {
+        return path.split(".").reduce((current, key) => current?.[key], obj);
+      };
+
       // Search filtering with status mapping
       let searchMatch = true;
 
       if (searchQuery) {
         if (searchOption === "all") {
-          // Search across all fields
-          searchMatch = Object.entries(item).some(([key, value]) => {
-            const stringValue = String(value).toLowerCase();
-            const searchTerm = searchQuery.toLowerCase();
+          // Search across all fields including nested ones
+          const searchInObject = (
+            obj: any,
+            searchTerm: string,
+            prefix = ""
+          ): boolean => {
+            return Object.entries(obj).some(([key, value]) => {
+              const currentPath = prefix ? `${prefix}.${key}` : key;
 
-            // Regular text search
-            if (stringValue.includes(searchTerm)) {
-              return true;
-            }
-
-            // Status mapping search for status-related fields
-            if (
-              key.toLowerCase().includes("status") ||
-              key.toLowerCase().includes("paymentstatus") ||
-              key.toLowerCase().includes("deliverystatus")
-            ) {
-              const mappedStatus = findStatusBySearchTerm(searchTerm);
+              // If value is an object, search recursively
               if (
-                mappedStatus &&
-                stringValue.includes(mappedStatus.toLowerCase())
+                value &&
+                typeof value === "object" &&
+                !Array.isArray(value) &&
+                !(value instanceof Date)
               ) {
+                return searchInObject(value, searchTerm, currentPath);
+              }
+
+              const stringValue = String(value).toLowerCase();
+
+              // Regular text search
+              if (stringValue.includes(searchTerm)) {
                 return true;
               }
-            }
 
-            return false;
-          });
+              // Status mapping search for status-related fields
+              if (
+                key.toLowerCase().includes("status") ||
+                key.toLowerCase().includes("paymentstatus") ||
+                key.toLowerCase().includes("deliverystatus")
+              ) {
+                const mappedStatus = findStatusBySearchTerm(searchTerm);
+                if (
+                  mappedStatus &&
+                  stringValue.includes(mappedStatus.toLowerCase())
+                ) {
+                  return true;
+                }
+              }
+
+              return false;
+            });
+          };
+
+          searchMatch = searchInObject(item, searchQuery.toLowerCase());
         } else {
-          // Search in specific field
-          const fieldValue = item[searchOption];
-          if (fieldValue) {
+          // Search in specific field (support nested accessor)
+          const fieldValue = getNestedValue(item, searchOption);
+          if (fieldValue !== undefined && fieldValue !== null) {
             const stringValue = String(fieldValue).toLowerCase();
             const searchTerm = searchQuery.toLowerCase();
 

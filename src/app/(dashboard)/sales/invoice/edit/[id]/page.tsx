@@ -1082,7 +1082,7 @@ export default function EditInvoicePage() {
           </FormField>
 
           {/* Purchase Order - Read Only */}
-          <FormField label="Purchase Order">
+          <FormField label="Pesanan Pembelian">
             <Input
               type="text"
               name="purchaseOrderDisplay"

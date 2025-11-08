@@ -15,7 +15,7 @@ import { PURCHASE_ORDER_STATUS_MAPPING } from "@/lib/constants/statusMappings";
 const columns = [
   { header: "Kode", accessor: "code" },
   {
-    header: "Tanggal PO",
+    header: "Tanggal Pesanan",
     accessor: "poDate",
     render: (value: Date) => formatDate(value),
   },
@@ -69,7 +69,7 @@ export default function DaftarPOPage() {
   return (
     <div className="bg-white dark:bg-gray-950 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700">
       <ManagementHeader
-        headerTittle={`Daftar Permintaan Pembelian`}
+        headerTittle={`Daftar Pesanan Pembelian`}
         mainPageName={`/${data.module}/${data.subModule}`}
         allowedRoles={data.allowedRole}
       />
@@ -78,7 +78,7 @@ export default function DaftarPOPage() {
         columns={columns}
         excludedAccessors={excludedAccessors}
         dateAccessor="poDate"
-        emptyMessage="Belum ada data purchase order"
+        emptyMessage="Belum ada data pesanan pembelian"
         linkPath={`/${data.module}/${data.subModule}`}
         statusMapping={PURCHASE_ORDER_STATUS_MAPPING}
         statusFilterOptions={purchaseOrderStatusOptions}

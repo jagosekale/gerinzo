@@ -12,10 +12,12 @@ const columns = [
   {
     header: "No. Invoice",
     accessor: "invoice.code",
+    searchAccessor: "invoice.code", // Explicitly enable search for nested accessor
   },
   {
     header: "Customer",
     accessor: "invoice.customer.name",
+    searchAccessor: "invoice.customer.name", // Explicitly enable search for nested accessor
   },
   {
     header: "Total",

@@ -817,375 +817,376 @@ Alasan: ${returnReason}`,
 
         {/* Item Pengiriman */}
         {delivery.deliveryItems && delivery.deliveryItems.length > 0 ? (
-          <div className="mt-4">
-            <h3 className="font-semibold text-lg mb-3 text-gray-800 dark:text-gray-200">
-              Detail Item Pengiriman
-            </h3>
+          // <div className="mt-4">
+          //   <h3 className="font-semibold text-lg mb-3 text-gray-800 dark:text-gray-200">
+          //     Detail Item Pengiriman
+          //   </h3>
 
-            {/* Mobile Card View */}
-            <div className="block md:hidden space-y-3">
-              {delivery.deliveryItems.map((item: any, index: number) => (
-                <div
-                  key={index}
-                  className="bg-white dark:bg-gray-800 p-4 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm"
-                >
-                  {/* Product Header */}
-                  <div className="flex justify-between items-start mb-3">
-                    <div className="flex-1">
-                      <h5 className="font-medium text-gray-900 dark:text-gray-100 text-sm">
-                        {item.invoiceItem?.products?.name ||
-                          "Produk tidak ditemukan"}
-                      </h5>
-                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                        Kode: {item.invoiceItem?.products?.code || "-"}
-                      </p>
-                    </div>
-                    <div className="text-right ml-3">
-                      <span className="text-sm font-semibold text-blue-600 dark:text-blue-400">
-                        {formatRupiah(
-                          item.invoiceItem?.finalPrice ||
-                            item.invoiceItem?.price ||
-                            0
-                        )}
-                      </span>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">
-                        Harga Final
-                      </p>
-                    </div>
-                  </div>
+          //   <div className="block md:hidden space-y-3">
+          //     {delivery.deliveryItems.map((item: any, index: number) => (
+          //       <div
+          //         key={index}
+          //         className="bg-white dark:bg-gray-800 p-4 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm"
+          //       >
+          //         {/* Product Header */}
+          //         <div className="flex justify-between items-start mb-3">
+          //           <div className="flex-1">
+          //             <h5 className="font-medium text-gray-900 dark:text-gray-100 text-sm">
+          //               {item.invoiceItem?.products?.name ||
+          //                 "Produk tidak ditemukan"}
+          //             </h5>
+          //             <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+          //               Kode: {item.invoiceItem?.products?.code || "-"}
+          //             </p>
+          //           </div>
+          //           <div className="text-right ml-3">
+          //             <span className="text-sm font-semibold text-blue-600 dark:text-blue-400">
+          //               {formatRupiah(
+          //                 item.invoiceItem?.finalPrice ||
+          //                   item.invoiceItem?.price ||
+          //                   0
+          //               )}
+          //             </span>
+          //             <p className="text-xs text-gray-500 dark:text-gray-400">
+          //               Harga Final
+          //             </p>
+          //           </div>
+          //         </div>
 
-                  {/* Quantities Grid */}
-                  <div className="grid grid-cols-3 gap-2 mb-3">
-                    <div className="bg-blue-50 dark:bg-blue-900/20 p-2 rounded text-center">
-                      <p className="text-xs text-blue-600 dark:text-blue-400">
-                        Qty Kirim
-                      </p>
-                      <p className="font-semibold text-blue-700 dark:text-blue-300 text-sm">
-                        {item.quantityToDeliver}
-                      </p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">
-                        {item.invoiceItem?.products?.unit || "pcs"}
-                      </p>
-                    </div>
-                    <div className="bg-green-50 dark:bg-green-900/20 p-2 rounded text-center">
-                      <p className="text-xs text-green-600 dark:text-green-400">
-                        Qty Dikirim
-                      </p>
-                      <p className="font-semibold text-green-700 dark:text-green-300 text-sm">
-                        {item.quantityDelivered}
-                      </p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">
-                        {item.invoiceItem?.products?.unit || "pcs"}
-                      </p>
-                    </div>
-                    <div className="bg-red-50 dark:bg-red-900/20 p-2 rounded text-center">
-                      <p className="text-xs text-red-600 dark:text-red-400">
-                        Qty Return
-                      </p>
-                      <p className="font-semibold text-red-700 dark:text-red-300 text-sm">
-                        {item.quantityReturned || 0}
-                      </p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">
-                        {item.invoiceItem?.products?.unit || "pcs"}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
+          //         {/* Quantities Grid */}
+          //         <div className="grid grid-cols-3 gap-2 mb-3">
+          //           <div className="bg-blue-50 dark:bg-blue-900/20 p-2 rounded text-center">
+          //             <p className="text-xs text-blue-600 dark:text-blue-400">
+          //               Qty Kirim
+          //             </p>
+          //             <p className="font-semibold text-blue-700 dark:text-blue-300 text-sm">
+          //               {item.quantityToDeliver}
+          //             </p>
+          //             <p className="text-xs text-gray-500 dark:text-gray-400">
+          //               {item.invoiceItem?.products?.unit || "pcs"}
+          //             </p>
+          //           </div>
+          //           <div className="bg-green-50 dark:bg-green-900/20 p-2 rounded text-center">
+          //             <p className="text-xs text-green-600 dark:text-green-400">
+          //               Qty Dikirim
+          //             </p>
+          //             <p className="font-semibold text-green-700 dark:text-green-300 text-sm">
+          //               {item.quantityDelivered}
+          //             </p>
+          //             <p className="text-xs text-gray-500 dark:text-gray-400">
+          //               {item.invoiceItem?.products?.unit || "pcs"}
+          //             </p>
+          //           </div>
+          //           <div className="bg-red-50 dark:bg-red-900/20 p-2 rounded text-center">
+          //             <p className="text-xs text-red-600 dark:text-red-400">
+          //               Qty Return
+          //             </p>
+          //             <p className="font-semibold text-red-700 dark:text-red-300 text-sm">
+          //               {item.quantityReturned || 0}
+          //             </p>
+          //             <p className="text-xs text-gray-500 dark:text-gray-400">
+          //               {item.invoiceItem?.products?.unit || "pcs"}
+          //             </p>
+          //           </div>
+          //         </div>
+          //       </div>
+          //     ))}
+          //   </div>
 
-            {/* Desktop Table View */}
-            <div className="hidden md:block overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
-              <table className="w-full min-w-[800px] table-auto bg-white dark:bg-gray-900">
-                <thead>
-                  <tr className="bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
-                    <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700 dark:text-gray-300">
-                      Produk
-                    </th>
-                    <th className="px-4 py-3 text-center text-sm font-semibold text-gray-700 dark:text-gray-300 w-20">
-                      Qty Kirim
-                    </th>
-                    <th className="px-4 py-3 text-center text-sm font-semibold text-gray-700 dark:text-gray-300 w-20">
-                      Qty Dikirim
-                    </th>
-                    <th className="px-4 py-3 text-center text-sm font-semibold text-gray-700 dark:text-gray-300 w-20">
-                      Qty Return
-                    </th>
-                    <th className="px-4 py-3 text-right text-sm font-semibold text-gray-700 dark:text-gray-300 w-28">
-                      Harga Final
-                    </th>
-                    {/* <th className="px-4 py-3 text-center text-sm font-semibold text-gray-700 dark:text-gray-300 w-24">
-                      Status
-                    </th> */}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
-                  {delivery.deliveryItems.map((item: any, index: number) => (
-                    <tr
-                      key={index}
-                      className="hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
-                    >
-                      {/* Product */}
-                      <td className="px-4 py-3">
-                        <div className="flex flex-col">
-                          <span className="text-sm font-medium text-gray-900 dark:text-gray-100">
-                            {item.invoiceItem?.products?.name ||
-                              "Produk tidak ditemukan"}
-                          </span>
-                          <span className="text-xs text-gray-500 dark:text-gray-400">
-                            Kode: {item.invoiceItem?.products?.code || "-"}
-                          </span>
-                        </div>
-                      </td>
+          //   {/* Desktop Table View */}
+          //   <div className="hidden md:block overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
+          //     <table className="w-full min-w-[800px] table-auto bg-white dark:bg-gray-900">
+          //       <thead>
+          //         <tr className="bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
+          //           <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700 dark:text-gray-300">
+          //             Produk
+          //           </th>
+          //           <th className="px-4 py-3 text-center text-sm font-semibold text-gray-700 dark:text-gray-300 w-20">
+          //             Qty Kirim
+          //           </th>
+          //           <th className="px-4 py-3 text-center text-sm font-semibold text-gray-700 dark:text-gray-300 w-20">
+          //             Qty Dikirim
+          //           </th>
+          //           <th className="px-4 py-3 text-center text-sm font-semibold text-gray-700 dark:text-gray-300 w-20">
+          //             Qty Return
+          //           </th>
+          //           <th className="px-4 py-3 text-right text-sm font-semibold text-gray-700 dark:text-gray-300 w-28">
+          //             Harga Final
+          //           </th>
+          //           {/* <th className="px-4 py-3 text-center text-sm font-semibold text-gray-700 dark:text-gray-300 w-24">
+          //             Status
+          //           </th> */}
+          //         </tr>
+          //       </thead>
+          //       <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
+          //         {delivery.deliveryItems.map((item: any, index: number) => (
+          //           <tr
+          //             key={index}
+          //             className="hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+          //           >
+          //             {/* Product */}
+          //             <td className="px-4 py-3">
+          //               <div className="flex flex-col">
+          //                 <span className="text-sm font-medium text-gray-900 dark:text-gray-100">
+          //                   {item.invoiceItem?.products?.name ||
+          //                     "Produk tidak ditemukan"}
+          //                 </span>
+          //                 <span className="text-xs text-gray-500 dark:text-gray-400">
+          //                   Kode: {item.invoiceItem?.products?.code || "-"}
+          //                 </span>
+          //               </div>
+          //             </td>
 
-                      {/* Quantity To Deliver */}
-                      <td className="px-4 py-3 text-center">
-                        <div className="text-sm text-gray-700 dark:text-gray-300">
-                          <span className="font-medium">
-                            {item.quantityToDeliver}
-                          </span>
-                          <span className="text-xs ml-1 text-gray-500 dark:text-gray-400">
-                            {item.invoiceItem?.products?.unit || "pcs"}
-                          </span>
-                        </div>
-                      </td>
+          //             {/* Quantity To Deliver */}
+          //             <td className="px-4 py-3 text-center">
+          //               <div className="text-sm text-gray-700 dark:text-gray-300">
+          //                 <span className="font-medium">
+          //                   {item.quantityToDeliver}
+          //                 </span>
+          //                 <span className="text-xs ml-1 text-gray-500 dark:text-gray-400">
+          //                   {item.invoiceItem?.products?.unit || "pcs"}
+          //                 </span>
+          //               </div>
+          //             </td>
 
-                      {/* Quantity Delivered */}
-                      <td className="px-4 py-3 text-center">
-                        <div className="text-sm text-green-700 dark:text-green-300">
-                          <span className="font-medium">
-                            {item.quantityDelivered}
-                          </span>
-                          <span className="text-xs ml-1 text-gray-500 dark:text-gray-400">
-                            {item.invoiceItem?.products?.unit || "pcs"}
-                          </span>
-                        </div>
-                      </td>
+          //             {/* Quantity Delivered */}
+          //             <td className="px-4 py-3 text-center">
+          //               <div className="text-sm text-green-700 dark:text-green-300">
+          //                 <span className="font-medium">
+          //                   {item.quantityDelivered}
+          //                 </span>
+          //                 <span className="text-xs ml-1 text-gray-500 dark:text-gray-400">
+          //                   {item.invoiceItem?.products?.unit || "pcs"}
+          //                 </span>
+          //               </div>
+          //             </td>
 
-                      {/* Quantity Returned */}
-                      <td className="px-4 py-3 text-center">
-                        <div className="text-sm text-red-700 dark:text-red-300">
-                          <span className="font-medium">
-                            {item.quantityReturned || 0}
-                          </span>
-                          <span className="text-xs ml-1 text-gray-500 dark:text-gray-400">
-                            {item.invoiceItem?.products?.unit || "pcs"}
-                          </span>
-                        </div>
-                      </td>
+          //             {/* Quantity Returned */}
+          //             <td className="px-4 py-3 text-center">
+          //               <div className="text-sm text-red-700 dark:text-red-300">
+          //                 <span className="font-medium">
+          //                   {item.quantityReturned || 0}
+          //                 </span>
+          //                 <span className="text-xs ml-1 text-gray-500 dark:text-gray-400">
+          //                   {item.invoiceItem?.products?.unit || "pcs"}
+          //                 </span>
+          //               </div>
+          //             </td>
 
-                      {/* Price */}
-                      <td className="px-4 py-3 text-right">
-                        <div className="flex flex-col items-end">
-                          <span className="text-sm font-medium text-gray-900 dark:text-gray-100">
-                            {formatRupiah(
-                              item.invoiceItem?.finalPrice ||
-                                item.invoiceItem?.price ||
-                                0
-                            )}
-                          </span>
-                          {item.invoiceItem?.finalPrice &&
-                            item.invoiceItem?.finalPrice !==
-                              item.invoiceItem?.price && (
-                              <span className="text-xs text-gray-500 dark:text-gray-400 line-through">
-                                {formatRupiah(item.invoiceItem?.price || 0)}
-                              </span>
-                            )}
-                        </div>
-                      </td>
+          //             {/* Price */}
+          //             <td className="px-4 py-3 text-right">
+          //               <div className="flex flex-col items-end">
+          //                 <span className="text-sm font-medium text-gray-900 dark:text-gray-100">
+          //                   {formatRupiah(
+          //                     item.invoiceItem?.finalPrice ||
+          //                       item.invoiceItem?.price ||
+          //                       0
+          //                   )}
+          //                 </span>
+          //                 {item.invoiceItem?.finalPrice &&
+          //                   item.invoiceItem?.finalPrice !==
+          //                     item.invoiceItem?.price && (
+          //                     <span className="text-xs text-gray-500 dark:text-gray-400 line-through">
+          //                       {formatRupiah(item.invoiceItem?.price || 0)}
+          //                     </span>
+          //                   )}
+          //               </div>
+          //             </td>
 
-                      {/* Status */}
-                      {/* <td className="px-4 py-3 text-center">
-                        <span
-                          className={`px-2 py-1 rounded-full text-xs font-medium ${
-                            item.status === "DELIVERED"
-                              ? "bg-green-100 text-green-800 dark:bg-green-900/20 dark:text-green-300"
-                              : item.status === "PENDING"
-                              ? "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300"
-                              : item.status === "RETURNED"
-                              ? "bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-300"
-                              : item.status === "PARTIALLY_RETURNED"
-                              ? "bg-orange-100 text-orange-800 dark:bg-orange-900/20 dark:text-orange-300"
-                              : "bg-gray-100 text-gray-800 dark:bg-gray-900/20 dark:text-gray-300"
-                          }`}
-                        >
-                          {item.status === "DELIVERED"
-                            ? "Dikirim"
-                            : item.status === "PENDING"
-                            ? "Menunggu"
-                            : item.status === "RETURNED"
-                            ? "Dikembalikan"
-                            : item.status === "PARTIALLY_RETURNED"
-                            ? "Sebagian Return"
-                            : item.status === "CANCELLED"
-                            ? "Dibatalkan"
-                            : item.status}
-                        </span>
-                      </td> */}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+          //             {/* Status */}
+          //             {/* <td className="px-4 py-3 text-center">
+          //               <span
+          //                 className={`px-2 py-1 rounded-full text-xs font-medium ${
+          //                   item.status === "DELIVERED"
+          //                     ? "bg-green-100 text-green-800 dark:bg-green-900/20 dark:text-green-300"
+          //                     : item.status === "PENDING"
+          //                     ? "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300"
+          //                     : item.status === "RETURNED"
+          //                     ? "bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-300"
+          //                     : item.status === "PARTIALLY_RETURNED"
+          //                     ? "bg-orange-100 text-orange-800 dark:bg-orange-900/20 dark:text-orange-300"
+          //                     : "bg-gray-100 text-gray-800 dark:bg-gray-900/20 dark:text-gray-300"
+          //                 }`}
+          //               >
+          //                 {item.status === "DELIVERED"
+          //                   ? "Dikirim"
+          //                   : item.status === "PENDING"
+          //                   ? "Menunggu"
+          //                   : item.status === "RETURNED"
+          //                   ? "Dikembalikan"
+          //                   : item.status === "PARTIALLY_RETURNED"
+          //                   ? "Sebagian Return"
+          //                   : item.status === "CANCELLED"
+          //                   ? "Dibatalkan"
+          //                   : item.status}
+          //               </span>
+          //             </td> */}
+          //           </tr>
+          //         ))}
+          //       </tbody>
+          //     </table>
+          //   </div>
 
-            {/* Ringkasan Item Pengiriman */}
-            <div className="mt-4 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
-              <h5 className="font-medium text-sm mb-3 text-blue-800 dark:text-blue-200">
-                📊 Ringkasan Item Pengiriman:
-              </h5>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-                <div className="text-center p-2 bg-white dark:bg-gray-800 rounded">
-                  <p className="font-bold text-lg text-blue-600 dark:text-blue-400">
-                    {delivery.deliveryItems?.length || 0}
-                  </p>
-                  <p className="text-xs text-gray-600 dark:text-gray-400">
-                    Jenis Barang
-                  </p>
-                </div>
-                <div className="text-center p-2 bg-white dark:bg-gray-800 rounded">
-                  <p className="font-bold text-lg text-green-600 dark:text-green-400">
-                    {delivery.deliveryItems?.filter(
-                      (item: any) => item.quantityDelivered > 0
-                    ).length || 0}
-                  </p>
-                  <p className="text-xs text-gray-600 dark:text-gray-400">
-                    Barang Dikirim
-                  </p>
-                </div>
-                <div className="text-center p-2 bg-white dark:bg-gray-800 rounded">
-                  <p className="font-bold text-lg text-orange-600 dark:text-orange-400">
-                    {delivery.deliveryItems?.filter(
-                      (item: any) => item.quantityReturned > 0
-                    ).length || 0}
-                  </p>
-                  <p className="text-xs text-gray-600 dark:text-gray-400">
-                    Barang Return
-                  </p>
-                </div>
-                <div className="text-center p-2 bg-white dark:bg-gray-800 rounded">
-                  <p className="font-bold text-lg text-purple-600 dark:text-purple-400">
-                    {delivery.deliveryItems?.reduce(
-                      (sum: number, item: any) => sum + item.quantityDelivered,
-                      0
-                    ) || 0}
-                  </p>
-                  <p className="text-xs text-gray-600 dark:text-gray-400">
-                    Total Qty Dikirim
-                  </p>
-                </div>
-              </div>
-            </div>
+          //   {/* Ringkasan Item Pengiriman */}
+          //   <div className="mt-4 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
+          //     <h5 className="font-medium text-sm mb-3 text-blue-800 dark:text-blue-200">
+          //       📊 Ringkasan Item Pengiriman:
+          //     </h5>
+          //     <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+          //       <div className="text-center p-2 bg-white dark:bg-gray-800 rounded">
+          //         <p className="font-bold text-lg text-blue-600 dark:text-blue-400">
+          //           {delivery.deliveryItems?.length || 0}
+          //         </p>
+          //         <p className="text-xs text-gray-600 dark:text-gray-400">
+          //           Jenis Barang
+          //         </p>
+          //       </div>
+          //       <div className="text-center p-2 bg-white dark:bg-gray-800 rounded">
+          //         <p className="font-bold text-lg text-green-600 dark:text-green-400">
+          //           {delivery.deliveryItems?.filter(
+          //             (item: any) => item.quantityDelivered > 0
+          //           ).length || 0}
+          //         </p>
+          //         <p className="text-xs text-gray-600 dark:text-gray-400">
+          //           Barang Dikirim
+          //         </p>
+          //       </div>
+          //       <div className="text-center p-2 bg-white dark:bg-gray-800 rounded">
+          //         <p className="font-bold text-lg text-orange-600 dark:text-orange-400">
+          //           {delivery.deliveryItems?.filter(
+          //             (item: any) => item.quantityReturned > 0
+          //           ).length || 0}
+          //         </p>
+          //         <p className="text-xs text-gray-600 dark:text-gray-400">
+          //           Barang Return
+          //         </p>
+          //       </div>
+          //       <div className="text-center p-2 bg-white dark:bg-gray-800 rounded">
+          //         <p className="font-bold text-lg text-purple-600 dark:text-purple-400">
+          //           {delivery.deliveryItems?.reduce(
+          //             (sum: number, item: any) => sum + item.quantityDelivered,
+          //             0
+          //           ) || 0}
+          //         </p>
+          //         <p className="text-xs text-gray-600 dark:text-gray-400">
+          //           Total Qty Dikirim
+          //         </p>
+          //       </div>
+          //     </div>
+          //   </div>
 
-            {/* Financial Summary */}
-            <div className="mt-6 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 p-6 rounded-lg border border-blue-200 dark:border-blue-800">
-              <h4 className="font-semibold text-lg mb-4 text-blue-800 dark:text-blue-200 flex items-center">
-                <svg
-                  className="w-5 h-5 mr-2"
-                  fill="currentColor"
-                  viewBox="0 0 20 20"
-                >
-                  <path d="M4 4a2 2 0 00-2 2v4a2 2 0 002 2V6h10a2 2 0 00-2-2H4zm2 6a2 2 0 012-2h8a2 2 0 012 2v4a2 2 0 01-2 2H8a2 2 0 01-2-2v-4zm6 4a2 2 0 100-4 2 2 0 000 4z" />
-                </svg>
-                Ringkasan Keuangan
-              </h4>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="space-y-3">
-                  <div className="flex justify-between items-center py-2 border-b border-blue-200/50 dark:border-blue-700/50">
-                    <span className="text-gray-700 dark:text-gray-300 font-medium">
-                      Subtotal:
-                    </span>
-                    <span className="font-semibold text-gray-900 dark:text-gray-100">
-                      {formatRupiah(delivery.invoice.subtotal)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center py-2">
-                    <span className="text-gray-700 dark:text-gray-300 font-medium">
-                      Diskon:
-                    </span>
-                    <span className="font-semibold text-red-600 dark:text-red-400">
-                      -{formatRupiah(delivery.invoice.discount)}
-                      {delivery.invoice.discountType === "PERCENTAGE" && (
-                        <span className="text-xs ml-1">
-                          ({delivery.invoice.discount}%)
-                        </span>
-                      )}
-                    </span>
-                  </div>
-                </div>
-                <div className="space-y-3">
-                  <div className="flex justify-between items-center py-2">
-                    <span className="text-gray-700 dark:text-gray-300 font-medium">
-                      Biaya Pengiriman:
-                    </span>
-                    <span className="font-semibold text-gray-900 dark:text-gray-100">
-                      {formatRupiah(delivery.invoice.shippingCost || 0)}
-                    </span>
-                  </div>
-                  {creditNotes.length > 0 && (
-                    <div className="flex justify-between items-center py-2 border-t border-blue-200/50 dark:border-blue-700/50 pt-2">
-                      <span className="text-gray-700 dark:text-gray-300 font-medium">
-                        Total Pengembalian:
-                      </span>
-                      <span className="font-semibold text-red-600 dark:text-red-400">
-                        -
-                        {formatRupiah(
-                          creditNotes.reduce((sum, cn) => sum + cn.total, 0)
-                        )}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </div>
+          //   {/* Financial Summary */}
+          //   <div className="mt-6 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 p-6 rounded-lg border border-blue-200 dark:border-blue-800">
+          //     <h4 className="font-semibold text-lg mb-4 text-blue-800 dark:text-blue-200 flex items-center">
+          //       <svg
+          //         className="w-5 h-5 mr-2"
+          //         fill="currentColor"
+          //         viewBox="0 0 20 20"
+          //       >
+          //         <path d="M4 4a2 2 0 00-2 2v4a2 2 0 002 2V6h10a2 2 0 00-2-2H4zm2 6a2 2 0 012-2h8a2 2 0 012 2v4a2 2 0 01-2 2H8a2 2 0 01-2-2v-4zm6 4a2 2 0 100-4 2 2 0 000 4z" />
+          //       </svg>
+          //       Ringkasan Keuangan
+          //     </h4>
+          //     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          //       <div className="space-y-3">
+          //         <div className="flex justify-between items-center py-2 border-b border-blue-200/50 dark:border-blue-700/50">
+          //           <span className="text-gray-700 dark:text-gray-300 font-medium">
+          //             Subtotal:
+          //           </span>
+          //           <span className="font-semibold text-gray-900 dark:text-gray-100">
+          //             {formatRupiah(delivery.invoice.subtotal)}
+          //           </span>
+          //         </div>
+          //         <div className="flex justify-between items-center py-2">
+          //           <span className="text-gray-700 dark:text-gray-300 font-medium">
+          //             Diskon:
+          //           </span>
+          //           <span className="font-semibold text-red-600 dark:text-red-400">
+          //             -{formatRupiah(delivery.invoice.discount)}
+          //             {delivery.invoice.discountType === "PERCENTAGE" && (
+          //               <span className="text-xs ml-1">
+          //                 ({delivery.invoice.discount}%)
+          //               </span>
+          //             )}
+          //           </span>
+          //         </div>
+          //       </div>
+          //       <div className="space-y-3">
+          //         <div className="flex justify-between items-center py-2">
+          //           <span className="text-gray-700 dark:text-gray-300 font-medium">
+          //             Biaya Pengiriman:
+          //           </span>
+          //           <span className="font-semibold text-gray-900 dark:text-gray-100">
+          //             {formatRupiah(delivery.invoice.shippingCost || 0)}
+          //           </span>
+          //         </div>
+          //         {creditNotes.length > 0 && (
+          //           <div className="flex justify-between items-center py-2 border-t border-blue-200/50 dark:border-blue-700/50 pt-2">
+          //             <span className="text-gray-700 dark:text-gray-300 font-medium">
+          //               Total Pengembalian:
+          //             </span>
+          //             <span className="font-semibold text-red-600 dark:text-red-400">
+          //               -
+          //               {formatRupiah(
+          //                 creditNotes.reduce((sum, cn) => sum + cn.total, 0)
+          //               )}
+          //             </span>
+          //           </div>
+          //         )}
+          //       </div>
+          //     </div>
 
-              {/* Total Amount Section - Full Width */}
-              <div className="mt-6">
-                <div className="flex justify-between items-center py-3 px-4 bg-white dark:bg-gray-800 rounded-lg border-2 border-blue-300 dark:border-blue-600">
-                  <span className="font-bold text-sm sm:text-base md:text-lg text-blue-800 dark:text-blue-200">
-                    Total Amount{" "}
-                    {creditNotes.length > 0 ? "(Setelah Return)" : ""}:
-                  </span>
-                  <div className="text-right">
-                    <span className="font-bold text-base sm:text-lg md:text-xl text-blue-600 dark:text-blue-400">
-                      {formatRupiah(delivery.invoice.totalAmount)}
-                    </span>
-                    {/* {creditNotes.length > 0 && (
-                        <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                          Original:{" "}
-                          {formatRupiah(
-                            delivery.invoice.totalAmount +
-                              creditNotes.reduce((sum, cn) => sum + cn.total, 0)
-                          )}
-                        </div>
-                      )} */}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
+          //     {/* Total Amount Section - Full Width */}
+          //     <div className="mt-6">
+          //       <div className="flex justify-between items-center py-3 px-4 bg-white dark:bg-gray-800 rounded-lg border-2 border-blue-300 dark:border-blue-600">
+          //         <span className="font-bold text-sm sm:text-base md:text-lg text-blue-800 dark:text-blue-200">
+          //           Total Amount{" "}
+          //           {creditNotes.length > 0 ? "(Setelah Return)" : ""}:
+          //         </span>
+          //         <div className="text-right">
+          //           <span className="font-bold text-base sm:text-lg md:text-xl text-blue-600 dark:text-blue-400">
+          //             {formatRupiah(delivery.invoice.totalAmount)}
+          //           </span>
+          //           {/* {creditNotes.length > 0 && (
+          //               <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+          //                 Original:{" "}
+          //                 {formatRupiah(
+          //                   delivery.invoice.totalAmount +
+          //                     creditNotes.reduce((sum, cn) => sum + cn.total, 0)
+          //                 )}
+          //               </div>
+          //             )} */}
+          //         </div>
+          //       </div>
+          //     </div>
+          //   </div>
+          // </div>
+          <></>
         ) : (
-          <div className="mt-4">
-            <h3 className="font-semibold text-lg mb-3 text-gray-800 dark:text-gray-200">
-              Detail Item Invoice
-            </h3>
-            <div className="bg-yellow-50 dark:bg-yellow-900/20 p-4 rounded-lg border border-yellow-200 dark:border-yellow-800">
-              <div className="flex items-center">
-                <svg
-                  className="w-5 h-5 text-yellow-600 dark:text-yellow-400 mr-2"
-                  fill="currentColor"
-                  viewBox="0 0 20 20"
-                >
-                  <path
-                    fillRule="evenodd"
-                    d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
-                    clipRule="evenodd"
-                  />
-                </svg>
-                <span className="text-sm text-yellow-800 dark:text-yellow-200">
-                  Tidak ada item invoice yang ditemukan untuk pengiriman ini.
-                </span>
-              </div>
-            </div>
-          </div>
+          // <div className="mt-4">
+          //   <h3 className="font-semibold text-lg mb-3 text-gray-800 dark:text-gray-200">
+          //     Detail Item Invoice
+          //   </h3>
+          //   <div className="bg-yellow-50 dark:bg-yellow-900/20 p-4 rounded-lg border border-yellow-200 dark:border-yellow-800">
+          //     <div className="flex items-center">
+          //       <svg
+          //         className="w-5 h-5 text-yellow-600 dark:text-yellow-400 mr-2"
+          //         fill="currentColor"
+          //         viewBox="0 0 20 20"
+          //       >
+          //         <path
+          //           fillRule="evenodd"
+          //           d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
+          //           clipRule="evenodd"
+          //         />
+          //       </svg>
+          //       <span className="text-sm text-yellow-800 dark:text-yellow-200">
+          //         Tidak ada item invoice yang ditemukan untuk pengiriman ini.
+          //       </span>
+          //     </div>
+          //   </div>
+          // </div>
+          <></>
         )}
 
         {/* Payment Status and Form */}
@@ -3087,7 +3088,6 @@ Alasan: ${returnReason}`,
                   </div>
                 )}
               </div>
-
             </div>
 
             {/* Fixed Footer */}

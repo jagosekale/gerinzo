@@ -297,19 +297,19 @@ export default function CreatePurchaseOrderPage() {
     const errors: PurchaseOrderFormErrors = {};
 
     if (!formData.code) {
-      errors.code = "Kode PO wajib diisi";
+      errors.code = "Kode Pesanan wajib diisi";
     }
     if (!formData.poDate) {
-      errors.poDate = "Tanggal PO wajib diisi";
+      errors.poDate = "Tanggal Pesanan wajib diisi";
     }
     if (!formData.dateline) {
       errors.dateline = "Deadline wajib diisi";
     } else if (new Date(formData.dateline) < new Date(formData.poDate)) {
-      errors.dateline = "Deadline tidak boleh lebih awal dari tanggal PO";
+      errors.dateline = "Deadline tidak boleh lebih awal dari tanggal pesanan";
     }
     // Removed creatorId validation - automatically filled from session
     if (!formData.orderId) {
-      errors.orderId = "Order wajib dipilih";
+      errors.orderId = "Pesanan wajib dipilih";
     }
     if (
       formData.taxPercentage === undefined ||
@@ -545,10 +545,10 @@ export default function CreatePurchaseOrderPage() {
       });
 
       if (result.success) {
-        toast.success("Purchase Order berhasil dibuat!");
+        toast.success("Pesanan Pembelian berhasil dibuat!");
         router.push("/purchasing/daftar-po");
       } else {
-        toast.error(result.error || "Gagal membuat Purchase Order");
+        toast.error(result.error || "Gagal membuat Pesanan Pembelian");
       }
     } catch (error) {
       console.error("Kesalahan mengirim form:", error);
@@ -579,7 +579,7 @@ export default function CreatePurchaseOrderPage() {
       <ManagementHeader
         allowedRoles={["ADMIN", "OWNER", "WAREHOUSE"]}
         mainPageName="/purchasing/daftar-po"
-        headerTittle="Buat Permintaan Pembelian"
+        headerTittle="Buat Pesanan Pembelian"
       />
       <ManagementForm
         subModuleName="daftar-po"
@@ -588,7 +588,7 @@ export default function CreatePurchaseOrderPage() {
         handleFormSubmit={handleFormSubmit}
       >
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <FormField label="Kode PO" errorMessage={formErrors.code}>
+          <FormField label="Kode Pesanan" errorMessage={formErrors.code}>
             <Input
               name="code"
               type="text"
@@ -597,7 +597,7 @@ export default function CreatePurchaseOrderPage() {
               className="mt-1 block w-full bg-gray-100 cursor-default dark:bg-gray-800"
             />
           </FormField>
-          <FormField label="Tanggal PO" errorMessage={formErrors.poDate}>
+          <FormField label="Tanggal Pesanan" errorMessage={formErrors.poDate}>
             <InputDate
               value={new Date(formData.poDate)}
               onChange={value =>
@@ -611,7 +611,7 @@ export default function CreatePurchaseOrderPage() {
         {/* Hidden field untuk Pembuat PO - diambil langsung dari session */}
         <input type="hidden" name="creatorId" value={formData.creatorId} />
 
-        <FormField label="Pilih Order" errorMessage={formErrors.orderId}>
+        <FormField label="Pilih Pesanan" errorMessage={formErrors.orderId}>
           <Select
             value={formData.orderId || ""}
             onChange={handleOrderChange}
@@ -619,9 +619,9 @@ export default function CreatePurchaseOrderPage() {
               value: order.id,
               label: `${order.orderNumber} - ${order.customer.name}`,
             }))}
-            placeholder="Pilih Order"
+            placeholder="Pilih Pesanan"
             searchable={true}
-            searchPlaceholder="Cari order..."
+            searchPlaceholder="Cari pesanan..."
             className={formErrors.orderId ? "border-red-500" : ""}
           />
         </FormField>
@@ -685,7 +685,7 @@ export default function CreatePurchaseOrderPage() {
         <div className="mt-8">
           <div className="flex justify-between items-center mb-4">
             <h3 className="text-lg font-medium text-gray-700 dark:text-gray-300">
-              Item Purchase Order
+              Item Pesanan Pembelian
             </h3>
             <button
               type="button"

@@ -817,10 +817,10 @@ export default function CreateInvoicePage() {
           </FormField>
 
           {/* Purchase Order (Optional) */}
-          <FormField label="Purchase Order (Opsional)">
+          <FormField label="Pesanan Pembelian (Opsional)">
             <Select
               searchable={true}
-              searchPlaceholder="Cari order..."
+              searchPlaceholder="Cari pesanan..."
               value={formData.purchaseOrderId}
               onChange={(value: string) =>
                 handleInputChange("purchaseOrderId", value)
@@ -828,7 +828,7 @@ export default function CreateInvoicePage() {
               options={[
                 {
                   value: "",
-                  label: "Pilih Purchase Order",
+                  label: "Pilih Pesanan Pembelian",
                 },
                 ...availablePurchaseOrders.map(purchaseOrder => ({
                   value: purchaseOrder.id,

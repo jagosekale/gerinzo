@@ -220,7 +220,7 @@ export default function EditPurchaseOrderPage() {
         ]);
 
         if (!purchaseOrder) {
-          toast.error("Purchase Order tidak ditemukan");
+          toast.error("Pesanan Pembelian tidak ditemukan");
           router.push("/purchasing/daftar-po");
           return;
         }
@@ -234,7 +234,7 @@ export default function EditPurchaseOrderPage() {
         if (!["PENDING"].includes(purchaseOrder.status)) {
           setCanEdit(false);
           setEditBlockReason(
-            `Purchase Order dengan status ${formatPurchaseOrderStatus(
+            `Pesanan Pembelian dengan status ${formatPurchaseOrderStatus(
               purchaseOrder.status
             )} tidak dapat diedit`
           );
@@ -377,19 +377,19 @@ export default function EditPurchaseOrderPage() {
     const errors: PurchaseOrderFormErrors = {};
 
     if (!formData.code) {
-      errors.code = "Kode PO wajib diisi";
+      errors.code = "Kode Pesanan wajib diisi";
     }
     if (!formData.poDate) {
-      errors.poDate = "Tanggal PO wajib diisi";
+      errors.poDate = "Tanggal Pesanan wajib diisi";
     }
     // if (!formData.dateline) {
     //   errors.dateline = "Deadline wajib diisi";
     // } else if (new Date(formData.dateline) < new Date(formData.poDate)) {
-    //   errors.dateline = "Deadline tidak boleh lebih awal dari tanggal PO";
+    //   errors.dateline = "Deadline tidak boleh lebih awal dari tanggal pesanan";
     // }
     // Removed creatorId validation - automatically filled from session
     if (!formData.orderId) {
-      errors.orderId = "Order wajib dipilih";
+      errors.orderId = "Pesanan wajib dipilih";
     }
     if (
       formData.taxPercentage === undefined ||
@@ -456,7 +456,6 @@ export default function EditPurchaseOrderPage() {
           totalPrice,
         };
       });
-
 
       setFormData(prev => ({
         ...prev,
@@ -573,7 +572,7 @@ export default function EditPurchaseOrderPage() {
   const handleDelete = async () => {
     // Double-check if deletion is allowed
     if (!canDelete) {
-      toast.error(deleteReason || "Purchase Order tidak dapat dihapus");
+      toast.error(deleteReason || "Pesanan Pembelian tidak dapat dihapus");
       setShowDeleteModal(false);
       return;
     }
@@ -584,10 +583,10 @@ export default function EditPurchaseOrderPage() {
       const result = await deletePurchaseOrder(params.id as string);
 
       if (result.success) {
-        toast.success("Purchase Order berhasil dihapus!");
+        toast.success("Pesanan Pembelian berhasil dihapus!");
         router.push("/purchasing/daftar-po");
       } else {
-        toast.error(result.error || "Gagal menghapus Purchase Order");
+        toast.error(result.error || "Gagal menghapus Pesanan Pembelian");
       }
     } catch (error) {
       console.error("Error deleting PO:", error);
@@ -625,7 +624,7 @@ export default function EditPurchaseOrderPage() {
 
     // Prevent submission if PO cannot be edited
     if (!canEdit) {
-      toast.warning("Purchase Order ini tidak dapat diedit");
+      toast.warning("Pesanan Pembelian ini tidak dapat diedit");
       return;
     }
 
@@ -645,10 +644,10 @@ export default function EditPurchaseOrderPage() {
       });
 
       if (result.success) {
-        toast.success("Purchase Order berhasil diupdate!");
+        toast.success("Pesanan Pembelian berhasil diupdate!");
         router.push("/purchasing/daftar-po");
       } else {
-        toast.error(result.error || "Gagal mengupdate Purchase Order");
+        toast.error(result.error || "Gagal mengupdate Pesanan Pembelian");
       }
     } catch (error) {
       console.error("Error submitting form:", error);
@@ -679,7 +678,7 @@ export default function EditPurchaseOrderPage() {
       <ManagementHeader
         allowedRoles={["ADMIN", "OWNER", "WAREHOUSE"]}
         mainPageName="/purchasing/daftar-po"
-        headerTittle="Edit Permintaan Pembelian"
+        headerTittle="Edit Pesanan Pembelian"
       />
 
       <ManagementForm
@@ -710,7 +709,7 @@ export default function EditPurchaseOrderPage() {
               </div>
               <div className="ml-3">
                 <h3 className="text-sm font-medium text-yellow-800">
-                  Purchase Order Tidak Dapat Diedit
+                  Pesanan Pembelian Tidak Dapat Diedit
                 </h3>
                 <div className="mt-2 text-sm text-yellow-700">
                   <p>{editBlockReason}</p>
@@ -720,7 +719,7 @@ export default function EditPurchaseOrderPage() {
           </div>
         )}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <FormField label="Kode PO" errorMessage={formErrors.code}>
+          <FormField label="Kode Pesanan" errorMessage={formErrors.code}>
             <Input
               name="code"
               type="text"
@@ -729,7 +728,7 @@ export default function EditPurchaseOrderPage() {
               className="mt-1 block w-full bg-gray-100 cursor-default dark:bg-gray-800"
             />
           </FormField>
-          <FormField label="Tanggal PO" errorMessage={formErrors.poDate}>
+          <FormField label="Tanggal Pesanan" errorMessage={formErrors.poDate}>
             <InputDate
               value={new Date(formData.poDate)}
               onChange={value =>
@@ -743,7 +742,7 @@ export default function EditPurchaseOrderPage() {
         {/* Hidden field untuk Pembuat PO - diambil langsung dari session */}
         <input type="hidden" name="creatorId" value={formData.creatorId} />
 
-        <FormField label="Order Terkait" errorMessage={formErrors.orderId}>
+        <FormField label="Pesanan Terkait" errorMessage={formErrors.orderId}>
           {originalPO?.orderId ? (
             <div className="mt-1">
               <Input
@@ -752,13 +751,13 @@ export default function EditPurchaseOrderPage() {
                 value={
                   selectedOrder
                     ? `${selectedOrder.orderNumber} - ${selectedOrder.customer.name}`
-                    : "Order tidak ditemukan"
+                    : "Pesanan tidak ditemukan"
                 }
                 readOnly
                 className="bg-gray-100 cursor-default dark:bg-gray-800"
               />
               <div className="text-sm text-gray-500 mt-1">
-                Order sudah terkait dan tidak dapat diubah
+                Pesanan sudah terkait dan tidak dapat diubah
               </div>
             </div>
           ) : canEdit ? (
@@ -769,9 +768,9 @@ export default function EditPurchaseOrderPage() {
                 value: order.id,
                 label: `${order.orderNumber} - ${order.customer.name}`,
               }))}
-              placeholder="Pilih Order"
+              placeholder="Pilih Pesanan"
               searchable={true}
-              searchPlaceholder="Cari order..."
+              searchPlaceholder="Cari pesanan..."
               className={formErrors.orderId ? "border-red-500" : ""}
             />
           ) : (
@@ -848,7 +847,7 @@ export default function EditPurchaseOrderPage() {
         <div className="mt-8">
           <div className="flex justify-between items-center mb-4">
             <h3 className="text-lg font-medium text-gray-700 dark:text-gray-300">
-              Item Purchase Order
+              Item Pesanan Pembelian
             </h3>
             <button
               type="button"
@@ -1224,11 +1223,11 @@ export default function EditPurchaseOrderPage() {
         isOpen={showDeleteModal}
         onClose={() => setShowDeleteModal(false)}
         onConfirm={handleDelete}
-        title="Hapus Purchase Order"
+        title="Hapus Pesanan Pembelian"
         isLoading={isDeleting}
       >
         <p>
-          Apakah Anda yakin ingin menghapus Purchase Order ini? Tindakan ini
+          Apakah Anda yakin ingin menghapus Pesanan Pembelian ini? Tindakan ini
           tidak dapat dibatalkan.
         </p>
       </ConfirmationModal>
