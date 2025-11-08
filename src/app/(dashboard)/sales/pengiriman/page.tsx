@@ -15,7 +15,7 @@ const columns = [
     searchAccessor: "invoice.code", // Explicitly enable search for nested accessor
   },
   {
-    header: "Customer",
+    header: "Kustomer",
     accessor: "invoice.customer.name",
     searchAccessor: "invoice.customer.name", // Explicitly enable search for nested accessor
   },
@@ -29,15 +29,11 @@ const columns = [
         minimumFractionDigits: 0,
       }).format(value),
   },
-  {
-    header: "Tanggal Pengiriman",
-    accessor: "deliveryDate",
-    render: (value: Date) => formatDate(value),
-  },
-  {
-    header: "Helper",
-    accessor: "helper.name",
-  },
+  // {
+  //   header: "Tanggal Pengiriman",
+  //   accessor: "deliveryDate",
+  //   render: (value: Date) => formatDate(value),
+  // },
   {
     header: "Status",
     accessor: "status",

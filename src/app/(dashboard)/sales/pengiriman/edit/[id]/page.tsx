@@ -1466,19 +1466,18 @@ Alasan: ${returnReason}`,
                   </FormField>
 
                   <FormField label="Metode Pembayaran" required>
-                    <select
-                      className="dark:bg-gray-900 dark:text-gray-300"
-                      name="method"
+                    <Select
+                      options={[
+                        { value: "CASH", label: "Tunai" },
+                        { value: "TRANSFER_BANK", label: "Transfer Bank" },
+                        { value: "CHECK", label: "Cek" },
+                      ]}
                       value={paymentFormData.method}
-                      onChange={e =>
-                        handlePaymentInputChange("method", e.target.value)
+                      onChange={value =>
+                        handlePaymentInputChange("method", value)
                       }
-                    >
-                      <option value="">Pilih Metode Pembayaran</option>
-                      <option value="CASH">Tunai</option>
-                      <option value="TRANSFER_BANK">Transfer Bank</option>
-                      <option value="CHECK">Cek</option>
-                    </select>
+                      placeholder="Pilih Metode Pembayaran"
+                    />
                   </FormField>
                 </div>
 
@@ -1738,8 +1737,7 @@ Alasan: ${returnReason}`,
                   {delivery.status === "DELIVERED" && (
                     <div>
                       <p className="text-amber-600 dark:text-amber-400 mb-3">
-                        ⚠️ Anda masih bisa mengubah ke "Dikembalikan" atau
-                        "Dibatalkan" jika diperlukan.
+                        ⚠️ masih bisa dibatalkan jika diperlukan.
                       </p>
                     </div>
                   )}
@@ -1821,14 +1819,6 @@ Alasan: ${returnReason}`,
                             creditNote.creditNoteDate
                           ).toLocaleDateString("id-ID")}
                         </p>
-                        <div className="mt-2">
-                          <p className="text-lg font-bold text-red-600 dark:text-red-400">
-                            -{formatRupiah(creditNote.total)}
-                          </p>
-                          <p className="text-xs text-gray-500 dark:text-gray-400">
-                            Total Pengembalian
-                          </p>
-                        </div>
                       </div>
                       <div className="flex-shrink-0">
                         <Button
@@ -1866,7 +1856,7 @@ Alasan: ${returnReason}`,
                                     Produk
                                   </th>
                                   <th className="px-3 py-2 text-center text-gray-700 dark:text-gray-300 border-b border-gray-200 dark:border-gray-600">
-                                    Qty
+                                    Jumlah
                                   </th>
                                   <th className="px-3 py-2 text-right text-gray-700 dark:text-gray-300 border-b border-gray-200 dark:border-gray-600">
                                     Harga
@@ -1889,11 +1879,6 @@ Alasan: ${returnReason}`,
                                             {line.products?.name ||
                                               "Unknown Product"}
                                           </span>
-                                          {line.products?.code && (
-                                            <span className="text-xs text-gray-500 dark:text-gray-400">
-                                              Kode: {line.products.code}
-                                            </span>
-                                          )}
                                         </div>
                                       </td>
                                       <td className="px-3 py-2 text-center">
@@ -1920,33 +1905,42 @@ Alasan: ${returnReason}`,
                       )}
 
                     {/* Pengembalian Notes */}
-                    {creditNote.notes && (
+                    {creditNote.notes && creditNote.notes.trim() !== "" && (
                       <div className="mt-3 p-3 bg-gray-50 dark:bg-gray-700 rounded">
                         <p className="text-sm text-gray-700 dark:text-gray-300">
                           <strong>Catatan:</strong> {creditNote.notes}
                         </p>
                       </div>
                     )}
+
+                    <div className="mt-2 flex flex-wrap items-center gap-1">
+                      <p className="text-xs text-gray-500 dark:text-gray-400">
+                        Total Pengembalian:
+                      </p>
+                      <p className="text-base sm:text-lg font-bold text-red-600 dark:text-red-400">
+                        -{formatRupiah(creditNote.total)}
+                      </p>
+                    </div>
                   </div>
                 ))}
               </div>
 
               {/* Pengembalian Summary */}
               <div className="mt-4 p-3 bg-red-50 dark:bg-red-900/20 rounded-lg border border-red-200 dark:border-red-700">
-                <div className="flex justify-between items-center">
-                  <span className="font-semibold text-red-800 dark:text-red-200">
+                <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2">
+                  <span className="text-sm sm:text-base font-semibold text-red-800 dark:text-red-200">
                     Total Keseluruhan Pengembalian:
                   </span>
-                  <span className="text-xl font-bold text-red-600 dark:text-red-400">
+                  <span className="text-lg sm:text-xl font-bold text-red-600 dark:text-red-400">
                     -
                     {formatRupiah(
                       creditNotes.reduce((sum, cn) => sum + cn.total, 0)
                     )}
                   </span>
                 </div>
-                <p className="text-xs text-red-600 dark:text-red-400 mt-1">
+                {/* <p className="text-xs text-red-600 dark:text-red-400 mt-1">
                   Jumlah ini sudah dikurangkan dari total invoice
-                </p>
+                </p> */}
               </div>
 
               {/* Information about credit note deletion */}
@@ -2153,8 +2147,8 @@ Alasan: ${returnReason}`,
                 <h4 className="font-semibold text-lg mb-3 text-gray-800 dark:text-gray-200">
                   Pilih Item yang Akan Dikembalikan
                 </h4>
-
-                {/* <div className="mb-4 p-3 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg border border-yellow-200 dark:border-yellow-800">
+                {/* 
+                <div className="mb-4 p-3 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg border border-yellow-200 dark:border-yellow-800">
                   <p className="text-sm text-yellow-800 dark:text-yellow-200">
                     💡 <strong>Petunjuk:</strong> Masukkan quantity yang ingin
                     dikembalikan untuk setiap produk. Quantity tidak boleh
@@ -2164,11 +2158,10 @@ Alasan: ${returnReason}`,
                 </div> */}
 
                 {/* Action Buttons */}
-                <div className="mb-4 flex gap-2">
+                {/* <div className="mb-4 flex gap-2">
                   <button
                     type="button"
                     onClick={() => {
-                      // Select all items with full quantity from delivery items
                       const allItems =
                         delivery.deliveryItems
                           ?.filter(
@@ -2213,7 +2206,7 @@ Alasan: ${returnReason}`,
                   >
                     Reset
                   </button>
-                </div>
+                </div> */}
 
                 {delivery.deliveryItems && delivery.deliveryItems.length > 0 ? (
                   <>
@@ -2226,16 +2219,16 @@ Alasan: ${returnReason}`,
                               Produk
                             </th>
                             <th className="px-4 py-3 text-center text-sm font-semibold text-gray-700 dark:text-gray-300 w-24">
-                              Qty Dikirim
+                              Jumlah Dikirim
                             </th>
                             <th className="px-4 py-3 text-center text-sm font-semibold text-gray-700 dark:text-gray-300 w-24">
-                              Qty Sudah Return
+                              Jumlah Sudah Return
                             </th>
                             <th className="px-4 py-3 text-center text-sm font-semibold text-gray-700 dark:text-gray-300 w-24">
                               Tersedia Return
                             </th>
                             <th className="px-4 py-3 text-center text-sm font-semibold text-gray-700 dark:text-gray-300 w-32">
-                              Qty Dikembalikan
+                              Jumlah Dikembalikan
                             </th>
                             <th className="px-4 py-3 text-right text-sm font-semibold text-gray-700 dark:text-gray-300 w-28">
                               Harga Final
@@ -2509,7 +2502,7 @@ Alasan: ${returnReason}`,
                               {/* Return Quantity Input */}
                               <div className="bg-gray-50 dark:bg-gray-700 rounded-lg p-3">
                                 <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                  Qty Dikembalikan
+                                  Jumlah Dikembalikan
                                 </label>
                                 <div className="flex justify-center">
                                   <input

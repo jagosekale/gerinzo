@@ -586,7 +586,7 @@ export default function CreateManagementStockPage() {
                   </FormField>
 
                   <FormField
-                    label="Stok Saat Ini"
+                    label="Krat di Gudang"
                     errorMessage={formErrors.items?.[index]?.productId}
                   >
                     <Input
@@ -616,7 +616,7 @@ export default function CreateManagementStockPage() {
                       formData.status ===
                       ManagementStockStatus.OPNAME_ADJUSTMENT
                         ? "Selisih"
-                        : "Quantity"
+                        : "Jumlah (Krat)"
                     }`}
                     errorMessage={formErrors.items?.[index]?.quantity}
                   >

@@ -83,7 +83,7 @@ export async function createCreditNote(data: CreditNoteFormData) {
           taxAmount: totalTax,
           total,
           status: "POSTED", // Directly post the credit note
-          notes: data.notes || "Pengembalian barang dari pengiriman",
+          notes: data.notes,
           updatedAt: new Date(),
         },
       });
