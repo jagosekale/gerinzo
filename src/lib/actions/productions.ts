@@ -15,7 +15,7 @@ export type ProductionLogItemFormData = {
   productId: string;
   quantity: number;
   notes?: string;
-  salaryPerBottle?: number; // Gaji per botol untuk item ini
+  // salaryPerBottle removed - now fetched from Products model
 };
 
 export type ProductionLogFormData = {
@@ -123,7 +123,7 @@ export async function createProductionLog(data: ProductionLogFormData) {
 
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
-      const result = await db.$transaction(async tx => {
+      const result = await db.$transaction(async (tx) => {
         // Get current timestamp for more uniqueness
         const now = new Date();
         const currentMonth = (now.getMonth() + 1).toString().padStart(2, "0");
@@ -201,10 +201,15 @@ export async function createProductionLog(data: ProductionLogFormData) {
         }[] = [];
 
         for (const item of data.items) {
-          // Get current product stock and product details
+          // Get current product stock and product details including salaryPerBottle
           const product = await tx.products.findUnique({
             where: { id: item.productId },
-            select: { currentStock: true, name: true, bottlesPerCrate: true },
+            select: {
+              currentStock: true,
+              name: true,
+              bottlesPerCrate: true,
+              salaryPerBottle: true,
+            },
           });
 
           if (!product) {
@@ -214,14 +219,13 @@ export async function createProductionLog(data: ProductionLogFormData) {
           const previousStock = product.currentStock;
           const newStock = previousStock + item.quantity;
 
-          // Create production log item
+          // Create production log item (salaryPerBottle removed from here)
           const productionLogItem = await tx.productionItems.create({
             data: {
               quantity: item.quantity,
               productionLogId: productionLog.id,
               productId: item.productId,
               notes: item.notes || null,
-              salaryPerBottle: item.salaryPerBottle || 0,
             },
           });
 
@@ -246,8 +250,8 @@ export async function createProductionLog(data: ProductionLogFormData) {
             },
           });
 
-          // Calculate salary expense for this item
-          const salaryPerBottle = item.salaryPerBottle || 0;
+          // Calculate salary expense for this item using product's salaryPerBottle
+          const salaryPerBottle = product.salaryPerBottle || 0;
           if (salaryPerBottle > 0 && item.quantity > 0) {
             const bottlesPerCrate = product.bottlesPerCrate || 24;
             // If item.quantity represents crates produced
@@ -308,7 +312,7 @@ export async function createProductionLog(data: ProductionLogFormData) {
         error.message.includes("code") &&
         attempt < maxRetries
       ) {
-        await new Promise(resolve => setTimeout(resolve, 100 * attempt)); // Exponential backoff
+        await new Promise((resolve) => setTimeout(resolve, 100 * attempt)); // Exponential backoff
         continue; // Retry with new code
       }
 
@@ -338,7 +342,7 @@ export async function updateProductionLog(
   data: ProductionLogFormData
 ) {
   try {
-    const result = await db.$transaction(async tx => {
+    const result = await db.$transaction(async (tx) => {
       // Get existing production log with items
       const existingLog = await tx.productions.findUnique({
         where: { id },
@@ -409,7 +413,12 @@ export async function updateProductionLog(
       for (const item of data.items) {
         const product = await tx.products.findUnique({
           where: { id: item.productId },
-          select: { currentStock: true, name: true, bottlesPerCrate: true },
+          select: {
+            currentStock: true,
+            name: true,
+            bottlesPerCrate: true,
+            salaryPerBottle: true,
+          },
         });
 
         if (!product) {
@@ -425,7 +434,6 @@ export async function updateProductionLog(
             productionLogId: updatedLog.id,
             productId: item.productId,
             notes: item.notes || null,
-            salaryPerBottle: item.salaryPerBottle || 0,
           },
         });
 
@@ -448,8 +456,8 @@ export async function updateProductionLog(
           },
         });
 
-        // Calculate salary expense for this item
-        const salaryPerBottle = item.salaryPerBottle || 0;
+        // Calculate salary expense for this item using product's salaryPerBottle
+        const salaryPerBottle = product.salaryPerBottle || 0;
         if (salaryPerBottle > 0 && item.quantity > 0) {
           const bottlesPerCrate = product.bottlesPerCrate || 24;
           // If item.quantity represents crates produced
@@ -518,7 +526,7 @@ export async function updateProductionLog(
 // Delete production log
 export async function deleteProductionLog(id: string) {
   try {
-    const result = await db.$transaction(async tx => {
+    const result = await db.$transaction(async (tx) => {
       // Get production log with items
       const productionLog = await tx.productions.findUnique({
         where: { id },

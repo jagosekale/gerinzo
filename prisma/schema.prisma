@@ -76,6 +76,7 @@ model Products {
   code                 String                 @unique
   sellingPrice         Float?
   taxId                String?
+  salaryPerBottle      Float                  @default(0)
   credit_note_lines    credit_note_lines[]
   invoiceItems         InvoiceItems[]
   ManagementStockItems ManagementStockItems[]
@@ -87,8 +88,8 @@ model Products {
   salesReturnItems     SalesReturnItems[]
   stockMovements       StockMovements[]
   stockOpnameItems     StockOpnameItems[]
-  oldSwapItems         SwapDetails[]      @relation("OldSwapItem")
-  replacementSwapItems SwapDetails[]      @relation("ReplacementSwapItem")
+  oldSwapItems         SwapDetails[]          @relation("OldSwapItem")
+  replacementSwapItems SwapDetails[]          @relation("ReplacementSwapItem")
 
   @@map("products")
 }
@@ -524,7 +525,6 @@ model ProductionItems {
   productionLogId String
   productId       String
   notes           String?
-  salaryPerBottle Float            @default(0)
   product         Products         @relation(fields: [productId], references: [id])
   productionLog   Productions      @relation(fields: [productionLogId], references: [id], onDelete: Cascade)
   StockMovements  StockMovements[]
@@ -562,26 +562,26 @@ model ManagementStockItems {
 }
 
 model FieldVisit {
-  id           String    @id @default(cuid())
+  id           String     @id @default(cuid())
   customerId   String?
   storeId      String?
   storeName    String?
   storeAddress String?
-  visitDate    DateTime  @default(now())
-  checkInTime  DateTime  @default(now())
+  visitDate    DateTime   @default(now())
+  checkInTime  DateTime   @default(now())
   checkOutTime DateTime?
   latitude     Float
   longitude    Float
-  photos       String[]  @default([])
+  photos       String[]   @default([])
   notes        String?
   visitPurpose String
   result       String?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
   salesId      String
-  sales        Users     @relation(fields: [salesId], references: [id], onDelete: Cascade)
+  sales        Users      @relation(fields: [salesId], references: [id], onDelete: Cascade)
   customer     Customers? @relation(fields: [customerId], references: [id])
-  store        Store?    @relation(fields: [storeId], references: [id])
+  store        Store?     @relation(fields: [storeId], references: [id])
 
   @@map("field_visits")
 }
@@ -707,7 +707,7 @@ model Deliveries {
   returnReason  String?
   createdAt     DateTime        @default(now())
   updatedAt     DateTime        @updatedAt
-  swapId        String?         // Optional foreign key to Swaps
+  swapId        String? // Optional foreign key to Swaps
   helper        Users           @relation(fields: [helperId], references: [id])
   invoice       Invoices        @relation(fields: [invoiceId], references: [id])
   swap          Swaps?          @relation(fields: [swapId], references: [id])
@@ -735,22 +735,22 @@ model DeliveryItems {
 }
 
 model CompanyProfiles {
-  id                  String   @id @default(cuid())
-  name                String
-  address             String
-  city                String
-  phone               String?
-  owner               String
-  bankAccountNumber   String
-  bankAccountNumber2  String?
-  accountType1        String   @default("BCA")
-  accountType2        String?
-  accountHolderName1  String?
-  accountHolderName2  String?
-  isActive            Boolean  @default(true)
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
-  code                String   @unique
+  id                 String   @id @default(cuid())
+  name               String
+  address            String
+  city               String
+  phone              String?
+  owner              String
+  bankAccountNumber  String
+  bankAccountNumber2 String?
+  accountType1       String   @default("BCA")
+  accountType2       String?
+  accountHolderName1 String?
+  accountHolderName2 String?
+  isActive           Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  code               String   @unique
 
   @@map("company_profiles")
 }
@@ -955,8 +955,8 @@ model Swaps {
   swapDate       DateTime         @default(now())
   status         SwapStatus       @default(PENDING)
   notes          String?
-  difference     Float            @default(0) 
-  baseTotal      Float            @default(0) 
+  difference     Float            @default(0)
+  baseTotal      Float            @default(0)
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
   createdBy      String?
@@ -965,7 +965,7 @@ model Swaps {
   creator        Users?           @relation("SwapCreator", fields: [createdBy], references: [id])
   swapDetails    SwapDetails[]
   stockMovements StockMovements[]
-  deliveries     Deliveries[]     // Relation to Deliveries
+  deliveries     Deliveries[] // Relation to Deliveries
 
   @@map("swaps")
 }

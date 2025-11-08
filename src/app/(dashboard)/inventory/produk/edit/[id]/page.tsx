@@ -45,6 +45,7 @@ interface ProductFormData {
   categoryId: string;
   taxId: string;
   bottlesPerCrate: number | null;
+  salaryPerBottle: number;
 }
 
 interface ProductFormErrors {
@@ -61,6 +62,7 @@ interface ProductFormErrors {
   taxId?: string;
   isActive?: string;
   bottlesPerCrate?: string;
+  salaryPerBottle?: string;
 }
 
 interface Category {
@@ -111,6 +113,7 @@ export default function EditProductPage({ params }: EditProductPageProps) {
     categoryId: "",
     taxId: "",
     bottlesPerCrate: null,
+    salaryPerBottle: 0,
   });
 
   const [formErrors, setFormErrors] = useState<ProductFormErrors>({});
@@ -126,7 +129,7 @@ export default function EditProductPage({ params }: EditProductPageProps) {
           getActiveCategories(),
           getActiveTaxForProducts(),
         ]);
-        const mappedCategories = categoriesData.map(cat => ({
+        const mappedCategories = categoriesData.map((cat) => ({
           id: cat.id,
           name: cat.name,
           isActive: cat.isActive,
@@ -152,6 +155,7 @@ export default function EditProductPage({ params }: EditProductPageProps) {
             categoryId: productData.categoryId,
             taxId: (productData as any).taxId || "",
             bottlesPerCrate: productData.bottlesPerCrate,
+            salaryPerBottle: (productData as any).salaryPerBottle || 0,
           });
           // Fetch stock movements for this product
           const stockMovementsRes = await getStockMovements(1, 100, {
@@ -178,7 +182,7 @@ export default function EditProductPage({ params }: EditProductPageProps) {
   // Auto-sync: price follows sellingPrice
   useEffect(() => {
     if (formData.sellingPrice > 0) {
-      setFormData(prev => ({ ...prev, price: formData.sellingPrice }));
+      setFormData((prev) => ({ ...prev, price: formData.sellingPrice }));
     }
   }, [formData.sellingPrice]);
 
@@ -231,6 +235,7 @@ export default function EditProductPage({ params }: EditProductPageProps) {
         categoryId: formData.categoryId,
         taxId: formData.taxId || undefined,
         bottlesPerCrate: formData.bottlesPerCrate,
+        salaryPerBottle: formData.salaryPerBottle,
       });
 
       if (result.success) {
@@ -272,7 +277,7 @@ export default function EditProductPage({ params }: EditProductPageProps) {
     }
   };
 
-  const categoryOptions = categories.map(cat => ({
+  const categoryOptions = categories.map((cat) => ({
     value: cat.id,
     label: cat.name,
   }));
@@ -362,7 +367,7 @@ export default function EditProductPage({ params }: EditProductPageProps) {
             name="code"
             placeholder="Masukkan kode produk"
             value={formData.code}
-            onChange={e => handleInputChange("code", e.target.value)}
+            onChange={(e) => handleInputChange("code", e.target.value)}
             disabled={isSubmitting}
             className={formErrors.code ? "border-red-500" : ""}
           />
@@ -379,7 +384,7 @@ export default function EditProductPage({ params }: EditProductPageProps) {
             name="name"
             placeholder="Masukkan nama produk"
             value={formData.name}
-            onChange={e => handleInputChange("name", e.target.value)}
+            onChange={(e) => handleInputChange("name", e.target.value)}
             maxLength={100}
           />
         </FormField>
@@ -393,7 +398,7 @@ export default function EditProductPage({ params }: EditProductPageProps) {
             name="description"
             value={formData.description}
             placeholder="Masukkan deskripsi produk (opsional)"
-            onChange={e => handleInputChange("description", e.target.value)}
+            onChange={(e) => handleInputChange("description", e.target.value)}
             maxLength={500}
             rows={4}
           />
@@ -414,7 +419,7 @@ export default function EditProductPage({ params }: EditProductPageProps) {
               name="unit"
               placeholder="contoh: pcs, kg, liter"
               value={formData.unit}
-              onChange={e => handleInputChange("unit", e.target.value)}
+              onChange={(e) => handleInputChange("unit", e.target.value)}
               maxLength={20}
             />
           </FormField>
@@ -429,7 +434,7 @@ export default function EditProductPage({ params }: EditProductPageProps) {
               name="bottlesPerCrate"
               placeholder="Jumlah botol per krat (opsional)"
               value={formData.bottlesPerCrate?.toString() || ""}
-              onChange={e =>
+              onChange={(e) =>
                 handleInputChange(
                   "bottlesPerCrate",
                   parseInt(e.target.value) || null
@@ -441,6 +446,31 @@ export default function EditProductPage({ params }: EditProductPageProps) {
         </div>
 
         <FormField
+          label="Gaji per Botol (Rp)"
+          htmlFor="salaryPerBottle"
+          errorMessage={formErrors.salaryPerBottle}
+        >
+          <Input
+            format="rupiah"
+            type="number"
+            name="salaryPerBottle"
+            placeholder="Masukkan gaji per botol"
+            value={formData.salaryPerBottle.toString()}
+            onChange={(e) =>
+              handleInputChange(
+                "salaryPerBottle",
+                parseFloat(e.target.value) || 0
+              )
+            }
+            min="0"
+            step="1"
+          />
+          <p className="text-xs text-gray-500 mt-1">
+            Gaji karyawan per botol yang akan dihitung otomatis saat produksi
+          </p>
+        </FormField>
+
+        <FormField
           label="Kategori"
           htmlFor="categoryId"
           required
@@ -449,7 +479,7 @@ export default function EditProductPage({ params }: EditProductPageProps) {
           <Select
             options={categoryOptions}
             value={formData.categoryId}
-            onChange={value => handleInputChange("categoryId", value)}
+            onChange={(value) => handleInputChange("categoryId", value)}
             placeholder="— Pilih Kategori —"
           />
         </FormField>
@@ -466,7 +496,7 @@ export default function EditProductPage({ params }: EditProductPageProps) {
               type="number"
               name="cost"
               value={formData.cost.toString()}
-              onChange={e =>
+              onChange={(e) =>
                 handleInputChange("cost", parseFloat(e.target.value) || 0)
               }
               min="0"
@@ -486,7 +516,7 @@ export default function EditProductPage({ params }: EditProductPageProps) {
             type="number"
             name="sellingPrice"
             value={formData.sellingPrice.toString()}
-            onChange={e =>
+            onChange={(e) =>
               handleInputChange("sellingPrice", parseFloat(e.target.value) || 0)
             }
             min="0"
@@ -509,7 +539,7 @@ export default function EditProductPage({ params }: EditProductPageProps) {
               name="minStock"
               placeholder="0"
               value={formData.minStock.toString()}
-              onChange={e =>
+              onChange={(e) =>
                 handleInputChange("minStock", parseInt(e.target.value) || 0)
               }
               min="0"
@@ -526,7 +556,7 @@ export default function EditProductPage({ params }: EditProductPageProps) {
               name="currentStock"
               placeholder="0"
               value={formData.currentStock.toString()}
-              onChange={e =>
+              onChange={(e) =>
                 handleInputChange("currentStock", parseInt(e.target.value) || 0)
               }
               min="0"

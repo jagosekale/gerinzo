@@ -41,6 +41,7 @@ export type ProductFormData = {
   categoryId: string;
   taxId?: string;
   bottlesPerCrate?: number | null;
+  salaryPerBottle?: number;
 };
 
 export type ProductWithCategory = Products & {
@@ -117,6 +118,7 @@ export async function createProduct(data: ProductFormData) {
       isActive: data.isActive,
       categoryId: data.categoryId,
       bottlesPerCrate: data.bottlesPerCrate || undefined,
+      salaryPerBottle: data.salaryPerBottle || 0,
     };
 
     // Add new fields if they exist in the schema
@@ -161,6 +163,7 @@ export async function updateProduct(id: string, data: ProductFormData) {
       isActive: data.isActive,
       categoryId: data.categoryId,
       bottlesPerCrate: data.bottlesPerCrate || undefined,
+      salaryPerBottle: data.salaryPerBottle || 0,
     };
 
     // Add new fields if they exist in the schema

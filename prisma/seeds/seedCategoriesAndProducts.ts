@@ -2,7 +2,6 @@ import { PrismaClient } from "@prisma/client";
 import { v4 as uuid } from "uuid";
 
 export async function seedCategoriesAndProducts(prisma: PrismaClient) {
-
   // Get active tax
   const activeTax = await prisma.taxs.findFirst({
     where: { isActive: true },
@@ -38,6 +37,7 @@ export async function seedCategoriesAndProducts(prisma: PrismaClient) {
       minStock: 20,
       currentStock: 100,
       bottlesPerCrate: 12, // 12 botol per krat untuk ukuran di bawah 800ml
+      salaryPerBottle: 100, // Rp 100 per botol
       categoryId: oilCategory.id,
       taxId: activeTax.id, // Link to active tax
       updatedAt: new Date(),
@@ -54,6 +54,7 @@ export async function seedCategoriesAndProducts(prisma: PrismaClient) {
       minStock: 20,
       currentStock: 100,
       bottlesPerCrate: 12, // 12 botol per krat untuk ukuran di bawah 800ml
+      salaryPerBottle: 150, // Rp 150 per botol
       categoryId: oilCategory.id,
       taxId: activeTax.id, // Link to active tax
       updatedAt: new Date(),
@@ -70,6 +71,7 @@ export async function seedCategoriesAndProducts(prisma: PrismaClient) {
       minStock: 15,
       currentStock: 100,
       bottlesPerCrate: 24, // 24 botol per krat untuk ukuran 800ml ke atas
+      salaryPerBottle: 200, // Rp 200 per botol
       categoryId: oilCategory.id,
       taxId: activeTax.id, // Link to active tax
       updatedAt: new Date(),
@@ -86,6 +88,7 @@ export async function seedCategoriesAndProducts(prisma: PrismaClient) {
       minStock: 15,
       currentStock: 100,
       bottlesPerCrate: 24, // 24 botol per krat untuk ukuran 800ml ke atas
+      salaryPerBottle: 250, // Rp 250 per botol
       categoryId: oilCategory.id,
       taxId: activeTax.id, // Link to active tax
       updatedAt: new Date(),
@@ -102,6 +105,7 @@ export async function seedCategoriesAndProducts(prisma: PrismaClient) {
       minStock: 15,
       currentStock: 100,
       bottlesPerCrate: 24, // 24 botol per krat untuk ukuran 800ml ke atas
+      salaryPerBottle: 300, // Rp 300 per botol
       categoryId: oilCategory.id,
       taxId: activeTax.id, // Link to active tax
       updatedAt: new Date(),
@@ -118,6 +122,7 @@ export async function seedCategoriesAndProducts(prisma: PrismaClient) {
       minStock: 15,
       currentStock: 100,
       bottlesPerCrate: 24, // 24 botol per krat untuk ukuran 800ml ke atas
+      salaryPerBottle: 250, // Rp 250 per botol
       categoryId: oilCategory.id,
       taxId: activeTax.id, // Link to active tax
       updatedAt: new Date(),

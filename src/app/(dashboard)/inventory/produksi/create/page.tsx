@@ -27,7 +27,7 @@ interface ProductionLogItemFormData {
   productId: string;
   quantity: number;
   notes?: string;
-  salaryPerBottle?: number; // Gaji per botol untuk item ini
+  // salaryPerBottle removed - now fetched from Products model
 }
 
 interface ProductionLogFormData {
@@ -47,7 +47,6 @@ interface ProductionLogFormErrors {
       productId?: string;
       quantity?: string;
       notes?: string;
-      salaryPerBottle?: string;
     };
   };
 }
@@ -81,7 +80,7 @@ export default function CreateProductionLogPage() {
     productionDate: new Date().toISOString().split("T")[0],
     notes: "",
     producedById: user?.id || "",
-    items: [{ productId: "", quantity: 0, notes: "", salaryPerBottle: 0 }],
+    items: [{ productId: "", quantity: 0, notes: "" }],
   });
 
   const [formErrors, setFormErrors] = useState<ProductionLogFormErrors>({});
@@ -103,12 +102,8 @@ export default function CreateProductionLogPage() {
         }));
       } catch (error: any) {
         console.error("Error fetching initial data:", error);
-        setErrorLoadingData(
-          error.message || "Gagal memuat data awal."
-        );
-        toast.error(
-          error.message || "Gagal memuat data awal."
-        );
+        setErrorLoadingData(error.message || "Gagal memuat data awal.");
+        toast.error(error.message || "Gagal memuat data awal.");
         // Reset form on error
         setFormData({
           productionDate: new Date().toISOString().split("T")[0],
@@ -216,10 +211,7 @@ export default function CreateProductionLogPage() {
   const addItem = () => {
     setFormData({
       ...formData,
-      items: [
-        ...formData.items,
-        { productId: "", quantity: 0, notes: "", salaryPerBottle: 0 },
-      ],
+      items: [...formData.items, { productId: "", quantity: 0, notes: "" }],
     });
   };
 
@@ -256,7 +248,7 @@ export default function CreateProductionLogPage() {
           productId: item.productId,
           quantity: Number(item.quantity),
           notes: item.notes || undefined,
-          salaryPerBottle: Number(item.salaryPerBottle),
+          // salaryPerBottle removed - now fetched from Products model in backend
         })),
       });
 
@@ -387,7 +379,7 @@ export default function CreateProductionLogPage() {
                 )}
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <FormField
                   label="Produk"
                   errorMessage={formErrors.items?.[index]?.productId}
@@ -456,29 +448,6 @@ export default function CreateProductionLogPage() {
                         parseFloat(e.target.value) || 0
                       )
                     }
-                    placeholder="0"
-                  />
-                </FormField>
-
-                <FormField
-                  label="Gaji Karyawan/Botol (Rp)"
-                  errorMessage={formErrors.items?.[index]?.salaryPerBottle}
-                >
-                  <Input
-                    type="number"
-                    name={`salaryPerBottle-${index}`}
-                    min="0"
-                    step="1"
-                    value={item.salaryPerBottle?.toString() || ""}
-                    onChange={(e) => {
-                      const value = e.target.value;
-                      handleItemChange(
-                        index,
-                        "salaryPerBottle",
-                        value === "" ? 0 : parseFloat(value)
-                      );
-                    }}
-                    errorMessage={formErrors.items?.[index]?.salaryPerBottle}
                     placeholder="0"
                   />
                 </FormField>
