@@ -716,15 +716,15 @@ export default function CreateInvoicePage() {
           totalAmount: formData.totalAmount,
 
           // Bank Info & Terms
-          bankInfo: companyProfile?.bankAccountNumber
-            ? `${companyProfile.accountType1 || "BCA"} ${
-                companyProfile.bankAccountNumber
-              } a.n. ${companyProfile.name}`
-            : "BCA 1855999911 a.n. CV HM Jaya Berkah",
-          bankInfo2:
-            companyProfile?.bankAccountNumber2 && companyProfile.accountType2
-              ? `${companyProfile.accountType2} ${companyProfile.bankAccountNumber2} a.n. ${companyProfile.name}`
-              : undefined,
+          bankInfo: companyProfile?.bankAccountNumber || "1855999911",
+          bankInfo2: companyProfile?.bankAccountNumber2 || undefined,
+          accountType1: companyProfile?.accountType1 || "BCA",
+          accountType2: companyProfile?.accountType2 || undefined,
+          accountHolderName1:
+            companyProfile?.accountHolderName1 ||
+            companyProfile?.name ||
+            "CV HM Jaya Berkah",
+          accountHolderName2: companyProfile?.accountHolderName2 || undefined,
 
           // Representative
           representative: companyProfile?.owner || "LAILATUL QAMARIYAH",

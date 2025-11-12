@@ -43,6 +43,10 @@ export type InvoiceData = {
   // Bank Info & Terms
   bankInfo: string;
   bankInfo2?: string; // Optional second bank account
+  accountType1?: string; // Bank type for first account
+  accountType2?: string; // Bank type for second account
+  accountHolderName1?: string; // Account holder name for first account
+  accountHolderName2?: string; // Account holder name for second account
 
   // Representative
   representative: string;
@@ -173,7 +177,7 @@ export function generateInvoicePdf(data: InvoiceData) {
 
   y += 25;
   // Tabel Header
-  doc.setFont("helvetica", "bold").setFontSize(10);
+  doc.setFont("helvetica", "normal").setFontSize(10); // Changed from "bold" to "normal"
   const tableX = left;
   const tableWidth = pageWidth - left - left;
   const col1X = tableX;
@@ -185,9 +189,9 @@ export function generateInvoicePdf(data: InvoiceData) {
   const col7X = tableX + 390;
   const tableEndX = pageWidth - left;
 
-  // Header background (optional light gray)
-  doc.setFillColor(245, 245, 245);
-  doc.rect(tableX, y - 10, tableWidth, 20, "F");
+  // Header background removed - no fill color
+  // doc.setFillColor(245, 245, 245);
+  // doc.rect(tableX, y - 10, tableWidth, 20, "F");
 
   // Header text
   doc.text("No", col1X + 5, y);
@@ -394,12 +398,24 @@ export function generateInvoicePdf(data: InvoiceData) {
   doc.setFont("helvetica", "normal").setFontSize(10);
   doc.text("Transfer ke:", left, y);
   y += 13;
-  doc.text(data.bankInfo, left + 20, y); // Added 20pt indentation
+
+  // Format first bank account with account holder name and type
+  const bankInfo1 = data.accountHolderName1
+    ? `${data.accountType1 || "BCA"} - ${data.bankInfo} a/n ${
+        data.accountHolderName1
+      }`
+    : data.bankInfo;
+  doc.text(bankInfo1, left + 20, y);
   y += 13;
 
   // Display second bank account if available
   if (data.bankInfo2) {
-    doc.text(data.bankInfo2, left + 20, y);
+    const bankInfo2 = data.accountHolderName2
+      ? `${data.accountType2 || ""} - ${data.bankInfo2} a/n ${
+          data.accountHolderName2
+        }`
+      : data.bankInfo2;
+    doc.text(bankInfo2, left + 20, y);
     y += 13;
   }
 
