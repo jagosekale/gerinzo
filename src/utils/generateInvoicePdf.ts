@@ -81,12 +81,12 @@ export function generateInvoicePdf(data: InvoiceData) {
   let y = 50;
 
   // Invoice title at the top center
-  doc.setFont("helvetica", "bold").setFontSize(18);
+  doc.setFont("helvetica", "normal").setFontSize(18);
   doc.text("INVOICE", pageWidth / 2, y, { align: "center" });
   y += 30;
 
   // Header left (Company Info)
-  doc.setFont("helvetica", "bold").setFontSize(13);
+  doc.setFont("helvetica", "normal").setFontSize(13);
   doc.text(data.companyName, left, y);
   doc.setFont("helvetica", "normal").setFontSize(10);
   y += 14;
@@ -143,29 +143,29 @@ export function generateInvoicePdf(data: InvoiceData) {
   // Header right (Invoice Info)
   const rightX = pageWidth - 250; // Moved more to the left
   let yR = 80; // Adjusted to start below the INVOICE title
-  doc.setFont("helvetica", "bold").setFontSize(10);
+  doc.setFont("helvetica", "normal").setFontSize(10);
   doc.text("No. Invoice   ", rightX, yR);
   doc.setFont("helvetica", "normal");
   doc.text(data.invoiceNo, rightX + 80, yR);
   yR += 13;
-  doc.setFont("helvetica", "bold");
+  doc.setFont("helvetica", "normal");
   doc.text("Tanggal Order   ", rightX, yR);
   doc.setFont("helvetica", "normal");
   doc.text(data.invoiceDate, rightX + 80, yR);
   yR += 13;
-  doc.setFont("helvetica", "bold");
+  doc.setFont("helvetica", "normal");
   doc.text("Jatuh Tempo   ", rightX, yR);
   doc.setFont("helvetica", "normal");
   doc.text(paymentTerms, rightX + 80, yR);
   yR += 13;
-  doc.setFont("helvetica", "bold");
+  doc.setFont("helvetica", "normal");
   doc.text("Quo. No   ", rightX, yR);
   doc.setFont("helvetica", "normal");
   doc.text(data.quotationNo || "-", rightX + 80, yR);
 
   y += 20;
   // Customer Info
-  doc.setFont("helvetica", "bold").setFontSize(10);
+  doc.setFont("helvetica", "normal").setFontSize(10);
   doc.text("Ditujukan Kepada:", left, y);
   y += 12;
   doc.setFont("helvetica", "normal");
@@ -218,7 +218,7 @@ export function generateInvoicePdf(data: InvoiceData) {
   doc.line(col7X, y - 19, col7X, y); // After Potongan
   doc.line(tableEndX, y - 19, tableEndX, y); // Right border
 
-  y += 13;
+  y += 8; // Reduced from 13 to 8 to decrease gap
   doc.setFont("helvetica", "normal");
 
   // Tabel Body
@@ -227,7 +227,7 @@ export function generateInvoicePdf(data: InvoiceData) {
     const currentRowY = y;
 
     // Row content
-    doc.text((i + 1).toString(), col1X + 5, y);
+    doc.text((i + 1).toString(), col1X + 5, y + 3); // No - dengan offset ke bawah
 
     // Deskripsi dengan text wrapping (maksimal 25 karakter per baris)
     const description = item.description;
@@ -247,18 +247,18 @@ export function generateInvoicePdf(data: InvoiceData) {
         }
       }
 
-      doc.text(line1, col2X + 5, y);
+      doc.text(line1, col2X + 5, y + 3);
       if (line2) {
-        doc.text(line2, col2X + 5, y + 12);
+        doc.text(line2, col2X + 5, y + 15); // 3 + 12 = 15
         rowHeight = baseRowHeight + 12; // Tinggi baris bertambah jika ada baris kedua
       }
     } else {
-      doc.text(description, col2X + 5, y);
+      doc.text(description, col2X + 5, y + 3);
     }
 
-    doc.text(item.totalBottles.toString(), col3X + 5, y); // Jumlah = totalBottles (total botol)
-    doc.text(item.crates.toString(), col4X + 5, y); // Krat = crates (jumlah krat)
-    doc.text(formatRupiah(item.pricePerCrate), col5X + 5, y, {
+    doc.text(item.totalBottles.toString(), col3X + 5, y + 3); // Jumlah - dengan offset ke bawah
+    doc.text(item.crates.toString(), col4X + 5, y + 3); // Krat - dengan offset ke bawah
+    doc.text(formatRupiah(item.pricePerCrate), col5X + 5, y + 3, {
       align: "left",
     });
 
@@ -269,9 +269,9 @@ export function generateInvoicePdf(data: InvoiceData) {
           ? `${item.discount}%`
           : formatRupiah(item.discount)
         : "-";
-    doc.text(discountText, col6X + 5, y, { align: "left" });
+    doc.text(discountText, col6X + 5, y + 3, { align: "left" });
 
-    doc.text(formatRupiah(item.total), col7X + 5, y, { align: "left" });
+    doc.text(formatRupiah(item.total), col7X + 5, y + 3, { align: "left" });
 
     // Row borders dengan tinggi yang menyesuaikan
     const rowBottomY = currentRowY + rowHeight - baseRowHeight + 7;
@@ -306,8 +306,8 @@ export function generateInvoicePdf(data: InvoiceData) {
 
   // Subtotal row
   doc.setFont("helvetica", "normal");
-  doc.text("Subtotal", col4X + 5, y);
-  doc.text(formatRupiah(subtotal), col7X + 5, y, { align: "left" });
+  doc.text("Subtotal", col4X + 5, y + 3);
+  doc.text(formatRupiah(subtotal), col7X + 5, y + 3, { align: "left" });
 
   // Subtotal row borders
   doc.setLineWidth(0.3);
@@ -329,8 +329,8 @@ export function generateInvoicePdf(data: InvoiceData) {
         ? (subtotal * discount) / 100
         : discount;
 
-    doc.text(discountText, col4X + 5, y);
-    doc.text(`-${formatRupiah(discountAmount)}`, col7X + 5, y, {
+    doc.text(discountText, col4X + 5, y + 3);
+    doc.text(`-${formatRupiah(discountAmount)}`, col7X + 5, y + 3, {
       align: "left",
     });
 
@@ -349,8 +349,8 @@ export function generateInvoicePdf(data: InvoiceData) {
       ? `Pajak (${data.taxPercentage}%)`
       : "Pajak";
 
-    doc.text(taxText, col4X + 5, y);
-    doc.text(formatRupiah(tax), col7X + 5, y, { align: "left" });
+    doc.text(taxText, col4X + 5, y + 3);
+    doc.text(formatRupiah(tax), col7X + 5, y + 3, { align: "left" });
 
     // Tax row borders
     doc.setLineWidth(0.3);
@@ -363,8 +363,8 @@ export function generateInvoicePdf(data: InvoiceData) {
 
   // Shipping cost row (if exists)
   if (shippingCost >= 0) {
-    doc.text("Biaya Kirim", col4X + 5, y);
-    doc.text(formatRupiah(shippingCost), col7X + 5, y, { align: "left" });
+    doc.text("Biaya Kirim", col4X + 5, y + 3);
+    doc.text(formatRupiah(shippingCost), col7X + 5, y + 3, { align: "left" });
 
     // Shipping row borders
     doc.setLineWidth(0.3);
@@ -376,9 +376,9 @@ export function generateInvoicePdf(data: InvoiceData) {
   }
 
   // Final total row
-  doc.setFont("helvetica", "bold");
-  doc.text("TOTAL", col4X + 5, y);
-  doc.text(formatRupiah(data.totalAmount), col7X + 5, y, { align: "left" });
+  doc.setFont("helvetica", "normal");
+  doc.text("TOTAL", col4X + 5, y + 3);
+  doc.text(formatRupiah(data.totalAmount), col7X + 5, y + 3, { align: "left" });
 
   // Add PPN notice in the same row as TOTAL
   y += 12;
@@ -421,7 +421,7 @@ export function generateInvoicePdf(data: InvoiceData) {
 
   // TTD & Penutup
   y += 45;
-  doc.setFont("helvetica", "bold");
+  doc.setFont("helvetica", "normal");
   doc.text("Admin " + data.companyName, pageWidth - 180, y);
   y += 45; // Increased space for signature
   doc.setFont("helvetica", "normal");
