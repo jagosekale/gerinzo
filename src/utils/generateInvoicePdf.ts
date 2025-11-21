@@ -342,7 +342,7 @@ export function generateInvoicePdf(data: InvoiceData) {
 
   doc.setFont("helvetica", "normal").setFontSize(10);
   doc.text("Transfer ke:", left, y);
-  y += 13;
+  y += 15;
 
   const bankInfo1 = data.accountHolderName1
     ? `${data.accountType1 || "BCA"} - ${data.bankInfo} a/n ${
@@ -353,6 +353,7 @@ export function generateInvoicePdf(data: InvoiceData) {
   y += 13;
 
   if (data.bankInfo2) {
+    y += 4; // Additional spacing between bank accounts
     const bankInfo2 = data.accountHolderName2
       ? `${data.accountType2 || ""} - ${data.bankInfo2} a/n ${
           data.accountHolderName2
@@ -363,8 +364,8 @@ export function generateInvoicePdf(data: InvoiceData) {
   }
 
   y += 45;
-  // Customer signature on the left, Admin signature on the right
-  doc.text(data.customerName, pageWidth - 350, y);
+  // Receiver signature on the left, Admin signature on the right
+  doc.text("Penerima", pageWidth - 350, y);
   doc.text("Admin " + data.companyName, pageWidth - 180, y);
   y += 45;
   doc.text("", pageWidth - 350, y);
