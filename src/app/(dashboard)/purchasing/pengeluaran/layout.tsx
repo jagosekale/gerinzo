@@ -6,6 +6,8 @@ import { getExpenses, ExpenseWithDetails } from "@/lib/actions/expenses";
 import { DataProvider } from "@/contexts/StaticData";
 import { Toaster } from "sonner";
 
+export const dynamic = "force-dynamic";
+
 export default async function ExpenseLayout({
   children,
 }: Readonly<{

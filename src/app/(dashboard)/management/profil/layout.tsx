@@ -6,6 +6,8 @@ import { getCompanyProfiles } from "@/lib/actions/company-profiles";
 import { DataProvider } from "@/contexts/StaticData";
 import { Toaster } from "sonner";
 
+export const dynamic = "force-dynamic";
+
 export default async function ProfilLayout({
   children,
 }: Readonly<{

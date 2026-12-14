@@ -6,6 +6,8 @@ import { getCancelableInvoices } from "@/lib/actions/invoices";
 import { DataProvider } from "@/contexts/StaticData";
 import { Toaster } from "sonner";
 
+export const dynamic = "force-dynamic";
+
 export default async function InvoiceCancellationLayout({
   children,
 }: Readonly<{

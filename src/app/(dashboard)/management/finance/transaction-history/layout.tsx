@@ -3,6 +3,8 @@ import { DataProvider } from "@/contexts/StaticData";
 import { Toaster } from "sonner";
 import { Metadata } from "next";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Riwayat Transaksi | Finance Management",
   description: "Kelola riwayat transaksi lengkap dari order hingga pembayaran",

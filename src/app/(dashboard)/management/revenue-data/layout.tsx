@@ -3,6 +3,8 @@ import { getRevenueAnalytics } from "@/lib/actions/revenue-analytics";
 import { DataProvider } from "@/contexts/StaticData";
 import { Toaster } from "sonner";
 
+export const dynamic = "force-dynamic";
+
 export default async function RevenueDataLayout({
   children,
 }: Readonly<{
