@@ -6,6 +6,8 @@ import { getStockOpnames } from "@/lib/actions/stockOpnames";
 import { DataProvider } from "@/contexts/StaticData";
 import { Toaster } from "sonner";
 
+export const dynamic = "force-dynamic";
+
 export default async function StokOpnameLayout({
   children,
 }: Readonly<{
