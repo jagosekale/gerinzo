@@ -6,6 +6,8 @@ import { getManagementStocks } from "@/lib/actions/managementStocks";
 import { DataProvider } from "@/contexts/StaticData";
 import { Toaster } from "sonner";
 
+export const dynamic = "force-dynamic";
+
 export default async function ManajemenStokLayout({
   children,
 }: Readonly<{

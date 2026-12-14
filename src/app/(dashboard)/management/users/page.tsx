@@ -1,6 +1,8 @@
 import { ManagementContent, ManagementHeader } from "@/components/ui";
 import { getUsers } from "@/lib/actions/user";
 
+export const dynamic = "force-dynamic";
+
 // Columns Definition
 const columns = [
   { header: "Name", accessor: "name" },

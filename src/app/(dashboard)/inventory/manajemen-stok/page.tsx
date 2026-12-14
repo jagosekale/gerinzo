@@ -32,8 +32,8 @@ const columns = [
           {value === "IN"
             ? "Adjustment In"
             : value === "OUT"
-            ? "Adjustment Out"
-            : value}
+              ? "Adjustment Out"
+              : value}
         </span>
       );
     },
