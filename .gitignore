@@ -43,6 +43,18 @@ next-env.d.ts
 
 /src/generated/prisma
 
-/prisma/migrations/*
+# /prisma/migrations/*
 /prisma/seed.ts
 /.vs
+
+# Prisma generated client
+/generated/prisma/
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Dependencies
+/node_modules
+/.next
