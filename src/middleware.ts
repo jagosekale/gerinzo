@@ -1,7 +1,10 @@
 // middleware.ts
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { auth } from "@/lib/auth";
+import NextAuth from "next-auth";
+import { authConfig } from "@/lib/auth.config";
+
+const { auth } = NextAuth(authConfig);
 
 export default async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -13,7 +16,7 @@ export default async function middleware(request: NextRequest) {
 
   // --- 1. Handle unauthenticated users ---
   if (
-    !session &&
+    (!session || !session.user) &&
     !pathname.startsWith("/sign-in") &&
     !pathname.startsWith("/sign-up") &&
     !pathname.startsWith("/api/") &&
@@ -90,7 +93,7 @@ export default async function middleware(request: NextRequest) {
 
   // --- 4. Prevent authenticated users from accessing auth pages ---
   if (
-    session &&
+    session?.user?.role &&
     (pathname.startsWith("/sign-in") || pathname.startsWith("/sign-up"))
   ) {
     const defaultPath = getDefaultRedirectPath(session.user.role);
@@ -98,7 +101,7 @@ export default async function middleware(request: NextRequest) {
   }
 
   // --- 5. Sub-Module Role-Based Access Control ---
-  if (session) {
+  if (session?.user?.role) {
     const userRole = session.user.role;
 
     // Find the most specific matching path

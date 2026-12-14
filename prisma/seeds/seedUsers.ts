@@ -1,7 +1,7 @@
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient, Users } from "../../generated/prisma/client";
 import { v4 as uuid } from "uuid";
 
-export async function seedUsers(prisma: PrismaClient) {
+export async function seedUsers(prisma: PrismaClient): Promise<Users[]> {
   const usersToCreate = [
     {
       id: "owner123",

@@ -15,7 +15,7 @@ import {
   toggleCategoryStatus,
 } from "@/lib/actions/categories";
 import { useRouter, useParams } from "next/navigation";
-import { Categories } from "@prisma/client";
+import type { Categories } from "@/generated/prisma/browser";
 import { useSharedData } from "@/contexts/StaticData";
 // --- [PERUBAHAN 1] Impor komponen yang dibutuhkan ---
 import { toast } from "sonner";
@@ -177,8 +177,7 @@ export default function EditCategoryPage() {
         setCategory(result.data);
         setFormData({ ...formData, isActive: result.data.isActive });
         toast.success(
-          `Status kategori diubah menjadi ${
-            newStatus ? "Aktif" : "Tidak Aktif"
+          `Status kategori diubah menjadi ${newStatus ? "Aktif" : "Tidak Aktif"
           }.`
         );
       } else {

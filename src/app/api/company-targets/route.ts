@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createCompanyTarget } from "@/lib/actions/sales-targets";
-import { TargetType } from "@prisma/client";
+import { TargetType } from "@/generated/prisma/client";
 import db from "@/lib/db";
 
 export async function POST(request: NextRequest) {

@@ -23,7 +23,7 @@ import {
 } from "@/utils/productCalculations";
 import { getActiveCategories } from "@/lib/actions/categories";
 import { useRouter } from "next/navigation";
-import { Products } from "@prisma/client";
+import type { Products } from "@/generated/prisma/browser";
 import StockMovementsTable from "@/components/ui/StockMovementsTable";
 import { getStockMovements } from "@/lib/actions/stockMovements";
 import { useSharedData } from "@/contexts/StaticData";

@@ -19,7 +19,7 @@ import { formatRupiah } from "@/utils/formatRupiah";
 import { formatInputRupiah, parseInputRupiah } from "@/utils/formatInput";
 import { generateCodeByTable } from "@/utils/getCode";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
-import { PaymentMethod } from "@prisma/client";
+import { PaymentMethod } from "@/generated/prisma/enums";
 
 interface PaymentFormData {
   paymentCode: string;
@@ -432,9 +432,8 @@ export default function CreatePaymentPage() {
               onChange={handleInvoiceChange}
               options={availableInvoices.map(invoice => ({
                 value: invoice.id,
-                label: `${invoice.code} - ${
-                  invoice.customer?.name || "No Customer"
-                } (${formatRupiah(invoice.remainingAmount)})`,
+                label: `${invoice.code} - ${invoice.customer?.name || "No Customer"
+                  } (${formatRupiah(invoice.remainingAmount)})`,
               }))}
               placeholder="Pilih Invoice"
               searchable={true}
@@ -518,11 +517,10 @@ export default function CreatePaymentPage() {
             <select
               value={formData.method}
               onChange={e => handleInputChange("method", e.target.value)}
-              className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-800 dark:text-white ${
-                formErrors.method
+              className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-800 dark:text-white ${formErrors.method
                   ? "border-red-500 dark:border-red-500 bg-red-50 dark:bg-red-900/10"
                   : "border-gray-300 dark:border-gray-600"
-              }`}
+                }`}
             >
               <option value="">Pilih Metode</option>
               <option value="CASH">Tunai</option>
@@ -547,11 +545,10 @@ export default function CreatePaymentPage() {
             <select
               value={formData.status}
               onChange={e => handleInputChange("status", e.target.value)}
-              className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-800 dark:text-white ${
-                formErrors.status
+              className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-800 dark:text-white ${formErrors.status
                   ? "border-red-500 dark:border-red-500 bg-red-50 dark:bg-red-900/10"
                   : "border-gray-300 dark:border-gray-600"
-              }`}
+                }`}
             >
               <option value="">Pilih Status</option>
               <option value="PENDING">Menunggu Konfirmasi</option>

@@ -19,7 +19,7 @@ import {
 import { useRouter, useParams } from "next/navigation";
 import { toast } from "sonner";
 import { ConfirmationModal } from "@/components/ui/common/ConfirmationModal";
-import { TargetType } from "@prisma/client";
+import { TargetType } from "@/generated/prisma/enums";
 
 interface SalesTargetFormData {
   userId: string;
@@ -212,8 +212,7 @@ export default function EditSalesTargetPage() {
         setTarget((prev: any) => ({ ...prev, isActive: !prev.isActive }));
         setFormData((prev) => ({ ...prev, isActive: !prev.isActive }));
         toast.success(
-          `Status berhasil diubah menjadi ${
-            formData.isActive ? "Nonaktif" : "Aktif"
+          `Status berhasil diubah menjadi ${formData.isActive ? "Nonaktif" : "Aktif"
           }`
         );
       } else {

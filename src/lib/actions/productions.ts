@@ -9,7 +9,7 @@ import {
   ProductionItems,
   StockMovementType,
   TransactionType,
-} from "@prisma/client";
+} from "@/generated/prisma/client";
 
 export type ProductionLogItemFormData = {
   productId: string;

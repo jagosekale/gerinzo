@@ -1,7 +1,7 @@
 "use server";
 
 import db from "@/lib/db";
-import { StockMovements, StockMovementType } from "@prisma/client";
+import { StockMovements, StockMovementType } from "@/generated/prisma/client";
 import { revalidatePath } from "next/cache";
 
 export type StockMovementFormData = {

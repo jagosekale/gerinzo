@@ -1,7 +1,7 @@
 "use server";
 
 import db from "@/lib/db";
-import { TransactionType } from "@prisma/client";
+import { TransactionType } from "@/generated/prisma/client";
 import { revalidatePath } from "next/cache";
 
 export interface Transaction {

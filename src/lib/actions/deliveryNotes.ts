@@ -1,7 +1,7 @@
 "use server";
 
 import db from "@/lib/db";
-import { DeliveryNotes, PaymentStatus, InvoiceType } from "@prisma/client";
+import { DeliveryNotes, PaymentStatus, InvoiceType } from "@/generated/prisma/client";
 import { revalidatePath } from "next/cache";
 import { generateCodeByTable } from "@/utils/getCode";
 

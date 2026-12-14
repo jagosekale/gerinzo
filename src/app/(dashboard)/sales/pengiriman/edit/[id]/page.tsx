@@ -28,7 +28,7 @@ import { ConfirmationModal } from "@/components/ui/common/ConfirmationModal";
 import { formatRupiah } from "@/utils/formatRupiah";
 import { formatInputRupiah, parseInputRupiah } from "@/utils/formatInput";
 import { updateDeliveryStatus } from "@/lib/actions/deliveries";
-import { PaymentMethod } from "@prisma/client";
+import { PaymentMethod } from "@/generated/prisma/enums";
 
 interface DeliveryFormData {
   deliveryDate: string;
@@ -404,9 +404,8 @@ export default function EditDeliveryPage() {
       setConfirmationModal({
         isOpen: true,
         status: status,
-        title: `Konfirmasi ${
-          status === "RETURNED" ? "Pengembalian" : "Pembatalan"
-        }`,
+        title: `Konfirmasi ${status === "RETURNED" ? "Pengembalian" : "Pembatalan"
+          }`,
         message: `Apakah Anda yakin ingin mengubah status dari "Berhasil Dikirim" menjadi "${actionText}"? 
 
 Stock produk akan dikembalikan ke inventory dan tercatat dalam stock movement. 
@@ -438,10 +437,10 @@ Alasan: ${returnReason}`,
           status === "DELIVERED"
             ? "Status pengiriman berhasil diubah menjadi 'Berhasil Dikirim'"
             : status === "RETURNED"
-            ? "Status pengiriman berhasil diubah menjadi 'Dikembalikan'"
-            : status === "CANCELLED"
-            ? "Status pengiriman berhasil diubah menjadi 'Dibatalkan'"
-            : "Status pengiriman berhasil diubah menjadi 'Dalam Perjalanan'";
+              ? "Status pengiriman berhasil diubah menjadi 'Dikembalikan'"
+              : status === "CANCELLED"
+                ? "Status pengiriman berhasil diubah menjadi 'Dibatalkan'"
+                : "Status pengiriman berhasil diubah menjadi 'Dalam Perjalanan'";
 
         toast.success(successMessage);
 
@@ -1206,7 +1205,7 @@ Alasan: ${returnReason}`,
             {/* Payment Existence Information */}
             <div className="mb-4 p-3 rounded-lg border">
               {delivery.invoice.payments &&
-              delivery.invoice.payments.length > 0 ? (
+                delivery.invoice.payments.length > 0 ? (
                 <div className="bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-700">
                   <div className="flex items-center">
                     <svg
@@ -1326,19 +1325,18 @@ Alasan: ${returnReason}`,
                                 {formatRupiah(payment.amount)}
                               </p>
                               <span
-                                className={`px-2 py-1 rounded text-xs ${
-                                  payment.status === "CLEARED"
+                                className={`px-2 py-1 rounded text-xs ${payment.status === "CLEARED"
                                     ? "bg-green-100 text-green-800 dark:bg-green-900/20 dark:text-green-300"
                                     : payment.status === "PENDING"
-                                    ? "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300"
-                                    : "bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-300"
-                                }`}
+                                      ? "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300"
+                                      : "bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-300"
+                                  }`}
                               >
                                 {payment.status === "CLEARED"
                                   ? "Berhasil"
                                   : payment.status === "PENDING"
-                                  ? "Menunggu"
-                                  : "Dibatalkan"}
+                                    ? "Menunggu"
+                                    : "Dibatalkan"}
                               </span>
                             </div>
                           </div>
@@ -1352,28 +1350,28 @@ Alasan: ${returnReason}`,
             {/* Add Payment Button - Only show if no payments exist */}
             {(!delivery.invoice.payments ||
               delivery.invoice.payments.length === 0) && (
-              <div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="text-blue-600 border-blue-300 hover:bg-blue-50 dark:text-blue-400 dark:border-blue-600 dark:hover:bg-blue-900/20"
-                  onClick={() => {
-                    setShowPaymentForm(!showPaymentForm);
-                    if (!showPaymentForm) {
-                      // Initialize payment amount with full invoice amount
-                      setPaymentFormData(prev => ({
-                        ...prev,
-                        amount: delivery.invoice.totalAmount,
-                      }));
-                    }
-                  }}
-                >
-                  {showPaymentForm
-                    ? "Tutup Form Pembayaran"
-                    : "Tambah Pembayaran"}
-                </Button>
-              </div>
-            )}
+                <div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="text-blue-600 border-blue-300 hover:bg-blue-50 dark:text-blue-400 dark:border-blue-600 dark:hover:bg-blue-900/20"
+                    onClick={() => {
+                      setShowPaymentForm(!showPaymentForm);
+                      if (!showPaymentForm) {
+                        // Initialize payment amount with full invoice amount
+                        setPaymentFormData(prev => ({
+                          ...prev,
+                          amount: delivery.invoice.totalAmount,
+                        }));
+                      }
+                    }}
+                  >
+                    {showPaymentForm
+                      ? "Tutup Form Pembayaran"
+                      : "Tambah Pembayaran"}
+                  </Button>
+                </div>
+              )}
 
             {/* Payment Pending Info - Show when payment is pending */}
             {delivery.invoice.payments &&
@@ -1650,14 +1648,14 @@ Alasan: ${returnReason}`,
               delivery.status === "PENDING"
                 ? "Menunggu"
                 : delivery.status === "IN_TRANSIT"
-                ? "Dalam Perjalanan"
-                : delivery.status === "DELIVERED"
-                ? "Berhasil Dikirim"
-                : delivery.status === "RETURNED"
-                ? "Dikembalikan"
-                : delivery.status === "CANCELLED"
-                ? "Dibatalkan"
-                : delivery.status
+                  ? "Dalam Perjalanan"
+                  : delivery.status === "DELIVERED"
+                    ? "Berhasil Dikirim"
+                    : delivery.status === "RETURNED"
+                      ? "Dikembalikan"
+                      : delivery.status === "CANCELLED"
+                        ? "Dibatalkan"
+                        : delivery.status
             }
             readOnly
             className="mt-1 block w-full bg-gray-100 cursor-default dark:bg-gray-800"
@@ -1668,11 +1666,11 @@ Alasan: ${returnReason}`,
         {(delivery.status === "PENDING" ||
           delivery.status === "IN_TRANSIT" ||
           delivery.status === "DELIVERED") && (
-          <FormField label="Aksi Status Pengiriman">
-            <div className="space-y-4">
-              <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-lg border border-blue-200 dark:border-blue-800">
-                <div className="flex gap-3 flex-wrap">
-                  {/* {delivery.status === "PENDING" && (
+            <FormField label="Aksi Status Pengiriman">
+              <div className="space-y-4">
+                <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-lg border border-blue-200 dark:border-blue-800">
+                  <div className="flex gap-3 flex-wrap">
+                    {/* {delivery.status === "PENDING" && (
                     <Button
                       type="button"
                       variant="outline"
@@ -1683,83 +1681,83 @@ Alasan: ${returnReason}`,
                       🚚 Dalam Perjalanan
                     </Button>
                   )} */}
-                  {(delivery.status === "PENDING" ||
-                    delivery.status === "IN_TRANSIT") && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="text-green-600 border-green-300 hover:bg-green-50 dark:text-green-400 dark:border-green-600 dark:hover:bg-green-900/20"
-                      onClick={() => handleStatusUpdate("DELIVERED")}
-                      disabled={isUpdatingStatus}
-                    >
-                      ✓ Berhasil Dikirim
-                    </Button>
-                  )}
-                  {delivery.status === "DELIVERED" && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="text-orange-600 border-orange-300 hover:bg-orange-50 dark:text-orange-400 dark:border-orange-600 dark:hover:bg-orange-900/20 text-xs sm:text-sm"
-                      onClick={() => setIsReturnModalOpen(true)}
-                      disabled={isUpdatingStatus}
-                    >
-                      📦 Pengembalian Barang
-                    </Button>
-                  )}
+                    {(delivery.status === "PENDING" ||
+                      delivery.status === "IN_TRANSIT") && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="text-green-600 border-green-300 hover:bg-green-50 dark:text-green-400 dark:border-green-600 dark:hover:bg-green-900/20"
+                          onClick={() => handleStatusUpdate("DELIVERED")}
+                          disabled={isUpdatingStatus}
+                        >
+                          ✓ Berhasil Dikirim
+                        </Button>
+                      )}
+                    {delivery.status === "DELIVERED" && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="text-orange-600 border-orange-300 hover:bg-orange-50 dark:text-orange-400 dark:border-orange-600 dark:hover:bg-orange-900/20 text-xs sm:text-sm"
+                        onClick={() => setIsReturnModalOpen(true)}
+                        disabled={isUpdatingStatus}
+                      >
+                        📦 Pengembalian Barang
+                      </Button>
+                    )}
 
-                  {/* Only show Cancel button if no credit notes exist */}
-                  {creditNotes.length === 0 && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="text-red-600 border-red-300 hover:bg-red-50 dark:text-red-400 dark:border-red-600 dark:hover:bg-red-900/20"
-                      onClick={() => handleStatusUpdate("RETURNED")}
-                      disabled={isUpdatingStatus || !returnReason.trim()}
-                    >
-                      ❌ Dibatalkan
-                    </Button>
-                  )}
-                </div>
+                    {/* Only show Cancel button if no credit notes exist */}
+                    {creditNotes.length === 0 && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="text-red-600 border-red-300 hover:bg-red-50 dark:text-red-400 dark:border-red-600 dark:hover:bg-red-900/20"
+                        onClick={() => handleStatusUpdate("RETURNED")}
+                        disabled={isUpdatingStatus || !returnReason.trim()}
+                      >
+                        ❌ Dibatalkan
+                      </Button>
+                    )}
+                  </div>
 
-                {/* Info text based on current status */}
-                <div className="mt-3 text-sm">
-                  {delivery.status === "PENDING" && (
-                    <p className="text-blue-600 dark:text-blue-400">
-                      💡 Pilih "Berhasil Dikirim" jika sudah pengiriman.
-                    </p>
-                  )}
-                  {delivery.status === "IN_TRANSIT" && (
-                    <p className="text-blue-600 dark:text-blue-400">
-                      💡 Ubah ke "Berhasil Dikirim" jika pengiriman berhasil,
-                      atau "Dikembalikan/Dibatalkan" jika ada masalah.
-                    </p>
-                  )}
-                  {delivery.status === "DELIVERED" && (
-                    <div>
-                      <p className="text-amber-600 dark:text-amber-400 mb-3">
-                        ⚠️ masih bisa dibatalkan jika diperlukan.
+                  {/* Info text based on current status */}
+                  <div className="mt-3 text-sm">
+                    {delivery.status === "PENDING" && (
+                      <p className="text-blue-600 dark:text-blue-400">
+                        💡 Pilih "Berhasil Dikirim" jika sudah pengiriman.
                       </p>
-                    </div>
-                  )}
+                    )}
+                    {delivery.status === "IN_TRANSIT" && (
+                      <p className="text-blue-600 dark:text-blue-400">
+                        💡 Ubah ke "Berhasil Dikirim" jika pengiriman berhasil,
+                        atau "Dikembalikan/Dibatalkan" jika ada masalah.
+                      </p>
+                    )}
+                    {delivery.status === "DELIVERED" && (
+                      <div>
+                        <p className="text-amber-600 dark:text-amber-400 mb-3">
+                          ⚠️ masih bisa dibatalkan jika diperlukan.
+                        </p>
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
 
-              {/* Return/Cancel Reason Field - Only show if no credit notes */}
-              {creditNotes.length === 0 && (
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    Alasan Pengembalian/Pembatalan
-                    <span className="text-red-500">*</span>
-                  </label>
-                  <InputTextArea
-                    name="returnReason"
-                    value={returnReason}
-                    onChange={e => setReturnReason(e.target.value)}
-                    placeholder="Alamat tidak ditemukan, customer tidak ada di lokasi, barang rusak/cacat."
-                    className="w-full"
-                    rows={3}
-                  />
-                  {/* <div className="mt-2 space-y-1">
+                {/* Return/Cancel Reason Field - Only show if no credit notes */}
+                {creditNotes.length === 0 && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                      Alasan Pengembalian/Pembatalan
+                      <span className="text-red-500">*</span>
+                    </label>
+                    <InputTextArea
+                      name="returnReason"
+                      value={returnReason}
+                      onChange={e => setReturnReason(e.target.value)}
+                      placeholder="Alamat tidak ditemukan, customer tidak ada di lokasi, barang rusak/cacat."
+                      className="w-full"
+                      rows={3}
+                    />
+                    {/* <div className="mt-2 space-y-1">
                     <p className="text-xs text-gray-500 dark:text-gray-400">
                       <strong>Contoh alasan pengembalian/Pembatalan:</strong>{" "}
                       Alamat tidak ditemukan, customer tidak ada di lokasi,
@@ -1771,11 +1769,11 @@ Alasan: ${returnReason}`,
                       Anda tidak perlu mengisi alasan.
                     </p>
                   </div> */}
-                </div>
-              )}
-            </div>
-          </FormField>
-        )}
+                  </div>
+                )}
+              </div>
+            </FormField>
+          )}
 
         {/* Pengembalian Detail Section - Show if credit notes exist */}
         {creditNotes.length > 0 && (
@@ -2397,12 +2395,12 @@ Alasan: ${returnReason}`,
                                       </span>
                                       {finalPrice !==
                                         deliveryItem.invoiceItem.price && (
-                                        <span className="text-xs text-gray-500 dark:text-gray-400 line-through">
-                                          {formatRupiah(
-                                            deliveryItem.invoiceItem.price
-                                          )}
-                                        </span>
-                                      )}
+                                          <span className="text-xs text-gray-500 dark:text-gray-400 line-through">
+                                            {formatRupiah(
+                                              deliveryItem.invoiceItem.price
+                                            )}
+                                          </span>
+                                        )}
                                     </div>
                                   </td>
                                   <td className="px-4 py-3 text-right">
@@ -2592,12 +2590,12 @@ Alasan: ${returnReason}`,
                                     </span>
                                     {finalPrice !==
                                       deliveryItem.invoiceItem.price && (
-                                      <span className="text-xs text-gray-500 dark:text-gray-400 line-through">
-                                        {formatRupiah(
-                                          deliveryItem.invoiceItem.price
-                                        )}
-                                      </span>
-                                    )}
+                                        <span className="text-xs text-gray-500 dark:text-gray-400 line-through">
+                                          {formatRupiah(
+                                            deliveryItem.invoiceItem.price
+                                          )}
+                                        </span>
+                                      )}
                                   </div>
                                 </div>
                                 <div className="text-right">
@@ -2908,7 +2906,7 @@ Alasan: ${returnReason}`,
                 </h4>
 
                 {delivery.invoice.invoiceItems &&
-                delivery.invoice.invoiceItems.length > 0 ? (
+                  delivery.invoice.invoiceItems.length > 0 ? (
                   <>
                     {/* Mobile Card View */}
                     <div className="block md:hidden space-y-3">

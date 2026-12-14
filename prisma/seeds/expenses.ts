@@ -1,8 +1,12 @@
-import { PrismaClient } from '@prisma/client';
+import "dotenv/config";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "../../generated/prisma/client";
 
-const prisma = new PrismaClient();
+const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! });
+const defaultPrisma = new PrismaClient({ adapter });
 
-export async function seedExpenses() {
+export async function seedExpenses(prismaClient?: PrismaClient) {
+  const db = prismaClient || defaultPrisma;
 
   // Create sample expense transactions
   const expenseData = [
@@ -244,7 +248,7 @@ export async function seedExpenses() {
   ];
 
   for (const expense of expenseData) {
-    await prisma.transactions.create({
+    await db.transactions.create({
       data: expense,
     });
   }

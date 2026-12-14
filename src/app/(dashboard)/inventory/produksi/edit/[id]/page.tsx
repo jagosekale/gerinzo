@@ -81,7 +81,7 @@ export default function EditProductionLogPage() {
     productionDate: "",
     notes: "",
     producedById: "",
-    items: [{ productId: "", quantity: 0, salaryPerBottle: 0 }],
+    items: [{ productId: "", quantity: 0, notes: "" }],
   });
 
   const [formErrors, setFormErrors] = useState<ProductionLogFormErrors>({});
@@ -117,7 +117,7 @@ export default function EditProductionLogPage() {
           items: productionLog.items.map((item) => ({
             productId: item.productId,
             quantity: item.quantity,
-            salaryPerBottle: (item as any).salaryPerBottle || 0,
+            notes: item.notes || "",
           })),
         });
       } catch (error) {
@@ -158,7 +158,6 @@ export default function EditProductionLogPage() {
         [key: number]: {
           productId?: string;
           quantity?: string;
-          salaryPerBottle?: string;
         };
       } = {};
 
@@ -166,7 +165,6 @@ export default function EditProductionLogPage() {
         const itemError: {
           productId?: string;
           quantity?: string;
-          salaryPerBottle?: string;
         } = {};
 
         if (!item.productId) {
@@ -175,11 +173,6 @@ export default function EditProductionLogPage() {
 
         if (!item.quantity || item.quantity <= 0) {
           itemError.quantity = "Quantity harus lebih dari 0";
-        }
-
-        if (!item.salaryPerBottle || item.salaryPerBottle < 0) {
-          itemError.salaryPerBottle =
-            "Gaji per botol harus lebih dari atau sama dengan 0";
         }
 
         if (Object.keys(itemError).length > 0) {
@@ -233,7 +226,7 @@ export default function EditProductionLogPage() {
       ...formData,
       items: [
         ...formData.items,
-        { productId: "", quantity: 0, salaryPerBottle: 0 },
+        { productId: "", quantity: 0, notes: "" },
       ],
     });
   };
@@ -292,7 +285,6 @@ export default function EditProductionLogPage() {
           productId: item.productId,
           quantity: Number(item.quantity),
           notes: item.notes || undefined,
-          salaryPerBottle: Number(item.salaryPerBottle),
         })),
       });
 
@@ -487,6 +479,7 @@ export default function EditProductionLogPage() {
                 <FormField
                   label="Quantity"
                   errorMessage={formErrors.items?.[index]?.quantity}
+                  required
                 >
                   <Input
                     type="number"
@@ -502,29 +495,6 @@ export default function EditProductionLogPage() {
                       )
                     }
                     errorMessage={formErrors.items?.[index]?.quantity}
-                    placeholder="0"
-                  />
-                </FormField>
-
-                <FormField
-                  label="Gaji Karyawan/Botol (Rp)"
-                  errorMessage={formErrors.items?.[index]?.salaryPerBottle}
-                >
-                  <Input
-                    type="number"
-                    name={`salaryPerBottle-${index}`}
-                    min="0"
-                    step="1"
-                    value={item.salaryPerBottle?.toString() || ""}
-                    onChange={(e) => {
-                      const value = e.target.value;
-                      handleItemChange(
-                        index,
-                        "salaryPerBottle",
-                        value === "" ? 0 : parseFloat(value)
-                      );
-                    }}
-                    errorMessage={formErrors.items?.[index]?.salaryPerBottle}
                     placeholder="0"
                   />
                 </FormField>

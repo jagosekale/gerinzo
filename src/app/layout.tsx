@@ -25,6 +25,30 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
+      <head>
+        <style
+          dangerouslySetInnerHTML={{
+            __html: `
+              nextjs-portal,
+              #nextjs-dev-indicator,
+              [data-nextjs-dev-indicator],
+              [data-nextjs-toast-wrapper],
+              div[data-nextjs-dev-indicator] {
+                display: none !important;
+                visibility: hidden !important;
+                opacity: 0 !important;
+                pointer-events: none !important;
+                position: fixed !important;
+                left: -9999px !important;
+                bottom: -9999px !important;
+                width: 0 !important;
+                height: 0 !important;
+                overflow: hidden !important;
+              }
+            `,
+          }}
+        />
+      </head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
         suppressHydrationWarning={true}

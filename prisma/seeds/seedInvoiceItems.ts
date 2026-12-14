@@ -1,5 +1,5 @@
-import { PrismaClient } from "@prisma/client";
-import type { Products, Invoices } from "@prisma/client";
+import { PrismaClient } from "../../generated/prisma/client";
+import type { Products, Invoices } from "../../generated/prisma/client";
 
 export async function seedInvoiceItems(
   prisma: PrismaClient,

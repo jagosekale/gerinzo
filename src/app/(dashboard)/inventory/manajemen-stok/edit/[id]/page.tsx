@@ -21,7 +21,7 @@ import { useSharedData } from "@/contexts/StaticData";
 import { toast } from "sonner";
 import { Trash2, Plus } from "lucide-react";
 import { ConfirmationModal } from "@/components/ui/common/ConfirmationModal";
-import { ManagementStockStatus } from "@prisma/client";
+import { ManagementStockStatus } from "@/generated/prisma/enums";
 import { getStockOpnameById } from "@/lib/actions/stockOpnames";
 
 // INTERFACE DIPERBARUI agar sesuai dengan form create

@@ -1,3 +1,5 @@
+"use server";
+
 import { schema } from "./schema";
 import { executeAction } from "@/lib/executeAction";
 import db from "./db";

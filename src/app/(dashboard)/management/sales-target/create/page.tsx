@@ -15,7 +15,7 @@ import {
 } from "@/lib/actions/sales-targets";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { TargetType } from "@prisma/client";
+import { TargetType } from "@/generated/prisma/enums";
 
 interface SalesTargetFormData {
   userId: string;

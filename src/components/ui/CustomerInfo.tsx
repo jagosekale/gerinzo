@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { getCustomerById } from "@/lib/actions/customers";
-import { Customers } from "@prisma/client";
+import type { Customers } from "@/generated/prisma/browser";
 
 interface CustomerInfoProps {
   customerId: string;
@@ -65,9 +65,8 @@ export default function CustomerInfo({
           Informasi Pelanggan
         </span>
         <span
-          className={`text-gray-500 transform transition-transform duration-300 ease-in-out ${
-            showInfo ? "rotate-45" : ""
-          }`}
+          className={`text-gray-500 transform transition-transform duration-300 ease-in-out ${showInfo ? "rotate-45" : ""
+            }`}
         >
           +
         </span>

@@ -37,7 +37,7 @@ import { formatRupiah } from "@/utils/formatRupiah";
 import { formatInputRupiah, parseInputRupiah } from "@/utils/formatInput";
 import { formatDate } from "@/utils/formatDate";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
-import { DiscountType, InvoiceType } from "@prisma/client";
+import { DiscountType, InvoiceType } from "@/generated/prisma/enums";
 import { Plus, Trash2, Eye, Truck } from "lucide-react";
 import {
   generateInvoicePdf,
@@ -715,8 +715,8 @@ export default function EditInvoicePage() {
           : undefined,
         poNo: formData.purchaseOrderId
           ? availablePurchaseOrders.find(
-              po => po.id === formData.purchaseOrderId
-            )?.code || formData.purchaseOrderId
+            po => po.id === formData.purchaseOrderId
+          )?.code || formData.purchaseOrderId
           : undefined,
         quotationNo: undefined,
 
@@ -981,46 +981,46 @@ export default function EditInvoicePage() {
         {["PAID", "DELIVERED", "COMPLETED", "CANCELLED", "RETURNED"].includes(
           formData.status
         ) && (
-          <div className="mt-4 mb-6 bg-yellow-50 border border-yellow-200 rounded-lg p-4 dark:bg-yellow-900/20 dark:border-yellow-800">
-            <div className="flex items-center">
-              <div className="flex-shrink-0">
-                <svg
-                  className="h-5 w-5 text-yellow-400"
-                  viewBox="0 0 20 20"
-                  fill="currentColor"
-                >
-                  <path
-                    fillRule="evenodd"
-                    d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
-                    clipRule="evenodd"
-                  />
-                </svg>
-              </div>
-              <div className="ml-3">
-                <h3 className="text-sm font-medium text-yellow-800 dark:text-yellow-200">
-                  Invoice Tidak Dapat Diedit
-                </h3>
-                <div className="mt-2 text-sm text-yellow-700 dark:text-yellow-300">
-                  <p>
-                    Invoice dengan status "
-                    {formData.status === "PAID"
-                      ? "Dibayar"
-                      : formData.status === "DELIVERED"
-                      ? "Terkirim"
-                      : formData.status === "COMPLETED"
-                      ? "Selesai"
-                      : formData.status === "CANCELLED"
-                      ? "Dibatalkan"
-                      : formData.status === "RETURNED"
-                      ? "Diretur"
-                      : formData.status}
-                    " tidak dapat diedit atau dihapus.
-                  </p>
+            <div className="mt-4 mb-6 bg-yellow-50 border border-yellow-200 rounded-lg p-4 dark:bg-yellow-900/20 dark:border-yellow-800">
+              <div className="flex items-center">
+                <div className="flex-shrink-0">
+                  <svg
+                    className="h-5 w-5 text-yellow-400"
+                    viewBox="0 0 20 20"
+                    fill="currentColor"
+                  >
+                    <path
+                      fillRule="evenodd"
+                      d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
+                      clipRule="evenodd"
+                    />
+                  </svg>
+                </div>
+                <div className="ml-3">
+                  <h3 className="text-sm font-medium text-yellow-800 dark:text-yellow-200">
+                    Invoice Tidak Dapat Diedit
+                  </h3>
+                  <div className="mt-2 text-sm text-yellow-700 dark:text-yellow-300">
+                    <p>
+                      Invoice dengan status "
+                      {formData.status === "PAID"
+                        ? "Dibayar"
+                        : formData.status === "DELIVERED"
+                          ? "Terkirim"
+                          : formData.status === "COMPLETED"
+                            ? "Selesai"
+                            : formData.status === "CANCELLED"
+                              ? "Dibatalkan"
+                              : formData.status === "RETURNED"
+                                ? "Diretur"
+                                : formData.status}
+                      " tidak dapat diedit atau dihapus.
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
-        )}
+          )}
 
         {/* Banner untuk Invoice yang memiliki data pembayaran atau pengiriman */}
         {invoiceData &&
@@ -1253,13 +1253,12 @@ export default function EditInvoicePage() {
                             {payment.paymentCode}
                           </span>
                           <span
-                            className={`px-2 py-1 text-xs rounded-full whitespace-nowrap ${
-                              payment.status === "CONFIRMED"
+                            className={`px-2 py-1 text-xs rounded-full whitespace-nowrap ${payment.status === "CONFIRMED"
                                 ? "bg-green-100 text-green-800 dark:bg-green-900/20 dark:text-green-300"
                                 : payment.status === "PENDING"
-                                ? "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300"
-                                : "bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-300"
-                            }`}
+                                  ? "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300"
+                                  : "bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-300"
+                              }`}
                           >
                             {getPaymentStatusIndonesian(payment.status)}
                           </span>
@@ -1320,15 +1319,14 @@ export default function EditInvoicePage() {
                         {delivery.code}
                       </span>
                       <span
-                        className={`px-2 py-1 text-xs rounded-full whitespace-nowrap ${
-                          delivery.status === "CANCELLED"
+                        className={`px-2 py-1 text-xs rounded-full whitespace-nowrap ${delivery.status === "CANCELLED"
                             ? "bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-300"
                             : delivery.status === "RETURNED"
-                            ? "bg-orange-100 text-orange-800 dark:bg-orange-900/20 dark:text-orange-300"
-                            : delivery.status === "DELIVERED"
-                            ? "bg-green-100 text-green-800 dark:bg-green-900/20 dark:text-green-300"
-                            : "bg-blue-100 text-blue-800 dark:bg-blue-900/20 dark:text-blue-300"
-                        }`}
+                              ? "bg-orange-100 text-orange-800 dark:bg-orange-900/20 dark:text-orange-300"
+                              : delivery.status === "DELIVERED"
+                                ? "bg-green-100 text-green-800 dark:bg-green-900/20 dark:text-green-300"
+                                : "bg-blue-100 text-blue-800 dark:bg-blue-900/20 dark:text-blue-300"
+                          }`}
                       >
                         {getDeliveryStatusIndonesian(delivery.status)}
                       </span>
@@ -1560,13 +1558,12 @@ export default function EditInvoicePage() {
                                     items: newItems,
                                   });
                                 }}
-                                className={`w-full px-2 py-1 text-m border rounded dark:bg-gray-900 dark:text-gray-300 dark:border-gray-600 focus:outline-none focus:ring-1 focus:ring-blue-500 ${
-                                  formErrors.items?.[index] &&
-                                  typeof formErrors.items[index] === "object" &&
-                                  "productId" in formErrors.items[index]
+                                className={`w-full px-2 py-1 text-m border rounded dark:bg-gray-900 dark:text-gray-300 dark:border-gray-600 focus:outline-none focus:ring-1 focus:ring-blue-500 ${formErrors.items?.[index] &&
+                                    typeof formErrors.items[index] === "object" &&
+                                    "productId" in formErrors.items[index]
                                     ? "border-red-500"
                                     : "border-gray-300"
-                                }`}
+                                  }`}
                               >
                                 <option value="">Pilih Produk</option>
                                 {availableProducts
@@ -1670,15 +1667,13 @@ export default function EditInvoicePage() {
                                   }}
                                   className="pl-5 pr-1 w-full text-right text-s py-1"
                                   placeholder="0"
-                                  title={`${
-                                    item.discountType === "PERCENTAGE"
+                                  title={`${item.discountType === "PERCENTAGE"
                                       ? ""
                                       : "Rp "
-                                  }${item.discount.toLocaleString("id-ID")}${
-                                    item.discountType === "PERCENTAGE"
+                                    }${item.discount.toLocaleString("id-ID")}${item.discountType === "PERCENTAGE"
                                       ? "%"
                                       : ""
-                                  }`}
+                                    }`}
                                 />
                               </div>
                               <select
@@ -1851,11 +1846,11 @@ export default function EditInvoicePage() {
                           );
                           return sum + discountAmount * item.quantity;
                         }, 0) +
-                          calculateOrderLevelDiscount(
-                            formData.subtotal,
-                            formData.discount,
-                            formData.discountType
-                          )
+                        calculateOrderLevelDiscount(
+                          formData.subtotal,
+                          formData.discount,
+                          formData.discountType
+                        )
                       )}
                     </span>
                   </div>
@@ -1906,7 +1901,7 @@ export default function EditInvoicePage() {
                 <span className="font-medium text-gray-900 dark:text-gray-100">
                   {formatRupiah(
                     calculations.subtotal -
-                      calculations.orderLevelDiscountAmount
+                    calculations.orderLevelDiscountAmount
                   )}
                 </span>
               </div>

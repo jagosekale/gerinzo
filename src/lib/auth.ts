@@ -1,13 +1,11 @@
-// lib/auth.ts
 import db from "./db";
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
-import { schema } from "./schema"; // Your validation schema
+import { schema } from "./schema";
+import { authConfig } from "./auth.config";
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
-  pages: {
-    signIn: "/sign-in",
-  },
+  ...authConfig,
   providers: [
     Credentials({
       credentials: {
@@ -32,39 +30,14 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           throw new Error("Account has been deactivated. Please contact your administrator.");
         }
 
-
         // User object from Prisma query
         return {
           id: user.id,
           email: user.email,
           name: user.name,
-          role: user.role, // Prisma provides this directly
+          role: user.role,
         };
       },
     }),
   ],
-  session: {
-    strategy: "jwt",
-  },
-  callbacks: {
-    async jwt({ token, user }) {
-      if (user) {
-        token.id = user.id;
-        token.email = user.email;
-        token.name = user.name;
-        token.role = user.role;
-      }
-      return token;
-    },
-    async session({ session, token }) {
-      if (token) {
-        session.user.id = token.id;
-        session.user.email = token.email;
-        session.user.name = token.name;
-        session.user.role = token.role;
-      }
-      return session;
-    },
-  },
-  secret: process.env.NEXTAUTH_SECRET,
 });

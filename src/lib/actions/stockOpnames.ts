@@ -2,7 +2,7 @@
 
 import db from "@/lib/db";
 import { revalidatePath } from "next/cache";
-import { OpnameStatus } from "@prisma/client";
+import { OpnameStatus } from "@/generated/prisma/client";
 
 // Types
 export interface StockOpnameWithDetails {

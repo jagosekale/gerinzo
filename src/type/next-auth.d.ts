@@ -1,7 +1,7 @@
 // types/next-auth.d.ts
 import { DefaultSession, DefaultUser } from "next-auth";
 import { JWT } from "next-auth/jwt";
-import { UserRole } from "@prisma/client"; // Ensure this import path is correct for your enum
+import { UserRole } from "@/generated/prisma/client"; // Ensure this import path is correct for your enum
 
 declare module "next-auth" {
   interface Session {

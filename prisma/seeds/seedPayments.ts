@@ -1,5 +1,5 @@
-import { PrismaClient } from "@prisma/client";
-import type { Users, Invoices } from "@prisma/client";
+import { PrismaClient } from "../../generated/prisma/client";
+import type { Users, Invoices } from "../../generated/prisma/client";
 
 export async function seedPayments(
   prisma: PrismaClient,
@@ -29,7 +29,7 @@ export async function seedPayments(
           amount: invoice.paidAmount,
           notes: "Pembayaran lunas via transfer bank",
           invoiceId: invoice.id,
-          method: "BANK_TRANSFER",
+          method: "TRANSFER_BANK",
           reference: `TRF-${invoice.code.replace("INV", "REF")}`,
           paymentCode: `PAY-${Date.now()}-${Math.random()
             .toString(36)
@@ -41,7 +41,7 @@ export async function seedPayments(
         },
       });
       paymentsCreated++;
-    } else if (invoice.paymentStatus === "PARTIALLY_PAID") {
+    } else if (invoice.paymentStatus === "UNPAID" && invoice.paidAmount > 0) {
       // Partial payment 1
       const firstPaymentAmount = Math.floor(invoice.paidAmount * 0.6);
       await prisma.payments.create({
@@ -75,10 +75,10 @@ export async function seedPayments(
                 Math.random() * 7 * 24 * 60 * 60 * 1000
             ), // Within 7 days
             amount: secondPaymentAmount,
-            notes: "Pembayaran kedua via kartu kredit",
+            notes: "Pembayaran kedua via check",
             invoiceId: invoice.id,
-            method: "CREDIT_CARD",
-            reference: `CC-${invoice.code.replace("INV", "REF")}-2`,
+            method: "CHECK",
+            reference: `CHK-${invoice.code.replace("INV", "REF")}-2`,
             paymentCode: `PAY-${Date.now()}-${Math.random()
               .toString(36)
               .substr(2, 5)
@@ -98,7 +98,7 @@ export async function seedPayments(
           amount: Math.floor(invoice.totalAmount * 0.3), // 30% of total
           notes: "Pembayaran pending - menunggu konfirmasi",
           invoiceId: invoice.id,
-          method: "BANK_TRANSFER",
+          method: "TRANSFER_BANK",
           reference: `PEND-${invoice.code.replace("INV", "REF")}`,
           paymentCode: `PAY-${Date.now()}-${Math.random()
             .toString(36)
@@ -120,7 +120,7 @@ export async function seedPayments(
       amount: 500000,
       notes: "Pembayaran dibatalkan karena kesalahan transfer",
       invoiceId: createdInvoices[0].id,
-      method: "BANK_TRANSFER",
+      method: "TRANSFER_BANK" as const,
       reference: "CANCEL-REF-001",
       paymentCode: "PAY-CANCEL-001",
       status: "CANCELED" as const,
@@ -131,7 +131,7 @@ export async function seedPayments(
       amount: 750000,
       notes: "Pembayaran berhasil dikonfirmasi",
       invoiceId: createdInvoices[1].id,
-      method: "E_WALLET",
+      method: "TRANSFER_BANK" as const,
       reference: "EWALLET-REF-002",
       paymentCode: "PAY-EWALLET-002",
       proofUrl: "https://example.com/payment-proof/ewallet-002.jpg",

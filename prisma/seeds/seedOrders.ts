@@ -4,7 +4,7 @@ import {
   Products,
   Users,
   Orders,
-} from "@prisma/client";
+} from "../../generated/prisma/client";
 import { v4 as uuid } from "uuid";
 
 export async function seedOrders(

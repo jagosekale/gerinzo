@@ -9,7 +9,7 @@ import {
   InputCheckbox,
 } from "@/components/ui";
 import { updateUser, getUserById, deleteUser } from "@/lib/actions/user";
-import { UserRole } from "@prisma/client";
+import { UserRole } from "@/generated/prisma/enums";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 

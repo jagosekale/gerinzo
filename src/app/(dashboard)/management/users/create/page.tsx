@@ -9,7 +9,6 @@ import {
   InputCheckbox,
 } from "@/components/ui";
 import { createUser } from "@/lib/actions/user";
-import { UserRole } from "@prisma/client";
 
 interface FormData {
   name: string;

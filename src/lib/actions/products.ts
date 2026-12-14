@@ -1,7 +1,7 @@
 "use server";
 
 import db from "@/lib/db";
-import { Products } from "@prisma/client";
+import { Products } from "@/generated/prisma/client";
 import { revalidatePath } from "next/cache";
 
 // Utility function to calculate selling price with tax and round to thousands

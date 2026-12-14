@@ -3,7 +3,7 @@
 import db from "@/lib/db";
 import { generateCodeByTable } from "@/utils/getCode";
 import { revalidatePath } from "next/cache";
-import { StockMovementType } from "@prisma/client";
+import { StockMovementType } from "@/generated/prisma/client";
 
 // Interface untuk data swap
 export interface SwapData {

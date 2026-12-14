@@ -11,7 +11,7 @@ import {
   OrderStatus,
   PurchaseOrderStatus,
   PaymentMethod,
-} from "@prisma/client";
+} from "@/generated/prisma/client";
 import { revalidatePath } from "next/cache";
 
 export type PaymentFormData = {

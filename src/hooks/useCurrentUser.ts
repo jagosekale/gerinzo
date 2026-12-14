@@ -11,7 +11,7 @@ interface User {
 interface MenuItem {
   id: string;
   label: string;
-  icon: string;
+  icon: React.ComponentType<{ className?: string }> | React.ReactNode | string;
   href: string;
   children: MenuItem[];
   roles?: string[];

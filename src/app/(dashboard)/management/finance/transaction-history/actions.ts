@@ -1,7 +1,7 @@
 "use server";
 
 import db from "@/lib/db";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "@/generated/prisma/client";
 
 // Type untuk data transaksi lengkap
 export type TransactionHistoryItem = {
@@ -155,14 +155,12 @@ export async function getTransactionHistory(): Promise<
             : undefined,
 
           // Delivery Data
-          deliveries: invoice?.deliveries
-            ? [
-                {
-                  id: invoice.deliveries.id,
-                  status: invoice.deliveries.status,
-                  createdAt: invoice.deliveries.createdAt,
-                },
-              ]
+          deliveries: invoice?.deliveries && invoice.deliveries.length > 0
+            ? invoice.deliveries.map((delivery) => ({
+                id: delivery.id,
+                status: delivery.status,
+                createdAt: delivery.createdAt,
+              }))
             : undefined,
 
           // Delivery Notes Data

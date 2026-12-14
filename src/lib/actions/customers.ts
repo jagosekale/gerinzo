@@ -1,7 +1,7 @@
 "use server";
 
 import db from "@/lib/db";
-import { Customers } from "@prisma/client";
+import { Customers } from "@/generated/prisma/client";
 import { revalidatePath } from "next/cache";
 
 export type CustomerFormData = {

@@ -1,7 +1,7 @@
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient, Products } from "../../generated/prisma/client";
 import { v4 as uuid } from "uuid";
 
-export async function seedCategoriesAndProducts(prisma: PrismaClient) {
+export async function seedCategoriesAndProducts(prisma: PrismaClient): Promise<Products[]> {
   // Get active tax
   const activeTax = await prisma.taxs.findFirst({
     where: { isActive: true },

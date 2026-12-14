@@ -23,7 +23,7 @@ import { useSharedData } from "@/contexts/StaticData";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { toast } from "sonner";
 import { Trash2, Plus } from "lucide-react";
-import { ManagementStockStatus } from "@prisma/client";
+import { ManagementStockStatus } from "@/generated/prisma/enums";
 import { generateCodeByTable } from "@/utils/getCode"; // Import fungsi generateCodeByTable
 
 interface ManagementStockItemFormData {

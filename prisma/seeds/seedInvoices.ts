@@ -1,10 +1,10 @@
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient } from "../../generated/prisma/client";
 import type {
   Users,
   Customers,
   PurchaseOrders,
   Invoices,
-} from "@prisma/client";
+} from "../../generated/prisma/client";
 
 export async function seedInvoices(
   prisma: PrismaClient,
@@ -116,7 +116,7 @@ export async function seedInvoices(
       customerId: createdCustomers[0].id,
       createdBy: adminUser.id,
       purchaseOrderId: null,
-      paymentStatus: "PARTIALLY_PAID" as const,
+      paymentStatus: "UNPAID" as const,
       statusPreparation: "WAITING_PREPARATION" as const,
       subtotal: 1500000,
       tax: 150000,

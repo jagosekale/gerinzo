@@ -1,7 +1,7 @@
 "use server";
 
 import db from "@/lib/db";
-import { CompanyProfiles } from "@prisma/client";
+import { CompanyProfiles } from "@/generated/prisma/client";
 import { revalidatePath } from "next/cache";
 
 export type CompanyProfileFormData = {

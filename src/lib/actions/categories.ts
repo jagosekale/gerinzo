@@ -1,7 +1,7 @@
 "use server";
 
 import db from "@/lib/db";
-import { Categories } from "@prisma/client";
+import { Categories } from "@/generated/prisma/client";
 import { revalidatePath } from "next/cache";
 
 export type CategoryFormData = {

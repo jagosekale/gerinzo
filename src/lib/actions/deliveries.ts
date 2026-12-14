@@ -5,7 +5,7 @@ import {
   DeliveryStatus,
   StockMovementType,
   InvoiceStatus,
-} from "@prisma/client";
+} from "@/generated/prisma/client";
 import { revalidatePath } from "next/cache";
 import { generateCodeByTable } from "@/utils/getCode";
 

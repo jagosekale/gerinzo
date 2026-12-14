@@ -1,8 +1,12 @@
-import { PrismaClient } from "@prisma/client";
+import "dotenv/config";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "../../generated/prisma/client";
 
-const prisma = new PrismaClient();
+const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! });
+const defaultPrisma = new PrismaClient({ adapter });
 
-export async function seedTaxes() {
+export async function seedTaxes(prismaClient?: PrismaClient) {
+  const db = prismaClient || defaultPrisma;
 
   const taxes = [
     {
@@ -24,11 +28,11 @@ export async function seedTaxes() {
 
   try {
     // Delete existing taxes if any
-    await prisma.taxs.deleteMany({});
+    await db.taxs.deleteMany({});
 
     // Create new taxes
     for (const tax of taxes) {
-      await prisma.taxs.create({
+      await db.taxs.create({
         data: tax,
       });
     }
@@ -37,16 +41,4 @@ export async function seedTaxes() {
     console.error("❌ Error seeding taxes:", error);
     throw error;
   }
-}
-
-// Run the seed function if this file is executed directly
-if (require.main === module) {
-  seedTaxes()
-    .catch(e => {
-      console.error(e);
-      process.exit(1);
-    })
-    .finally(async () => {
-      await prisma.$disconnect();
-    });
 }

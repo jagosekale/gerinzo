@@ -1,5 +1,4 @@
 import { ManagementContent, ManagementHeader } from "@/components/ui";
-import { UserRole } from "@prisma/client";
 import { getUsers } from "@/lib/actions/user";
 
 // Columns Definition

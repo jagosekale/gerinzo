@@ -1,5 +1,5 @@
-import { PrismaClient } from "@prisma/client";
-import type { Users, Orders, PurchaseOrders } from "@prisma/client";
+import { PrismaClient } from "../../generated/prisma/client";
+import type { Users, Orders, PurchaseOrders } from "../../generated/prisma/client";
 
 export async function seedPurchaseOrders(
   prisma: PrismaClient,

@@ -14,7 +14,9 @@
  * 4. Financial data: Expenses
  */
 
-import { PrismaClient } from "@prisma/client";
+import "dotenv/config";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "../../generated/prisma/client";
 import { seedUsers } from "./seedUsers";
 import { seedCategoriesAndProducts } from "./seedCategoriesAndProducts";
 import { seedCustomers } from "./seedCustomers";
@@ -30,7 +32,8 @@ import { seedPayments } from "./seedPayments";
 import { seedProductions } from "./seedProductions";
 import { seedExpenses } from "./expenses";
 
-const prisma = new PrismaClient();
+const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! });
+const prisma = new PrismaClient({ adapter });
 
 async function main() {
 
@@ -40,7 +43,7 @@ async function main() {
     const products = await seedCategoriesAndProducts(prisma);
     const customers = await seedCustomers(prisma);
     const stores = await seedStores(prisma);
-    await seedTaxes();
+    await seedTaxes(prisma);
     await seedCompanyProfiles(prisma);
 
     // Extract specific users for seeding dependent data
@@ -66,10 +69,10 @@ async function main() {
 
     await seedPayments(prisma, users, invoices);
 
-    await seedProductions();
+    await seedProductions(prisma);
 
     // 4. Seed financial data (expenses)
-    await seedExpenses();
+    await seedExpenses(prisma);
   } catch (error) {
     console.error("❌ Error during seeding:", error);
     throw error;

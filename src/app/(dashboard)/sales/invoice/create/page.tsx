@@ -30,7 +30,7 @@ import { formatRupiah } from "@/utils/formatRupiah";
 import { formatInputRupiah, parseInputRupiah } from "@/utils/formatInput";
 import { formatDate } from "@/utils/formatDate";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
-import { InvoiceType } from "@prisma/client";
+import { InvoiceType } from "@/generated/prisma/enums";
 import {
   generateInvoicePdf,
   type InvoiceData,
@@ -80,14 +80,14 @@ interface InvoiceFormErrors {
   createdBy?: string;
   taxPercentage?: string;
   items?:
-    | string
-    | Array<{
-        productId?: string;
-        description?: string;
-        quantity?: string;
-        price?: string;
-        discount?: string;
-      }>;
+  | string
+  | Array<{
+    productId?: string;
+    description?: string;
+    quantity?: string;
+    price?: string;
+    discount?: string;
+  }>;
 }
 
 interface Customer {
@@ -694,8 +694,8 @@ export default function CreateInvoicePage() {
             : undefined,
           poNo: formData.purchaseOrderId
             ? availablePurchaseOrders.find(
-                po => po.id === formData.purchaseOrderId
-              )?.code || formData.purchaseOrderId
+              po => po.id === formData.purchaseOrderId
+            )?.code || formData.purchaseOrderId
             : undefined,
           quotationNo: undefined,
 
@@ -1103,13 +1103,12 @@ export default function CreateInvoicePage() {
                                     items: newItems,
                                   });
                                 }}
-                                className={`w-full px-2 py-1 text-m border rounded dark:bg-gray-900 dark:text-gray-300 dark:border-gray-600 focus:outline-none focus:ring-1 focus:ring-blue-500 ${
-                                  formErrors.items?.[index] &&
-                                  typeof formErrors.items[index] === "object" &&
-                                  "productId" in formErrors.items[index]
+                                className={`w-full px-2 py-1 text-m border rounded dark:bg-gray-900 dark:text-gray-300 dark:border-gray-600 focus:outline-none focus:ring-1 focus:ring-blue-500 ${formErrors.items?.[index] &&
+                                    typeof formErrors.items[index] === "object" &&
+                                    "productId" in formErrors.items[index]
                                     ? "border-red-500"
                                     : "border-gray-300"
-                                }`}
+                                  }`}
                               >
                                 <option value="">Pilih Produk</option>
                                 {availableProducts
@@ -1188,11 +1187,10 @@ export default function CreateInvoicePage() {
                                 }
                               }}
                               placeholder="0"
-                              className={`w-full text-m px-2 py-1 ${
-                                product && item.quantity > product.currentStock
+                              className={`w-full text-m px-2 py-1 ${product && item.quantity > product.currentStock
                                   ? "border-red-500 bg-red-50 dark:bg-red-900/20"
                                   : ""
-                              }`}
+                                }`}
                               max={product ? product.currentStock : undefined}
                             />
                           </td>
@@ -1252,15 +1250,13 @@ export default function CreateInvoicePage() {
                                   }}
                                   className="pl-5 pr-1 w-full text-right text-s py-1"
                                   placeholder="0"
-                                  title={`${
-                                    item.discountType === "PERCENTAGE"
+                                  title={`${item.discountType === "PERCENTAGE"
                                       ? ""
                                       : "Rp "
-                                  }${item.discount.toLocaleString("id-ID")}${
-                                    item.discountType === "PERCENTAGE"
+                                    }${item.discount.toLocaleString("id-ID")}${item.discountType === "PERCENTAGE"
                                       ? "%"
                                       : ""
-                                  }`}
+                                    }`}
                                 />
                               </div>
                               <select
@@ -1405,11 +1401,11 @@ export default function CreateInvoicePage() {
                           );
                           return sum + discountAmount * item.quantity;
                         }, 0) +
-                          calculateOrderLevelDiscount(
-                            formData.subtotal,
-                            formData.discount,
-                            formData.discountType
-                          )
+                        calculateOrderLevelDiscount(
+                          formData.subtotal,
+                          formData.discount,
+                          formData.discountType
+                        )
                       )}
                     </span>
                   </div>
@@ -1461,11 +1457,11 @@ export default function CreateInvoicePage() {
                 <span className="font-medium text-gray-900 dark:text-gray-100">
                   {formatRupiah(
                     formData.subtotal -
-                      calculateOrderLevelDiscount(
-                        formData.subtotal,
-                        formData.discount,
-                        formData.discountType
-                      )
+                    calculateOrderLevelDiscount(
+                      formData.subtotal,
+                      formData.discount,
+                      formData.discountType
+                    )
                   )}
                 </span>
               </div>

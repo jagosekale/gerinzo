@@ -1,12 +1,16 @@
-import { PrismaClient } from "@prisma/client";
+import "dotenv/config";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "../../generated/prisma/client";
 
-const prisma = new PrismaClient();
+const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! });
+const defaultPrisma = new PrismaClient({ adapter });
 
-export async function seedProductions() {
+export async function seedProductions(prismaClient?: PrismaClient) {
+  const db = prismaClient || defaultPrisma;
 
   try {
     // Get some products for production
-    const products = await prisma.products.findMany({
+    const products = await db.products.findMany({
       take: 5,
       select: { id: true, name: true, code: true },
     });
@@ -16,7 +20,7 @@ export async function seedProductions() {
     }
 
     // Get a user for production
-    const user = await prisma.users.findFirst({
+    const user = await db.users.findFirst({
       where: { role: { in: ["OWNER", "WAREHOUSE", "ADMIN"] } },
     });
 
@@ -395,7 +399,7 @@ export async function seedProductions() {
     for (const productionData of productions) {
       const { items, ...production } = productionData;
 
-      const createdProduction = await prisma.productions.create({
+      const createdProduction = await db.productions.create({
         data: {
           ...production,
           items: {
@@ -413,7 +417,7 @@ export async function seedProductions() {
       // Update product stock and create stock movements
       for (const item of createdProduction.items) {
         // Get current product stock
-        const product = await prisma.products.findUnique({
+        const product = await db.products.findUnique({
           where: { id: item.productId },
           select: { currentStock: true },
         });
@@ -422,7 +426,7 @@ export async function seedProductions() {
         const newStock = previousStock + item.quantity;
 
         // Update product stock
-        await prisma.products.update({
+        await db.products.update({
           where: { id: item.productId },
           data: {
             currentStock: newStock,
@@ -430,7 +434,7 @@ export async function seedProductions() {
         });
 
         // Create stock movement
-        await prisma.stockMovements.create({
+        await db.stockMovements.create({
           data: {
             productId: item.productId,
             userId: production.producedById,

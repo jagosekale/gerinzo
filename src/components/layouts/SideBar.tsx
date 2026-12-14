@@ -5,11 +5,51 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Image from "next/image";
 import { useCurrentUser, filterMenuByRole } from "@/hooks/useCurrentUser";
+import {
+  LayoutDashboard,
+  ShoppingCart,
+  BarChart3,
+  FileEdit,
+  MapPin,
+  ShoppingBag,
+  History,
+  FileText,
+  FileX,
+  Truck,
+  FileCheck2,
+  ArrowLeftRight,
+  Warehouse,
+  Factory,
+  Boxes,
+  ClipboardCheck,
+  PackageSearch,
+  Store,
+  ClipboardList,
+  Receipt,
+  Clock,
+  CreditCard,
+  BadgeDollarSign,
+  TrendingUp,
+  TrendingDown,
+  HandCoins,
+  FileSpreadsheet,
+  SlidersHorizontal,
+  Tag,
+  Users,
+  Percent,
+  Building2,
+  UserCog,
+  Target,
+  MapPinned,
+  ChevronRight,
+  ChevronLeft,
+  type LucideIcon,
+} from "lucide-react";
 
 interface MenuItem {
   id: string;
   label: string;
-  icon: string;
+  icon: LucideIcon | React.ComponentType<{ className?: string }> | React.ReactNode | string;
   href: string;
   children: MenuItem[];
   roles?: string[]; // Added roles property
@@ -62,20 +102,20 @@ const MenuItemComponent: React.FC<MenuItemComponentProps> = ({
     }
   }, [isSubMenuOpen]);
 
-  // Juga pastikan sub-menu terbuka jika path-nya cocok
-  useEffect(() => {
-    if (
-      hasChildren &&
-      item.children.some(child => pathname.startsWith(child.href))
-    ) {
-      setIsSubMenuOpen(true);
-    }
-  }, [pathname, hasChildren, item.children]);
-
   const toggleSubMenu = () => {
     if (hasChildren) {
       setIsSubMenuOpen(!isSubMenuOpen);
     }
+  };
+
+  const renderIcon = () => {
+    const Icon = item.icon;
+    if (!Icon) return null;
+    if (typeof Icon === "function" || (typeof Icon === "object" && Icon !== null && "$$typeof" in (Icon as any))) {
+      const IconComp = Icon as React.ComponentType<{ className?: string }>;
+      return <IconComp className="w-5 h-5 flex-shrink-0 transition-colors" />;
+    }
+    return <span className="text-lg flex-shrink-0">{Icon as React.ReactNode}</span>;
   };
 
   return (
@@ -84,46 +124,44 @@ const MenuItemComponent: React.FC<MenuItemComponentProps> = ({
         {hasChildren ? (
           <button
             onClick={toggleSubMenu}
-            className={`w-full flex items-center justify-between px-3 py-3 rounded-lg transition-colors ${
+            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg transition-all text-sm font-medium ${
               isActive
-                ? "bg-blue-100 dark:bg-blue-900 text-blue-600 dark:text-blue-400"
-                : "text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
+                ? "bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400"
+                : "text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800/60"
             }`}
             style={{ paddingLeft }}
           >
-            <div className="flex items-center">
-              <span className="text-xl flex-shrink-0">{item.icon}</span>
+            <div className="flex items-center gap-3 min-w-0">
+              {renderIcon()}
               {shouldShowExpanded && (
-                <span className="ml-3 font-medium whitespace-nowrap overflow-hidden">
+                <span className="truncate">
                   {item.label}
                 </span>
               )}
             </div>
             {shouldShowExpanded && hasChildren && (
-              <span
-                className={`font-bold text-xl transform transition-transform ${
-                  isSubMenuOpen ? "rotate-90" : ""
+              <ChevronRight
+                className={`w-4 h-4 flex-shrink-0 text-gray-400 dark:text-gray-500 transition-transform duration-200 ${
+                  isSubMenuOpen ? "rotate-90 text-blue-600 dark:text-blue-400" : ""
                 }`}
-              >
-                {">"}
-              </span>
+              />
             )}
           </button>
         ) : (
           <Link
             href={item.href}
-            className={`flex items-center px-3 py-3 rounded-lg transition-colors ${
+            className={`flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all text-sm font-medium ${
               isActive
-                ? "bg-blue-100 dark:bg-blue-900 text-blue-600 dark:text-blue-400"
-                : "text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
+                ? "bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 font-semibold"
+                : "text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800/60"
             }`}
             title={!shouldShowExpanded ? item.label : undefined}
             onClick={onItemClick}
             style={{ paddingLeft }}
           >
-            <span className="text-xl flex-shrink-0">{item.icon}</span>
+            {renderIcon()}
             {shouldShowExpanded && (
-              <span className="ml-3 font-medium whitespace-nowrap overflow-hidden">
+              <span className="truncate">
                 {item.label}
               </span>
             )}
@@ -133,7 +171,7 @@ const MenuItemComponent: React.FC<MenuItemComponentProps> = ({
 
       {/* Render children if expanded */}
       {hasChildren && isSubMenuOpen && shouldShowExpanded && (
-        <ul className="space-y-1">
+        <ul className="space-y-1 mt-1">
           {item.children?.map(child => {
             const isChildActive =
               pathname === child.href || pathname.startsWith(child.href + "/");
@@ -170,7 +208,7 @@ export default function SideBar({
       {
         id: "dashboard",
         label: "Dashboard",
-        icon: "🏠",
+        icon: LayoutDashboard,
         href: "/",
         children: [],
         roles: ["OWNER", "KEUANGAN"], // Only OWNER and KEUANGAN can access financial dashboard
@@ -178,14 +216,14 @@ export default function SideBar({
       {
         id: "sales",
         label: "Penjualan",
-        icon: "🛒",
+        icon: ShoppingCart,
         href: "#",
         roles: ["SALES", "ADMIN", "OWNER", "HELPER"], // Added roles
         children: [
           {
             id: "sales-dashboard",
             label: "Sales Dashboard",
-            icon: "📊",
+            icon: BarChart3,
             href: "/sales",
             children: [],
             roles: ["SALES"],
@@ -193,7 +231,7 @@ export default function SideBar({
           {
             id: "sales-field",
             label: "Sales Field (SF)",
-            icon: "📝",
+            icon: FileEdit,
             href: "/sales/fields",
             children: [],
             roles: ["SALES"],
@@ -201,7 +239,7 @@ export default function SideBar({
           {
             id: "field-visits",
             label: "Field Visits",
-            icon: "🚚",
+            icon: MapPin,
             href: "/sales/field-visits",
             children: [],
             roles: ["SALES"],
@@ -209,7 +247,7 @@ export default function SideBar({
           {
             id: "orders",
             label: "Orders",
-            icon: "📦",
+            icon: ShoppingBag,
             href: "/sales/orders",
             children: [],
             roles: ["SALES"],
@@ -217,7 +255,7 @@ export default function SideBar({
           {
             id: "order-history",
             label: "Order History",
-            icon: "📜",
+            icon: History,
             href: "/sales/order-history",
             children: [],
             roles: ["SALES"],
@@ -225,7 +263,7 @@ export default function SideBar({
           {
             id: "Invoice",
             label: "Invoice",
-            icon: "📜",
+            icon: FileText,
             href: "/sales/invoice",
             children: [],
             roles: ["OWNER", "ADMIN"],
@@ -233,7 +271,7 @@ export default function SideBar({
           {
             id: "invoice-cancellation",
             label: "Pembatalan Pesanan",
-            icon: "❌",
+            icon: FileX,
             href: "/sales/invoice-cancellation",
             children: [],
             roles: ["OWNER", "ADMIN"],
@@ -241,7 +279,7 @@ export default function SideBar({
           {
             id: "pengiriman",
             label: "Pengiriman",
-            icon: "🚚",
+            icon: Truck,
             href: "/sales/pengiriman",
             children: [],
             roles: ["OWNER", "HELPER"],
@@ -249,7 +287,7 @@ export default function SideBar({
           {
             id: "surat-jalan",
             label: "Surat Jalan",
-            icon: "🚚",
+            icon: FileCheck2,
             href: "/sales/surat-jalan",
             children: [],
             roles: ["OWNER", "ADMIN"],
@@ -257,7 +295,7 @@ export default function SideBar({
           {
             id: "tukar-guling",
             label: "Tukar Guling",
-            icon: "🔄",
+            icon: ArrowLeftRight,
             href: "/sales/tukar",
             children: [],
             roles: ["OWNER", "ADMIN"],
@@ -267,14 +305,14 @@ export default function SideBar({
       {
         id: "inventory",
         label: "Gudang",
-        icon: "📦",
+        icon: Warehouse,
         href: "#",
         roles: ["WAREHOUSE", "OWNER"], // Added roles
         children: [
           {
             id: "Produksi",
             label: "Produksi",
-            icon: "🏭",
+            icon: Factory,
             href: "/inventory/produksi",
             children: [],
             roles: ["WAREHOUSE", "OWNER"],
@@ -282,7 +320,7 @@ export default function SideBar({
           {
             id: "manajemen-stok",
             label: "Stok Manajemen",
-            icon: "⚖️",
+            icon: Boxes,
             href: "/inventory/manajemen-stok",
             children: [],
             roles: ["WAREHOUSE", "OWNER"],
@@ -290,7 +328,7 @@ export default function SideBar({
           {
             id: "stok-opname",
             label: "Stok Opname",
-            icon: "🔍",
+            icon: ClipboardCheck,
             href: "/inventory/stok-opname",
             children: [],
             roles: ["WAREHOUSE", "OWNER"],
@@ -298,7 +336,7 @@ export default function SideBar({
           {
             id: "produk",
             label: "Produk",
-            icon: "📦",
+            icon: PackageSearch,
             href: "/inventory/produk",
             children: [],
             roles: ["WAREHOUSE", "OWNER"],
@@ -308,14 +346,14 @@ export default function SideBar({
       {
         id: "purchasing",
         label: "Pembelian",
-        icon: "🛍️",
+        icon: Store,
         href: "#",
         roles: ["ADMIN", "OWNER"], // Added roles
         children: [
           {
             id: "daftar-po",
             label: "Pesanan Pembelian",
-            icon: "📋",
+            icon: ClipboardList,
             href: "/purchasing/daftar-po",
             children: [],
             roles: ["OWNER", "ADMIN"],
@@ -323,7 +361,7 @@ export default function SideBar({
           {
             id: "pengeluaran",
             label: "Pengeluaran",
-            icon: "💸",
+            icon: Receipt,
             href: "/purchasing/pengeluaran",
             children: [],
             roles: ["OWNER", "ADMIN"],
@@ -331,7 +369,7 @@ export default function SideBar({
           {
             id: "transaction-history",
             label: "Riwayat Transaksi",
-            icon: "📜",
+            icon: Clock,
             href: "/purchasing/transaction-history",
             children: [],
             roles: ["OWNER", "ADMIN"],
@@ -339,7 +377,7 @@ export default function SideBar({
           {
             id: "pembayaran",
             label: "Pembayaran",
-            icon: "💳",
+            icon: CreditCard,
             href: "/purchasing/pembayaran",
             children: [],
             roles: ["OWNER", "ADMIN"],
@@ -349,14 +387,14 @@ export default function SideBar({
       {
         id: "finance",
         label: "Keuangan",
-        icon: "💰",
+        icon: BadgeDollarSign,
         href: "#",
         roles: ["OWNER", "KEUANGAN"], // Added roles
         children: [
           {
             id: "revenue",
             label: "Pendapatan",
-            icon: "📈",
+            icon: TrendingUp,
             href: "/management/finance/revenue-analytics",
             children: [],
             roles: ["OWNER", "KEUANGAN"],
@@ -364,7 +402,7 @@ export default function SideBar({
           {
             id: "expenses",
             label: "Pengeluaran",
-            icon: "💸",
+            icon: TrendingDown,
             href: "/management/finance/expenses",
             children: [],
             roles: ["OWNER", "KEUANGAN"],
@@ -372,7 +410,7 @@ export default function SideBar({
           {
             id: "piutang",
             label: "Piutang",
-            icon: "💰",
+            icon: HandCoins,
             href: "/management/finance/piutang",
             children: [],
             roles: ["OWNER", "KEUANGAN"],
@@ -380,41 +418,24 @@ export default function SideBar({
           {
             id: "detailed-transactions",
             label: "Transaksi Detail",
-            icon: "📜",
+            icon: FileSpreadsheet,
             href: "/management/finance/detailed",
             children: [],
             roles: ["OWNER", "KEUANGAN"],
           },
         ],
       },
-      // {
-      //   id: "hr",
-      //   label: "HR",
-      //   icon: "👥",
-      //   href: "#",
-      //   roles: [], // Added roles
-      //   children: [
-      //     {
-      //       id: "attendance",
-      //       label: "Attendance",
-      //       icon: "📅",
-      //       href: "/hr/attendance",
-      //       children: [],
-      //       roles: [],
-      //     },
-      //   ],
-      // },
       {
         id: "management",
         label: "Manajemen App",
-        icon: "📊",
-        href: "/management",
+        icon: SlidersHorizontal,
+        href: "#",
         roles: ["ADMIN", "OWNER"],
         children: [
           {
             id: "kategori",
             label: "Kategori",
-            icon: "🏷️",
+            icon: Tag,
             href: "/management/kategori",
             children: [],
             roles: ["OWNER"],
@@ -422,7 +443,7 @@ export default function SideBar({
           {
             id: "kustomer",
             label: "Kostumer",
-            icon: "👥",
+            icon: Users,
             href: "/management/kustomer",
             children: [],
             roles: ["OWNER", "ADMIN"],
@@ -430,7 +451,7 @@ export default function SideBar({
           {
             id: "pajak",
             label: "Pajak",
-            icon: "💰",
+            icon: Percent,
             href: "/management/pajak",
             children: [],
             roles: ["OWNER"],
@@ -438,7 +459,7 @@ export default function SideBar({
           {
             id: "profil",
             label: "Profil",
-            icon: "🏢",
+            icon: Building2,
             href: "/management/profil",
             children: [],
             roles: ["OWNER"],
@@ -446,7 +467,7 @@ export default function SideBar({
           {
             id: "users",
             label: "Users",
-            icon: "👥",
+            icon: UserCog,
             href: "/management/users",
             children: [],
             roles: ["OWNER"],
@@ -454,7 +475,7 @@ export default function SideBar({
           {
             id: "sales-target",
             label: "Sales Target",
-            icon: "🎯",
+            icon: Target,
             href: "/management/sales-target",
             children: [],
             roles: ["OWNER"],
@@ -462,7 +483,7 @@ export default function SideBar({
           {
             id: "field-visits",
             label: "Field Visit Logs",
-            icon: "📍",
+            icon: MapPinned,
             href: "/management/field-visits",
             children: [],
             roles: ["OWNER"],
@@ -521,10 +542,10 @@ export default function SideBar({
   return (
     <div
       className={`
-        sidebar-transition bg-white dark:bg-gray-900 shadow-md overflow-y-scroll overflow-x-clip no-scrollbar 
+        sidebar-transition bg-white dark:bg-gray-900 shadow-md flex flex-col justify-between overflow-x-clip
         ${
           isMobile
-            ? `mobile-sidebar w-[30vw] min-w-[240px] ${
+            ? `mobile-sidebar w-[30vw] min-w-[240px] h-screen ${
                 !isCollapsed ? "open" : ""
               }`
             : `transition-all duration-300 ${
@@ -549,7 +570,7 @@ export default function SideBar({
       }}
     >
       {/* Navbar Area in Sidebar */}
-      <div className="h-18 p-4 border-gray-200 dark:border-gray-700 flex items-center bg-white dark:bg-gray-900">
+      <div className="h-18 p-4 border-b border-gray-100 dark:border-gray-800/80 flex items-center bg-white dark:bg-gray-900 shrink-0">
         {shouldShowExpanded ? (
           <div className="flex items-center">
             <div className="w-10 h-10 rounded-full overflow-hidden bg-white dark:bg-gray-800 shadow-sm border border-gray-200 dark:border-gray-600 mr-3">
@@ -585,27 +606,25 @@ export default function SideBar({
       {!isMobile && (
         <button
           onClick={onToggle}
-          className="
-          cursor-pointer absolute -right-4 top-9 z-[60] w-9 h-8 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center hover:bg-gray-50 dark:hover:bg-gray-700"
+          className="cursor-pointer absolute -right-3.5 top-9 z-[60] w-7 h-7 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-full shadow-md hover:shadow-lg transition-all duration-200 flex items-center justify-center hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300"
           style={{
             transform: "translateY(-50%)",
           }}
+          title={isCollapsed ? "Buka Sidebar" : "Tutup Sidebar"}
         >
-          <span className="text-xs text-gray-600 dark:text-gray-300 font-bold">
-            {isCollapsed ? ">|" : "|<"}
-          </span>
+          {isCollapsed ? (
+            <ChevronRight className="w-4 h-4" />
+          ) : (
+            <ChevronLeft className="w-4 h-4" />
+          )}
         </button>
       )}
 
       {/* Menu Items */}
-      <nav className="mt-4 flex-1 overflow-y-auto">
+      <nav className="mt-3 flex-1 overflow-y-auto overflow-x-hidden no-scrollbar px-3 space-y-1">
         {menuItems.length > 0 ? (
-          <ul className="space-y-2 px-3">
+          <ul className="space-y-1.5">
             {menuItems.map((item: MenuItem) => {
-              // --- PERUBAHAN DIMULAI DI SINI ---
-              // Logika baru untuk isActive:
-              // 1. Cek jika pathname sama persis
-              // 2. Cek jika pathname dimulai dengan href (untuk sub-path)
               const isActive =
                 pathname === item.href ||
                 (item.href !== "#" && pathname.startsWith(item.href + "/")) ||
@@ -616,7 +635,6 @@ export default function SideBar({
                       pathname.startsWith(child.href + "/")
                   )) ||
                 false;
-              // --- PERUBAHAN BERAKHIR DI SINI ---
 
               return (
                 <MenuItemComponent
@@ -630,7 +648,7 @@ export default function SideBar({
             })}
           </ul>
         ) : (
-          <div className="flex justify-center items-center h-screen pb-44">
+          <div className="flex justify-center items-center h-full">
             <div className="px-3 py-6 text-center">
               <p className="text-sm text-gray-500 dark:text-gray-400">
                 {shouldShowExpanded ? "No accessible modules" : "🚫"}
@@ -641,13 +659,17 @@ export default function SideBar({
       </nav>
 
       {/* Footer */}
-      {shouldShowExpanded && (
-        <div className="mt-4 px-3 pb-3">
-          <div className="bg-gray-50 dark:bg-gray-700 rounded-lg p-3">
-            <p className="text-sm text-gray-600 dark:text-gray-400 text-center">
+      {shouldShowExpanded ? (
+        <div className="mt-auto p-3 shrink-0">
+          <div className="bg-gray-50 dark:bg-gray-800/80 rounded-xl p-3 border border-gray-100 dark:border-gray-800 shadow-xs">
+            <p className="text-xs text-gray-500 dark:text-gray-400 text-center font-medium">
               © 2025 Indana ERP
             </p>
           </div>
+        </div>
+      ) : (
+        <div className="mt-auto p-3 text-center shrink-0">
+          <span className="text-[10px] text-gray-400 dark:text-gray-500 font-medium">© ERP</span>
         </div>
       )}
     </div>

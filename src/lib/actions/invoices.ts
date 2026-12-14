@@ -10,7 +10,7 @@ import {
   PurchaseOrderStatus,
   DiscountValueType,
   StockMovementType,
-} from "@prisma/client";
+} from "@/generated/prisma/client";
 import { revalidatePath } from "next/cache";
 
 export type InvoiceItemFormData = {
