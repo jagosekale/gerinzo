@@ -6,6 +6,8 @@ import { getProducts } from "@/lib/actions/products";
 import { DataProvider } from "@/contexts/StaticData"; // <-- Corrected import
 import { Toaster } from "sonner";
 
+export const dynamic = "force-dynamic";
+
 export default async function RootLayout({
   children,
 }: Readonly<{
