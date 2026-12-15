@@ -6,6 +6,25 @@ import { authConfig } from "@/lib/auth.config";
 
 const { auth } = NextAuth(authConfig);
 
+function getRedirectUrl(path: string, request: NextRequest): URL {
+  const configuredUrl = process.env.AUTH_URL || process.env.NEXTAUTH_URL;
+  if (configuredUrl) {
+    return new URL(path, configuredUrl);
+  }
+
+  const forwardedHost = request.headers.get("x-forwarded-host");
+  const host = forwardedHost || request.headers.get("host");
+  if (host && !host.startsWith("0.0.0.0")) {
+    const protocol =
+      request.headers.get("x-forwarded-proto") ||
+      request.nextUrl.protocol.replace(":", "") ||
+      "http";
+    return new URL(path, `${protocol}://${host}`);
+  }
+
+  return new URL(path, request.url);
+}
+
 export default async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
@@ -22,7 +41,7 @@ export default async function middleware(request: NextRequest) {
     !pathname.startsWith("/api/") &&
     !pathname.startsWith("/_next/")
   ) {
-    return NextResponse.redirect(new URL("/sign-in", request.url));
+    return NextResponse.redirect(getRedirectUrl("/sign-in", request));
   }
 
   // --- 2. Define role access for each sub-module based on SideBar.tsx ---
@@ -97,7 +116,7 @@ export default async function middleware(request: NextRequest) {
     (pathname.startsWith("/sign-in") || pathname.startsWith("/sign-up"))
   ) {
     const defaultPath = getDefaultRedirectPath(session.user.role);
-    return NextResponse.redirect(new URL(defaultPath, request.url));
+    return NextResponse.redirect(getRedirectUrl(defaultPath, request));
   }
 
   // --- 5. Sub-Module Role-Based Access Control ---
@@ -129,7 +148,7 @@ export default async function middleware(request: NextRequest) {
       const defaultPath = getDefaultRedirectPath(userRole);
       // Prevent redirect loop
       if (pathname !== defaultPath) {
-        return NextResponse.redirect(new URL(defaultPath, request.url));
+        return NextResponse.redirect(getRedirectUrl(defaultPath, request));
       }
     }
   }

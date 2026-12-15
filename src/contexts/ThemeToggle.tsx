@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Moon, Sun } from "lucide-react";
 
 const ThemeToggle = () => {
   const [isDarkMode, setIsDarkMode] = useState(false);
@@ -30,12 +31,15 @@ const ThemeToggle = () => {
   return (
     <button
       onClick={toggleTheme}
-      className="cursor-pointer p-1 md:p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
-      title="Ubah Tema"
+      className="cursor-pointer p-1.5 md:p-2 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+      title={isDarkMode ? "Mode Terang" : "Mode Gelap"}
+      aria-label={isDarkMode ? "Ubah ke mode terang" : "Ubah ke mode gelap"}
     >
-      <span className="text-lg md:text-xl">
-        {isDarkMode ? "🌙" : "☀️"}
-      </span>
+      {isDarkMode ? (
+        <Moon className="w-5 h-5" />
+      ) : (
+        <Sun className="w-5 h-5" />
+      )}
     </button>
   );
 };

@@ -16,10 +16,8 @@ export default function UserStatusChecker() {
 
         if (!data.isActive) {
           // User has been deactivated, force logout
-          await signOut({ 
-            callbackUrl: "/sign-in?deactivated=true",
-            redirect: true 
-          });
+          await signOut({ redirect: false });
+          window.location.href = "/sign-in?deactivated=true";
         }
       } catch (error) {
         console.error("Error checking user status:", error);

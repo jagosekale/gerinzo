@@ -17,7 +17,8 @@ export default function Navbar({ onSidebarToggle }: NavbarProps) {
   const { data: session } = useSession();
 
   const handleSignOut = async () => {
-    await signOut({ callbackUrl: "/sign-in" });
+    await signOut({ redirect: false });
+    window.location.href = "/sign-in";
   };
 
   // Get user display data
