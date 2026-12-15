@@ -8,11 +8,11 @@
     "start": "next start",
     "start-3001": "set PORT=3001 && npm run start",
     "lint": "next lint",
-    "db:migrate": "npx prisma migrate dev",
-    "db:studio": "npx prisma studio ",
-    "db:reset": "prisma migrate reset && prisma migrate dev",
+    "db:migrate": "prisma7 migrate dev",
+    "db:studio": "prisma7 studio",
+    "db:reset": "prisma7 migrate reset && prisma7 migrate dev",
     "db:seed": "npx tsx prisma/seeds/seed.ts",
-    "db:setup": "prisma migrate reset --force && prisma migrate dev && npm run db:seed"
+    "db:setup": "prisma7 migrate reset --force && prisma7 migrate dev && npm run db:seed"
   },
   "type": "module",
   "dependencies": {
@@ -44,6 +44,7 @@
     "zod": "^4.0.2"
   },
   "devDependencies": {
+    "@prisma/prisma7": "^7.10.1",
     "@tailwindcss/postcss": "^4",
     "@types/bcrypt": "^5.0.2",
     "@types/formidable": "^3.4.5",
@@ -53,7 +54,6 @@
     "@types/react-dom": "^19",
     "eslint": "9.33.0",
     "eslint-config-next": "15.5.0",
-    "prisma": "^7.9.1",
     "tailwindcss": "^4",
     "tsx": "^4.20.3",
     "typescript": "^5"
