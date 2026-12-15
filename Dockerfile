@@ -30,6 +30,10 @@ ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV HOSTNAME=0.0.0.0
 ENV PORT=3000
+ENV UPLOAD_DIR=/app/uploads
+
+RUN mkdir -p /app/uploads/products /app/uploads/inventory /app/uploads/field-visits /app/uploads/payments \
+    && chmod -R 755 /app/uploads
 
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/.next/standalone ./

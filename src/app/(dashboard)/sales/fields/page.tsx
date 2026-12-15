@@ -178,20 +178,19 @@ export default function SalesFieldPage() {
       }
 
       const formData = new FormData();
+      formData.append("category", "field-visits");
       formData.append("files", file);
-
 
       const response = await fetch("/api/upload", {
         method: "POST",
         body: formData,
       });
 
+      const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
+        throw new Error(result.error || `HTTP error! status: ${response.status}`);
       }
-
-      const result = await response.json();
 
       if (result.success) {
         // Add uploaded file path to photos state

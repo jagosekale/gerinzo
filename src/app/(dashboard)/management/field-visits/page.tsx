@@ -372,10 +372,7 @@ export default function FieldVisitsPage() {
                               key={index}
                               className="w-10 h-10 rounded-full border-2 border-white dark:border-gray-800 overflow-hidden shadow-md hover:shadow-lg transition-all cursor-pointer hover:scale-110 transform"
                               onClick={() => {
-                                const photoUrl = photo.startsWith("http")
-                                  ? photo
-                                  : `https://erp.hmjayaberkah.com${photo}`;
-                                window.open(photoUrl, "_blank");
+                                window.open(photo, "_blank");
                               }}
                             >
                               <img

@@ -262,6 +262,7 @@ export default function CreatePaymentPage() {
     setIsUploading(true);
     try {
       const formData = new FormData();
+      formData.append("category", "payments");
       formData.append("files", files[0]);
 
       const response = await fetch("/api/upload", {
@@ -269,21 +270,17 @@ export default function CreatePaymentPage() {
         body: formData,
       });
 
-      if (!response.ok) {
-        throw new Error("Gagal mengupload");
-      }
-
       const result = await response.json();
 
-      if (result.success && result.files.length > 0) {
-        setFormData(prev => ({
-          ...prev,
-          proofUrl: result.files[0],
-        }));
-        toast.success("File berhasil diupload");
-      } else {
-        throw new Error("Gagal mengupload");
+      if (!response.ok || !result.success || !result.files?.length) {
+        throw new Error(result.error || "Gagal mengupload");
       }
+
+      setFormData(prev => ({
+        ...prev,
+        proofUrl: result.files[0],
+      }));
+      toast.success("File berhasil diupload");
     } catch (error) {
       toast.error("Gagal mengupload file");
       console.error("Kesalahan upload:", error);

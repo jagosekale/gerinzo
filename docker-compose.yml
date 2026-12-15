@@ -26,6 +26,10 @@ services:
     restart: unless-stopped
     env_file:
       - .env
+    environment:
+      UPLOAD_DIR: ${UPLOAD_DIR:-/app/uploads}
+    volumes:
+      - ${UPLOAD_HOST_DIR:-./uploads}:/app/uploads
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:
